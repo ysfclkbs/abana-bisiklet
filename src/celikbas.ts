@@ -5,7 +5,7 @@ import { canvas, tex } from './tex';
 import { merge, at, B, Cy } from './esya';
 import { Geo } from './dunya';
 import { rng } from './geo';
-import { OZEL, TENTE } from './tabela';
+import { OZEL, YAZI } from './tabela';
 import type { Vitrin } from './ozel';
 
 const SAG = 3.15, SOL = SAG - OZEL.celikbas.boy, MAVI = '#1d3f98', BRONZ = '#7d5a26', KREM = '#ddd5c6';
@@ -24,7 +24,7 @@ function tabelaDoku() {
 function tenteDoku(tn: string) {
   return tex(canvas(2048, 124, c => {
     c.fillStyle = MAVI; c.fillRect(0, 0, 2048, 124); orta(c); const f = '700 74px "Times New Roman",Georgia,serif';
-    if (tn === TENTE.celikbas!.tn) for (const [t, x, w] of [['ÇELİKBAŞ', 400, 330], ['DEKORASYON', 960, 470], ['VE', 1330, 110], ['NALBUR', 1650, 300]] as [string, number, number][]) yazi(c, t, x, 66, f, '#fff', w); else yazi(c, tn, 1024, 66, f, '#fff', 1940);
+    if (tn === YAZI.celikbas![0].tn) for (const [t, x, w] of [['ÇELİKBAŞ', 400, 330], ['DEKORASYON', 960, 470], ['VE', 1330, 110], ['NALBUR', 1650, 300]] as [string, number, number][]) yazi(c, t, x, 66, f, '#fff', w); else yazi(c, tn, 1024, 66, f, '#fff', 1940);
   }), { rep: false });
 }
 const dikey = (t: string) => tex(canvas(128, 1024, c => { c.fillStyle = MAVI; c.fillRect(0, 0, 128, 1024); orta(c); const n = t.length, h = 1000 / n; [...t].forEach((q, i) => yazi(c, q, 64, 12 + h * (i + .5), `italic 700 ${Math.min(100, h * .98)}px "Times New Roman",Georgia,serif`, '#fff')); }), { rep: false });
@@ -94,5 +94,5 @@ export function celikbas(): Vitrin {
   { const l: any[] = []; for (const [x, w, c] of [[-.42, .36, '#b18a6c'], [.0, .46, '#cfc8bb'], [.42, .42, '#b59a86']] as [number, number, string][]) { l.push([B(w, .52, .025), c, at(x, .26, 0, -.25)]); if (c !== '#cfc8bb') for (let i = 0; i < 9; i++) l.push([B(.05 + r() * .09, .04 + r() * .08, .004), i % 2 ? '#8c6248' : '#d3b79c', at(x + (r() - .5) * w * .72, .1 + r() * .32, .058 - (.0), -.25)]); } mal(2.02, 1.02, merge(l), bm); }
   // yeşil file çuval ve köşedeki siyah plakalar
   { const o = new T.IcosahedronGeometry(1, 4), p = o.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + Math.sin(x * 7 + y * 9) * .07 + Math.cos(z * 8 - y * 5) * .07 + Math.sin(y * 17 + x * 4) * .03; p.setXYZ(i, x * k * .34 * (1.12 - y * .22), .62 + y * k * .6, z * k * .27); } o.computeVertexNormals(); mal(2.5, .52, o, std({ color: 0x1f9c86, roughness: .45, transparent: true, opacity: .93 })); mal(3.02, .3, merge([[B(.05, 1.0, .5), '#26211f', at(0, .5, 0, 0, 0, .12)], [B(.05, .9, .46), '#3a302a', at(.08, .45, .03, 0, 0, .15)]]), bm); }
-  return { g, mallar, kutular: [[-1.9, 2.8, .1, 1.2, 1], [-.75, .9, 1.2, 2.2, 1], [-3.25, -2.75, 1.85, 2.25, 1]], x0: SOL - .1, x1: SAG, sag: SAG, derin: y => Math.max(1, Math.min(7, y - 1.4)), yuk: .15, yaya: 2.7, yaz(d) { const S = TENTE.celikbas!, a = d.tn || S.tn; if (son === a) return; son = a; tem.map?.dispose(); tem.map = tenteDoku(a); tem.needsUpdate = true; } };
+  return { g, mallar, kutular: [[-1.9, 2.8, .1, 1.2, 1], [-.75, .9, 1.2, 2.2, 1], [-3.25, -2.75, 1.85, 2.25, 1]], x0: SOL - .1, x1: SAG, sag: SAG, derin: y => Math.max(1, Math.min(7, y - 1.4)), yuk: .15, yaya: 2.7, yaz(d) { const S = YAZI.celikbas![0], a = d.tn || S.tn; if (son === a) return; son = a; tem.map?.dispose(); tem.map = tenteDoku(a); tem.needsUpdate = true; } };
 }

@@ -4,7 +4,7 @@ import { clamp } from './geo';
 import { Geo } from './dunya';
 import { obb, hucre } from './binalar';
 import { uygula, indeks, sabitEkle, agacTest, siklastir, sadelestir, kutu, duzenYaz, taslakSil, temizle, bosDuzen } from './duzen-veri';
-import { dukkanlari, ozelKaydi, OZEL_YER, TENTE, type Dukkan, type Duvar } from './tabela';
+import { dukkanlari, OZEL_YER, YAZI, yaziSk, yazisi, type Dukkan, type Duvar, type Yazi } from './tabela';
 import { CIT } from './cit';
 import { firca, fircaYaz, kaydir, type Fircalar } from './arazi';
 import type { AltKat, Bina, Cit, CitTur, Cizgi, Duzen, Dunya, Yol } from './tipler';
@@ -16,7 +16,7 @@ const ALT: [AltKat, string][] = [['pencere', 'Pencereli'], ['kapi', 'Kapılı ve
 const FIRCA: [Fircalar, string, string][] = [['yukselt', 'Yükselt', 'Fareyi basılı tut: zemin yükselir. Shift ile alçalır.'], ['alcalt', 'Alçalt', 'Fareyi basılı tut: zemin alçalır. Shift ile yükselir.'], ['duzle', 'Düzle', 'Doğru yükseklikteki yere bas, düzleşecek yere doğru sürükle. Zemin ilk bastığın yerin yüksekliğine gelir.'], ['yumusat', 'Yumuşat', 'Sert kenar ve tümseklerin üstünde basılı tut.'], ['ilk', 'İlk hali', 'Basılı tuttuğun yer haritadaki ilk yüksekliğine döner.']];
 type Alet = 'sec' | 'bina' | 'yol' | 'cit' | 'arazi';
 type Secim = { t: 'b'; o: Bina } | { t: 'y'; o: Yol } | { t: 'c'; o: Cit } | null;
-interface Bag { D: Dunya; cam: T.PerspectiveCamera; cv: HTMLCanvasElement; scene: T.Scene; bina: any; yollar: any; esya: any; citler: any; arazi: any; su: any; meydan: any; agac: any; sonra: () => void; bitti: (git: [number, number] | null) => void; }
+interface Bag { D: Dunya; cam: T.PerspectiveCamera; cv: HTMLCanvasElement; scene: T.Scene; bina: any; yollar: any; esya: any; citler: any; arazi: any; su: any; meydan: any; meydancik: any; agac: any; sonra: () => void; bitti: (git: [number, number] | null) => void; }
 
 const PANEL = `
 <header><h2>Düzenleme</h2><button data-i="bitti" class="ana2">Bitti</button></header>
@@ -101,7 +101,7 @@ export class Duzenleyici {
       if (de.a) { arazi.yenile(de.a.ks); su.yenile(de.a.ks); kaydir(meydan, de.a); kaydir(esya.grp, de.a, esya.gecici); agac.arazi(de.a); const gor = new Set; for (const q of D.bSeg.s) { const o = q[4]; if (o.solid && !o.arac && o.top < 90 && !gor.has(o)) { gor.add(o); o.top += de.a.at(q[0], q[1]); } } }
       const hep = [...de.b, ...de.y].flatMap((q: any) => [q.eski, q.yeni]).filter(Boolean).map((p: Cizgi) => kutu(p, 25)), hs = new Set<string>(); for (const q of de.b as any[]) for (const p of [q.eski, q.yeni]) if (p) hs.add(hucre({ p }));
       for (const b of D.blds) { const k = kutu(b.p); if (hep.some(h => k[0] < h[2] && k[2] > h[0] && k[1] < h[3] && k[3] > h[1])) hs.add(hucre(b)); }
-      indeks(D); if (de.sekil || de.y.length || de.a) yollar.yenile(); bina.yenile(hs); sabitEkle(D); esya.yenile(); citler.yenile(); if ((de.b.length || de.y.length) && D.degisen) agac.maske(D.degisen.kutu, agacTest(D)); this.b.sonra();
+      indeks(D); if (de.sekil || de.y.length || de.a) yollar.yenile(); bina.yenile(hs); sabitEkle(D); esya.yenile(); citler.yenile(); this.b.meydancik.yenile(); if ((de.b.length || de.y.length) && D.degisen) agac.maske(D.degisen.kutu, agacTest(D)); this.b.sonra();
       if (this.sec) { const s = this.sec; if (s.t === 'c') { const o = D.citler.find(q => q.key === sk); this.sec = o ? { t: 'c', o } : null; } else if (!this.liste(s.t).includes(s.o)) this.sec = null; }
     }
     this.goster(); this.durum('Kaydediliyor'); clearTimeout(this.kz); this.kz = setTimeout(() => this.hemenKaydet(), 500);
@@ -178,15 +178,15 @@ export class Duzenleyici {
 
   // seçili binanın dükkân tabelaları: yazı, renk, tente
   private dukler(b: Bina): Dukkan[] { return this.b.bina.shops.filter(s => s.key === b.key).flatMap(dukkanlari); }
-  private ozelleri(b: Bina): Duvar[] { return this.b.bina.shops.filter(s => s.key === b.key && s.oz && TENTE[s.oz.tur]); }
+  private ozelleri(b: Bina): { s: Duvar; y: Yazi; sk: string }[] { return this.b.bina.shops.filter(s => s.key === b.key && s.oz).flatMap(s => (YAZI[s.oz!.tur] || []).map(y => ({ s, y, sk: yaziSk(s, y) }))); }
   private tabelalar(b: Bina) {
-    const l = this.dukler(b), oz = this.ozelleri(b), k = b.key + '|' + [...oz.map(s => s.i + '_2'), ...l.map(d => d.sk)].join(), dl = this.q('.dl') as HTMLElement; this.q('.dk').hidden = !l.length && !oz.length;
-    if (dl.dataset.k !== k) { dl.dataset.k = k; dl.innerHTML = oz.map(s => { const t = TENTE[s.oz!.tur]!; return `<div class="ds" data-sk="${s.i}_2"><label>${t.ad}: tente yazısı<input data-t="tn" type="text" maxlength="40"></label></div>`; }).join('') + l.map((d, i) => `<div class="ds" data-sk="${d.sk}"><input data-t="ad" type="text" maxlength="28" aria-label="${i + 1}. tabelanın yazısı"><input data-t="r" type="color" aria-label="${i + 1}. tabelanın rengi"><label class="onay"><input data-t="t" type="checkbox"> Tente</label><input data-t="tn" type="text" maxlength="40" placeholder="Tente yazısı" aria-label="${i + 1}. tentenin yazısı"></div>`).join(''); }
-    const yz = (e: Element, a: string, v: string) => { const q = e.querySelector(`[data-t=${a}]`) as HTMLInputElement; if (q) q.value = v; }; oz.forEach((s, i) => { const t = TENTE[s.oz!.tur]!, d = ozelKaydi(s); yz(dl.children[i], 'tn', d.tn || t.tn); });
+    const l = this.dukler(b), oz = this.ozelleri(b), k = b.key + '|' + [...oz.map(o => o.sk), ...l.map(d => d.sk)].join(), dl = this.q('.dl') as HTMLElement; this.q('.dk').hidden = !l.length && !oz.length;
+    if (dl.dataset.k !== k) { dl.dataset.k = k; dl.innerHTML = oz.map(o => `<div class="ds" data-sk="${o.sk}"><label>${o.y.ad}<input data-t="tn" type="text" maxlength="40"></label></div>`).join('') + l.map((d, i) => `<div class="ds" data-sk="${d.sk}"><input data-t="ad" type="text" maxlength="28" aria-label="${i + 1}. tabelanın yazısı"><input data-t="r" type="color" aria-label="${i + 1}. tabelanın rengi"><label class="onay"><input data-t="t" type="checkbox"> Tente</label><input data-t="tn" type="text" maxlength="40" placeholder="Tente yazısı" aria-label="${i + 1}. tentenin yazısı"></div>`).join(''); }
+    const yz = (e: Element, a: string, v: string) => { const q = e.querySelector(`[data-t=${a}]`) as HTMLInputElement; if (q) q.value = v; }; oz.forEach((o, i) => yz(dl.children[i], 'tn', yazisi(o.s, o.y.q)));
     l.forEach((d, i) => { const e = dl.children[oz.length + i]; yz(e, 'tn', d.tn); (e.querySelector('[data-t=ad]') as HTMLInputElement).value = d.ad; (e.querySelector('[data-t=r]') as HTMLInputElement).value = d.renk; (e.querySelector('[data-t=t]') as HTMLInputElement).checked = d.tente; });
   }
   // dokunulan dükkânın satırını öne getirir
-  private tabelaSec(x: number, z: number) { const s = this.sec, dl = this.q('.dl') as HTMLElement; let en = 4, sk = ''; if (s?.t === 'b') for (const d of this.dukler(s.o)) { const u = Math.hypot(d.x - x, d.z - z); if (u < en) { en = u; sk = d.sk; } } if (s?.t === 'b') for (const q of this.ozelleri(s.o)) { const u = (x - q.ax) * q.dx + (z - q.az) * q.dz, v = Math.abs((x - q.ax) * q.nx + (z - q.az) * q.nz); if (v < 1.5 && u > q.oz!.u0 && u < q.oz!.u1) sk = q.i + '_2'; } for (const e of dl.children as any) { const v = e.dataset.sk === sk; e.classList.toggle('sec', v); if (v) e.scrollIntoView({ block: 'center' }); } }
+  private tabelaSec(x: number, z: number) { const s = this.sec, dl = this.q('.dl') as HTMLElement; let en = 4, sk = ''; if (s?.t === 'b') for (const d of this.dukler(s.o)) { const u = Math.hypot(d.x - x, d.z - z); if (u < en) { en = u; sk = d.sk; } } if (s?.t === 'b') for (const { s: q, y, sk: k } of this.ozelleri(s.o)) { const u = (x - q.ax) * q.dx + (z - q.az) * q.dz, v = Math.abs((x - q.ax) * q.nx + (z - q.az) * q.nz); if (v < 1.5 && u > q.oz!.u0 && u < q.oz!.u1 && (!y.x || q.L - u >= y.x[0] && q.L - u < y.x[1])) sk = k; } for (const e of dl.children as any) { const v = e.dataset.sk === sk; e.classList.toggle('sec', v); if (v) e.scrollIntoView({ block: 'center' }); } }
   // paneli ve sarı seçim gölgesini günceller
   private goster() {
     const s = this.sec, c = this.alet === 'yol' || this.alet === 'cit'; this.q('.fc').hidden = s?.t !== 'c'; this.q('.fb').hidden = s?.t !== 'b'; this.q('.fy').hidden = s?.t !== 'y'; this.q('.ortak').hidden = !s; this.q('.cizim').hidden = !c; const ar = this.alet === 'arazi', fr = this.fr; this.q('.fa').hidden = !ar; if (ar) { for (const x of this.el_.querySelectorAll('[data-f]')) x.classList.toggle('secili', (x as HTMLElement).dataset.f === fr.t); this.q('[data-fr=R]').value = fr.R; this.q('[data-fr=hiz]').value = fr.hiz; this.q('.fgen').textContent = fr.R + ' m'; this.q('.fhiz').textContent = String(fr.hiz).replace('.', ','); } this.q('[data-i=geri]').disabled = !this.gecmis.length; this.q('[data-i=ileri]').disabled = !this.gelecek.length;

@@ -7,6 +7,7 @@ import { buildTrees, buildGrass } from './doga';
 import { buildProps, at, merge, Cy } from './esya';
 import { buildBike, Ride } from './bisiklet';
 import { buildMeydan } from './meydan';
+import { buildMeydancik } from './meydancik';
 import { Arayuz, drawMap } from './arayuz';
 import { Ses } from './ses';
 import { Google3D, svUrl, svEmbed } from './google';
@@ -45,7 +46,7 @@ async function kur() {
   await adim(48, 'Yollar döşeniyor'); const yollar = buildRoads(scene, D);
   await adim(60, 'Binalar örülüyor'); const bina = buildBuildings(scene, D);
   await adim(72, 'Ağaçlar dikiliyor'); const agac = buildTrees(scene, D, ren, U), ot = buildGrass(scene, D, U); if (D.degisen) agac.maske(D.degisen.kutu, agacTest(D));
-  await adim(86, 'Sahil hazırlanıyor'); const meydan = buildMeydan(scene, D, U), esya = buildProps(scene, D, U, bina), citler = buildCitler(scene, D);
+  await adim(86, 'Sahil hazırlanıyor'); const meydan = buildMeydan(scene, D, U), esya = buildProps(scene, D, U, bina), citler = buildCitler(scene, D), meydancik = buildMeydancik(scene, D);
   const bis = buildBike(scene), sur = new Ride(D, agac), ses = new Ses(), goog = new Google3D(scene, cam, ren, D);
   // ışık
   const hem = new T.HemisphereLight(0xffffff, 0x5a6042, 1), sun = new T.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.bias = -.00012; sun.shadow.normalBias = .03; Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 40, far: 380 }); scene.add(hem, sun, sun.target); const sis = scene.fog = new T.FogExp2(0xffffff, .0002);
@@ -72,7 +73,7 @@ async function kur() {
   /* girdi */
   const K: Record<string, number> = {}, KM: Record<string, string> = { KeyW: 'git', ArrowUp: 'git', KeyS: 'fren', ArrowDown: 'fren', KeyA: 'sol', ArrowLeft: 'sol', KeyD: 'sag', ArrowRight: 'sag', Space: 'el', ShiftLeft: 'hiz', ShiftRight: 'hiz' };
   let film = false;
-  const duz = new Duzenleyici({ D, cam, cv: $('sahne'), scene, bina, yollar, esya, citler, arazi, su, meydan, agac, sonra: () => { sur.near = null; }, bitti: git => { $('hud').hidden = false; for (const s of stops) { s.m.visible = !s.ok; s.m.position.y = D.surface(s.x, s.z); } ot.update(sur.x, 0, sur.z, true); ui.map = drawMap(D); if (git) sur.toRoad(git[0], git[1]); else if (sur.blocked(sur.x, sur.z)) sur.toRoad(sur.x, sur.z); else sur.place(sur.x, sur.z, sur.h); kamera(1, true); } });
+  const duz = new Duzenleyici({ D, cam, cv: $('sahne'), scene, bina, yollar, esya, citler, arazi, su, meydan, meydancik, agac, sonra: () => { sur.near = null; }, bitti: git => { $('hud').hidden = false; for (const s of stops) { s.m.visible = !s.ok; s.m.position.y = D.surface(s.x, s.z); } ot.update(sur.x, 0, sur.z, true); ui.map = drawMap(D); if (git) sur.toRoad(git[0], git[1]); else if (sur.blocked(sur.x, sur.z)) sur.toRoad(sur.x, sur.z); else sur.place(sur.x, sur.z, sur.h); kamera(1, true); } });
   const duzAc = () => { if (!yerel) return; if (acik()) kapat(); if (goog.tiles) { goog.close(); gorun(); } for (const k in K) K[k] = 0; $('hud').hidden = true; $('bildirim').classList.remove('ac'); for (const s of stops) s.m.visible = false; duz.ac(sur.x, sur.z, sur.h); };
   let oyun = false, km = 0, oy = 0, op = 0, ot0 = 9, mesaj = 0; const KAM = ['Arkadan', 'Yandan', 'Gözünden', 'Kuşbakışı'];
   const acik = () => !$('harita').hidden || !$('menu').hidden, kapat = () => { $('harita').hidden = $('menu').hidden = true; }, haritaAc = () => { if (!$('harita').hidden) return kapat(); kapat(); $('harita').hidden = false; ui.ac(sur); }, menuAc = () => { if (acik()) return kapat(); $('menu').hidden = false; $('svl').href = svUrl(sur.x, sur.z, sur.h); ui.liste(); };
@@ -82,7 +83,7 @@ async function kur() {
   const g3dAc = async () => {
     const d = $('gdurum'); if (goog.tiles) { goog.close(); d.textContent = 'Google 3D kapatıldı.'; } else { const k = kal('anahtar'); if (!yerel || !k) { ui.toast('Google 3D için anahtar gerekli', 'Menüdeki Google anahtarı bölümünden ekleyebilirsin.'); return; } d.textContent = 'Google 3D bağlanıyor'; try { await goog.open(k, () => { goog.close(); gorun(); d.textContent = 'Google 3D açılamadı. Anahtarın Map Tiles API yetkisini ve faturalandırmasını kontrol et.'; ui.toast('Google 3D açılamadı', 'Anahtarı ve Map Tiles API yetkisini kontrol et. Oyun kendi haritasıyla sürüyor.'); }); } catch (e) { goog.close(); d.textContent = 'Google 3D yüklenemedi: ' + e.message; } } gorun();
   };
-  function gorun() { const g = !!(goog.tiles && goog.ok); for (const o of [arazi.grp, yollar.grp, su.sea, su.riv, agac.grp, esya.grp, citler.grp, meydan]) o.visible = !g; bina.grp.visible = !g || $('osmb').checked; ot.m.visible = !g && KAL[q].ot; $('g3d').textContent = goog.tiles ? "Google 3D'yi kapat" : "Google 3D'yi aç"; $('gatif').textContent = ''; }
+  function gorun() { const g = !!(goog.tiles && goog.ok); for (const o of [arazi.grp, yollar.grp, su.sea, su.riv, agac.grp, esya.grp, citler.grp, meydan, meydancik.grp]) o.visible = !g; bina.grp.visible = !g || $('osmb').checked; ot.m.visible = !g && KAL[q].ot; $('g3d').textContent = goog.tiles ? "Google 3D'yi kapat" : "Google 3D'yi aç"; $('gatif').textContent = ''; }
   $('kaydet').onclick = () => { const v = $('anahtar').value.trim(); if (!v) return; kal('anahtar', v); $('anahtar').value = ''; $('gdurum').textContent = 'Anahtar kaydedildi.'; }; $('sil').onclick = () => { kal('anahtar', null); goog.close(); gorun(); $('gdurum').textContent = 'Anahtar silindi.'; }; $('g3d').onclick = g3dAc; $('osmb').onchange = gorun; $('svk').onclick = svAc;
   const yola = () => { sur.toRoad(sur.x, sur.z); kamera(1, true); };
   addEventListener('keydown', (e: any) => { if (film || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (duz.acik) return duz.tusBas(e); if (KM[e.code]) { K[KM[e.code]] = 1; if (oyun) e.preventDefault(); if (e.target.tagName === 'BUTTON' && oyun) e.target.blur(); return; } if (e.repeat || !oyun || e.ctrlKey || e.metaKey) return; if (e.key === 'Enter' && !acik() && !/BUTTON|A/.test(e.target.tagName) && (document.body.classList.remove('sade'), cev.odak())) { e.preventDefault(); for (const k in K) K[k] = 0; return; } const f = { KeyC: kam, KeyM: haritaAc, KeyT: saatD, KeyN: sesD, KeyB: () => ses.zil(), KeyR: yola, KeyV: svAc, KeyG: g3dAc, KeyE: duzAc, KeyH: () => document.body.classList.toggle('sade'), Escape: menuAc }[e.code]; f?.(); }); addEventListener('keyup', e => { duz.tusBirak(e); if (KM[e.code]) K[KM[e.code]] = 0; }); addEventListener('blur', () => { duz.odakGitti(); for (const k in K) K[k] = 0; });

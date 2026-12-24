@@ -36,6 +36,7 @@ E tuşu ya da Düzenle düğmesi. Bina ve yollara dokunup değiştir, sürükley
 - `Baslat.bat` ile açtığında düzenlemeler oyunun dosyasına yazılır: `public/veri/duzen.json` ve `docs/veri/duzen.json`.
 - İnternetteki sitede düzenleme kapalıdır; site `docs/veri/duzen.json` dosyasındaki haritayı gösterir. Yeni düzenlemeler siteye GitHub'a gönderilince geçer.
 - Hasan Doğan Meydanı'nın kendisi (heykel, park, havuz, döşeme) bu moddan değişmez; `src/meydan.ts` içindedir. Köprülerin şekli de değişmez.
+- Çarşıdaki küçük meydan (`src/meydancik.ts`) ve çevresindeki dükkân cepheleri (`src/carsi.ts`) `n22` ve `n13` binalarına ve `n16` yoluna bağlıdır. Yol ya da bina değişince döşeme yeniden kurulur; biri silinirse meydan kalkar, geri alınca döner.
 
 ## Çevrimiçi oyun ve sohbet
 

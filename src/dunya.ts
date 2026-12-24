@@ -5,6 +5,7 @@ import { Grid, clamp, lerp } from './geo';
 import { araziDuzlu } from './arazi';
 import { duzenOku, uygula, indeks, sabitEkle } from './duzen-veri';
 import { groundTextures, roadTextures } from './tex';
+import { meydancikta } from './meydancik-yer';
 
 // Üçgen biriktirici
 export class Geo {
@@ -18,6 +19,7 @@ export class Geo {
   }
 }
 
+const CARSI: any = { mey: 1, k: 'pave', n: 'Çarşı', w: 0 }; // küçük meydanın döşemesi
 export async function loadData(onp) {
   const files = [['abana.json', 'json'], ['arazi.txt'], ['ortu.txt'], ['uzak.txt'], ['agac.txt']], out: any = {}; let done = 0;
   await Promise.all(files.map(async ([f, j]) => { const r = await fetch('veri/' + f); if (!r.ok) throw new Error(f + ' okunamadı'); out[f] = j ? await r.json() : Uint8Array.from(atob((await r.text()).trim()), c => c.charCodeAt(0)).buffer; onp(++done / files.length); }));
@@ -30,7 +32,7 @@ export async function loadData(onp) {
   D.surface = (x, z) => {
     let y = D.G.at(x, z), road = null; const q = D.roadIdx.near(x, z, 9);
     if (q) { const { r, i } = q.ref; if (q.d < r.w / 2 + .2) { road = r; y += .06; if (r.y) { const a = r.y[i / 2], b = r.y[i / 2 + 1]; if (a != null || b != null) { const L = Math.hypot(q.dx, q.dz) || 1, t = Math.hypot(q.x - r.p[i], q.z - r.p[i + 1]) / L, A = a ?? D.G.at(r.p[i], r.p[i + 1]) + .06, B = b ?? D.G.at(r.p[i + 2], r.p[i + 3]) + .06; y = Math.max(y, lerp(A, B, t)); } } } else if (r.sw && q.d < r.w / 2 + 1.55) { const w = r.sw[(z - q.z) * q.dx - (x - q.x) * q.dz > 0 ? 1 : 0]; if (w[i / 2] && w[i / 2 + 1]) y += .165; } }
-    D.lastRoad = q; const m = D.meydan?.(x, z); if (m) { road = D.meydanYol; y = Math.max(y, D.G.at(x, z) + m); } return D.onRoad = road, y;
+    D.lastRoad = q; const m = D.meydan?.(x, z); if (m) { road = D.meydanYol; y = Math.max(y, D.G.at(x, z) + m); } else { const c = D.meydancik?.(x, z); if (c) { road = CARSI; y = Math.max(y, D.G.at(x, z) + c); } } return D.onRoad = road, y;
   };
   return D;
 }
@@ -114,7 +116,7 @@ function yolKur(grp, D: Dunya, tx, M) {
     if (pr >= 4 && r.w >= 5) for (const sd of [-1, 1]) {
       let pv = null, sp = 0; for (let i = 0; i < p.length; i += 2) {
         const [nx, nz, ss, yd] = rows[i / 2], ox = p[i] + nx * sd * (hw + .75), oz = p[i + 1] + nz * sd * (hw + .75); let ok = town(i) && yd == null && G.at(p[i], p[i + 1]) < 40;
-        if (ok) { const q = D.roadIdx.near(ox, oz, 8, a => a.r !== r && a.r.w > 2); if (q && q.d < q.ref.r.w / 2 + .85) ok = false; else if (D.bIdx.at(ox, oz)) ok = false; }
+        if (ok) { const q = D.roadIdx.near(ox, oz, 8, a => a.r !== r && a.r.w > 2); if (q && q.d < q.ref.r.w / 2 + .85) ok = false; else if (D.bIdx.at(ox, oz) || meydancikta(D, ox, oz)) ok = false; }
         if (!ok) { pv = null; continue; } ((r.sw ||= [[], []])[sd > 0 ? 1 : 0])[i / 2] = 1;
         const at = (o, h) => { const x = p[i] + nx * sd * o, z = p[i + 1] + nz * sd * o; return [x, G.at(x, z) + h, z]; }, a = at(hw, .02), b = at(hw, .16), b2 = at(hw + .16, .165), c = at(hw + 1.5, .165), d = at(hw + 1.55, -.3), w = nx * -sd, v = nz * -sd;
         const now = [curb.v(a[0], a[1], a[2], w, .3, v, 0, 0, .55), curb.v(b[0], b[1], b[2], w, .5, v, 0, 0, .95), curb.v(b2[0], b2[1], b2[2], 0, 1, 0, 0, 0, .95), walk.v(b2[0], b2[1], b2[2], 0, 1, 0, ss * .5, 0), walk.v(c[0], c[1], c[2], 0, 1, 0, ss * .5, .7), curb.v(c[0], c[1], c[2], -w, .2, -v, 0, 0, .8), curb.v(d[0], d[1], d[2], -w, .2, -v, 0, 0, .6)];

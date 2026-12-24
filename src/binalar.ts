@@ -5,7 +5,7 @@ import { Geo } from './dunya';
 import { rng, lerp, polyArea } from './geo';
 import { catiKur, ucgenle } from './cati';
 import { facades, roofTexture } from './tex';
-import { ozelBul, type Duvar } from './tabela';
+import { ozelBul, OZEL, type Duvar } from './tabela';
 const hex = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
 const WALLS = ['#f3efe4', '#efe6d0', '#f0dcc0', '#e9cfae', '#f2e3b8', '#e8ddd0', '#dfe5e3', '#eccdb8', '#f6f4ee', '#d9e2d2', '#f4e9d6', '#e6d3c4'].map(hex);
 const WOODT = [[1, 1, 1], [1.25, 1.05, .9], [.85, .85, .88], [1.5, 1.35, 1.15]];
@@ -62,12 +62,13 @@ function hucreKur(D: Dunya, blds, F, roofT, mal) {
         if (f === 0 && tip && !oz && L > .8) { altKat(bod ? 'pencere' : tip, y0, k === 'cami' ? 1 : vv); continue; }
         // özel vitrinin yeri duvarda boş bırakılır (açıklık 2,95 m yüksek)
         if (oz && f === 0) { const P = (u, y) => [ax + dx / L * u, y, az + dz / L * u], dd = (h, u, w, y, n) => quad(h, P(u, y), P(w, y), P(w, y1), P(u, y1), N, h === G.plain ? [0, 0, (w - u) / 4, .75] : [u0, vv / 4, u0 + n / 4, vv / 4 + .25], mulc(c, y > y0 ? 1 : .66), c); for (const [u, w] of [[0, oz.u0], [oz.u1, L]]) if (w - u > .05) dd(blank || w - u < 1.9 ? G.plain : g, u, w, y0, Math.max(1, Math.round((w - u) / (sh ? 3.6 : 3.1)))); if (fh > 2.96) dd(G.plain, oz.u0, oz.u1, y0 + 2.95, 1); continue; }
+        if (oz && OZEL[oz.tur].ust) { dilim(G.plain, 0, L, y0, y1, 1, tint, 0); continue; }
         quad(g, [ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], N, blank ? (g === G.plain ? [0, 0, L / 4, .75] : [u0, vv / 4, u0 + .03, vv / 4 + .25]) : [u0, vv / 4, u0 + nb / 4, vv / 4 + .25], mulc(c, f === 0 ? .66 : .97), c);
         // balkon
         if (k === 'ev' && b.f >= 3 && f > 0 && !blank && L > 5.5 && (face || r() < .25) && !party) { const W = Math.min(L / 2 - .5, 1.6 + (b.s % 3) * .7), off = (b.s % 2 ? 1 : -1) * Math.max(0, L / 2 - W - .6), cx = mx + dx / L * off + nx * .6, cz = mz + dz / L * off + nz * .6; if (!D.bIdx.at(cx + nx * .7, cz + nz * .7)) { box(G.trim, cx, y0 - .14, cz, dx / L, dz / L, W, .6, .16, mulc(tint, .92)); const rk = b.s % 5 < 2; if (rk) { box(G.plain, cx + nx * .57, y0, cz + nz * .57, dx / L, dz / L, W, .05, .85, tint); for (const e of [-1, 1]) box(G.plain, cx + dx / L * (W - .05) * e, y0, cz + dz / L * (W - .05) * e, dx / L, dz / L, .05, .6, .85, tint); } else { for (const h of [.3, .6, .92]) box(G.metal, cx + nx * .57, y0 + h, cz + nz * .57, dx / L, dz / L, W, .02, .045, [.8, .8, .8]); for (let q = -W; q <= W + .01; q += W / 4) box(G.metal, cx + nx * .57 + dx / L * q, y0, cz + nz * .57 + dz / L * q, dx / L, dz / L, .018, .018, .95, [.8, .8, .8]); for (const e of [-1, 1]) for (const h of [.3, .6, .92]) box(G.metal, cx + dx / L * W * e, y0 + h, cz + dz / L * W * e, dx / L, dz / L, .02, .58, .045, [.8, .8, .8]); } if (r() < .12) dish.push([cx + nx * .75, y0 + 1.1, cz + nz * .75, Math.PI * .85]); } }
       }
       if (par) { quad(G.plain, [ax, top, az], [bx, top, bz], [bx, top + par, bz], [ax, top + par, az], N, [0, 0, L / 4, .2], tint); quad(G.plain, [bx, top, bz], [ax, top, az], [ax, top + par, az], [bx, top + par, bz], [-nx, 0, -nz], [0, 0, L / 4, .2], mulc(tint, .8)); }
-      const elle = tip === 'dukkan' && !oz && L > 1.9, genel = elle || !!b.d && !!face && L > 3.2 && (!tip || !!oz), yt = elle ? tb : base; if (genel || oz) shops.push({ x: mx, z: mz, ax, az, nx, nz, dx: dx / L, dz: dz / L, L, y: yt + 2.18, taban: yt, s: b.s + i, i, key: b.key!, ds: b.ds || {}, genel, oz });
+      const elle = tip === 'dukkan' && !oz && L > 1.9, genel = elle || !!b.d && !!face && !party && L > 3.2 && (!tip || !!oz), yt = elle ? tb : base; if (genel || oz) shops.push({ x: mx, z: mz, ax, az, nx, nz, dx: dx / L, dz: dz / L, L, y: yt + 2.18, taban: yt, s: b.s + i, i, key: b.key!, ds: b.ds || {}, genel, oz, kat: b.f, fh });
     }
     // çatı
     if (hip) {

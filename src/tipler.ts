@@ -16,6 +16,6 @@ export interface Dunya {
   grid: any; far: any; G: Grid; F: Grid; cover: Uint8Array; trees: Int16Array; x1: number; z1: number;
   roads: Yol[]; blds: Bina[]; river: number[][]; lamps: number[][]; cars: number[][]; signs: [number, number, number, string][]; benches: number[][]; rocks: number[][]; pois: Yer[]; parks: Cizgi[]; coast: Cizgi; harbor: Cizgi;
   roadIdx: SegIndex; bIdx: PolyIndex; bSeg: SegIndex; surface(x: number, z: number): number; onRoad: Yol | null; lastRoad: any;
-  meydan?(x: number, z: number): number; meydanYol?: any; meydanP?: number[][][]; durakYer?: Record<string, number[]>; fener?: number[];
+  meydan?(x: number, z: number): number; meydancik?(x: number, z: number): number; meydanYol?: any; meydanP?: number[][][]; durakYer?: Record<string, number[]>; fener?: number[];
   araziAsil?: Float32Array; araziSon?: Map<number, number>; citler: Cit[]; citSon?: string; duzen: Duzen; asil?: any; sabit?: any[]; degisen?: any; yon?: number;
 }
