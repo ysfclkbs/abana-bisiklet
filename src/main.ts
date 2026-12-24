@@ -12,6 +12,7 @@ import { Arayuz, drawMap } from './arayuz';
 import { Ses } from './ses';
 import { Google3D, svUrl, svEmbed } from './google';
 import { setAniso } from './tex';
+import { Cozunurluk } from './cozunurluk';
 import { Duzenleyici } from './duzenleyici';
 import { agacTest, taslak, yerel } from './duzen-veri';
 import { buildCitler } from './cit';
@@ -57,9 +58,9 @@ async function kur() {
     env?.dispose(); env = pm.fromScene(es, 0, 1, 20000); scene.environment = env.texture; scene.environmentIntensity = s.amb * .62; $('bsaat').textContent = n;
   }
   // kalite
-  let q = +(kal('kalite') ?? 1), pr = 1; const KAL = [{ pr: .8, sh: 1024, R: 260, den: .55, vis: 2200, ot: false }, { pr: 1, sh: 2048, R: 480, den: 1, vis: 4200, ot: true }, { pr: 1.75, sh: 4096, R: 900, den: 1, vis: 9000, ot: true }];
-  const boyut = () => { const w = innerWidth, h = innerHeight; ren.setPixelRatio(Math.min(devicePixelRatio || 1, KAL[q].pr) * pr); ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
-  function kaliteSec(n) { q = n; kal('kalite', n); pr = 1; sun.shadow.mapSize.set(KAL[n].sh, KAL[n].sh); sun.shadow.map?.dispose(); sun.shadow.map = null; agac.density = KAL[n].den; ot.m.visible = KAL[n].ot && !goog.tiles; for (const b of $('kalite').children) b.classList.toggle('sec', +b.dataset.q === n); boyut(); }
+  let q = +(kal('kalite') ?? 1); const coz = new Cozunurluk; const KAL = [{ pr: .8, sh: 1024, R: 260, den: .55, vis: 2200, ot: false }, { pr: 1, sh: 2048, R: 480, den: 1, vis: 4200, ot: true }, { pr: 1.75, sh: 4096, R: 900, den: 1, vis: 9000, ot: true }];
+  const boyut = () => { const w = innerWidth, h = innerHeight; ren.setPixelRatio(Math.min(devicePixelRatio || 1, KAL[q].pr) * coz.pr); ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  function kaliteSec(n) { q = n; kal('kalite', n); coz.sifirla(); sun.shadow.mapSize.set(KAL[n].sh, KAL[n].sh); sun.shadow.map?.dispose(); sun.shadow.map = null; agac.density = KAL[n].den; ot.m.visible = KAL[n].ot && !goog.tiles; for (const b of $('kalite').children) b.classList.toggle('sec', +b.dataset.q === n); boyut(); }
   addEventListener('resize', boyut);
 
   // duraklar
@@ -143,16 +144,17 @@ async function kur() {
   }
   function kare(ms: number) {
     const ham = Math.max(0, ms - son) / 1000; son = ms; birikim += Math.min(.1, ham); while (birikim >= ADIM) { adimAt(); birikim -= ADIM; } oyunKaresi();
-    // çok yavaşsa çözünürlüğü kademeli düşür
-    fpsT += ham; fpsN++; if (fpsT > 3) { const f = fpsN / fpsT; if (oyun && f < 27 && pr > .55 && !document.hidden && ham < .5) { pr *= .85; boyut(); } fpsT = fpsN = 0; }
+    // kare hızı düşükse çözünürlüğü kademeli ayarla; takılma ve arka plan sayılmaz
+    if (ham > .25 || !oyun || document.hidden || duz.acik || acik()) { fpsT = fpsN = 0; return; } fpsT += ham; fpsN++; if (fpsT > 2.5) { if (coz.olc(fpsN / fpsT)) boyut(); fpsT = fpsN = 0; }
   }
   /* film: her kare yalnızca t'den kurulur */
   const fk = filmKur(D);
   window.renderAt = (t: number) => {
-    if (!film) { film = true; $('etiketler').hidden = true; $('giris').hidden = $('hud').hidden = true; for (const s of stops) s.m.visible = false; for (const m of esya.movers) m.g = 0; bis.head.visible = bis.man.visible = true; pr = 1; boyut(); }
+    if (!film) { film = true; $('etiketler').hidden = true; $('giris').hidden = $('hud').hidden = true; for (const s of stops) s.m.visible = false; for (const m of esya.movers) m.g = 0; bis.head.visible = bis.man.visible = true; coz.sifirla(); boyut(); }
     t = clamp(t, 0, SURE); fk.gunes(t, U.uSun.value); fk.kamera(t, cam); cam.updateMatrixWorld(); ciz(t, fk.poz(t), true);
   };
-  sur.place(38, -124, .06); ch = sur.h; saatSec('Öğle'); kaliteSec(q); siradaki(); await adim(96, 'Son kontroller'); esitle(); ren.compile(scene, cam); oyunKaresi(); await adim(100);
+  // oyun çarşıdaki küçük meydanda başlar; meydan kaldırılmışsa parkın yanında
+  if (D.meydancik) sur.place(12.2, 31.5, 2.64); else sur.place(38, -124, .06); ch = sur.h; saatSec('Öğle'); kaliteSec(q); siradaki(); await adim(96, 'Son kontroller'); esitle(); ren.compile(scene, cam); oyunKaresi(); await adim(100);
   $('yuk').hidden = true; $('hazir').hidden = false; $('basla').focus();
   $('ad').value = kal('ad') || 'Bisikletli ' + (100 + Math.floor(Math.random() * 900)); $('ad').onkeydown = (e: KeyboardEvent) => { if (e.key === 'Enter') $('basla').click(); };
   $('basla').onclick = () => { const ad = adTemizle($('ad').value).slice(0, 16) || 'Bisikletli'; kal('ad', ad); cev.baglan(ad, gor); oyun = true; $('giris').hidden = true; $('hud').hidden = false; $('basla').blur(); ses.start(); kamera(1, true); ui.toast(stops.length + ' durak seni bekliyor', 'Üstteki oku izle ya da canının istediği sokağa sap.', 5000); };

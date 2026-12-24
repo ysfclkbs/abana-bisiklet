@@ -76,6 +76,8 @@ export function buildTerrain(scene, D: Dunya) {
   for (let j = 0; j < F.nz - 1; j++) for (let i = 0; i < F.nx - 1; i++) { const k = j * F.nx + i; I.push(k, k + F.nx, k + 1, k + 1, k + F.nx, k + F.nx + 1); }
   const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.Float32BufferAttribute(P, 3)); fg.setAttribute('color', new T.Float32BufferAttribute(C, 3)); fg.setIndex(I); fg.computeVertexNormals();
   const far = new T.Mesh(fg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); grp.add(far);
+  // zemin ve gökyüzü en son çizilir: binaların ve yolların örttüğü noktalar boşuna boyanmaz
+  grp.traverse(m => { m.renderOrder = 5; });
   // düzenlemede: ks köşelerinin değdiği parçaları yeni yüksekliklerle doldurur
   const yenile = (ks: Iterable<number>, doku = true) => {
     const s = new Set<string>(); for (const k of ks) { const i = k % nx, j = Math.floor(k / nx); for (const a of [i - 1, i + 1]) for (const b of [j - 1, j + 1]) for (const e of [Math.floor(a / CS), Math.ceil(a / CS) - 1]) for (const f of [Math.floor(b / CS), Math.ceil(b / CS) - 1]) s.add(e + '_' + f); if (doku) for (const q of [k, k - 1, k + 1, k - nx, k + nx]) if (D.cover[q] != null) { W.set(M[D.cover[q]], q * 4); kaya(q); } }
@@ -147,7 +149,7 @@ export const SKY = `
     return c;}`;
 export function buildSky(scene, U) {
   const m = new T.Mesh(new T.SphereGeometry(11000, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: U, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SKY + 'varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=sky(n,1.);float s=dot(n,uSun);c+=uSunC*smoothstep(.99955,.9998,s)*18.;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
-  m.renderOrder = -10; m.frustumCulled = false; scene.add(m); return m;
+  m.renderOrder = 6; m.frustumCulled = false; scene.add(m); return m;
 }
 
 /* ---------- Deniz ve çay ---------- */
