@@ -1,14 +1,8 @@
 // Google bağlantıları. Hiçbir Google verisi indirilmez/saklanmaz; hepsi canlı ve isteğe bağlıdır.
-//  - Street View bağlantısı (anahtarsız, resmî Maps URL'si)
-//  - Street View penceresi (Maps Embed API, kullanıcının kendi anahtarı)
 //  - Photorealistic 3D Tiles (Map Tiles API, kullanıcının kendi anahtarı)
 import type { Dunya } from './tipler';
 import * as T from 'three';
-import { toLat, toLon, LAT0, LON0 } from './geo';
-const deg = h => ((180 - h * 180 / Math.PI) % 360 + 360) % 360; // h: 0 = güney (+z)
-export const heading = deg;
-export const svUrl = (x, z, h) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${toLat(z).toFixed(6)},${toLon(x).toFixed(6)}&heading=${deg(h).toFixed(0)}`;
-export const svEmbed = (key, x, z, h) => `https://www.google.com/maps/embed/v1/streetview?key=${encodeURIComponent(key)}&location=${toLat(z).toFixed(6)},${toLon(x).toFixed(6)}&heading=${deg(h).toFixed(0)}&pitch=0&fov=85&language=tr`;
+import { LAT0, LON0 } from './geo';
 
 export class Google3D {
   tiles: any = null; ok = false; off = 0; next = 0; session = false; grp?: T.Group; ray: T.Raycaster; scene: T.Scene; cam: T.PerspectiveCamera; ren: T.WebGLRenderer; D: Dunya;

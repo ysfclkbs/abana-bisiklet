@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%23123f8c'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.6'%3E%3Ccircle cx='6.5' cy='15' r='3.6'/%3E%3Ccircle cx='17.5' cy='15' r='3.6'/%3E%3Cpath d='M6.5 15l3-7h6l2 7M9.500 8l3 7'/%3E%3C/g%3E%3C/svg%3E">
-  <script type="module" crossorigin src="./assets/index-LSmv4wlu.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BKCcegp4.css">
+  <script type="module" crossorigin src="./assets/index-D7WNNMAs.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-By4pX1Hj.css">
 </head>
 <body>
 <canvas id="sahne" aria-label="Abana 3D sahnesi"></canvas>
@@ -31,7 +31,6 @@
       <div><dt>Enter</dt><dd>sohbete yaz</dd></div>
       <div><dt>H</dt><dd>ekrandaki her şeyi gizle / göster</dd></div>
       <div id="eyardim"><dt>E</dt><dd>binaları ve yolları düzenle</dd></div>
-      <div><dt>V</dt><dd>bulunduğun yerin Street View görüntüsü</dd></div>
     </dl>
   </div>
 </section>
@@ -54,7 +53,6 @@
 <div id="etiketler" aria-hidden="true"></div>
 <div id="film" hidden><button id="foyna">Oynat</button><input id="fsur" type="range" min="0" max="10" step="0.01" value="0" aria-label="Film zamanı"><span id="fsay">0,00 sn</span><a class="dug" href="./">Oyuna dön</a></div>
 <div id="bildirim" role="status"><b id="bb"></b><span id="ba"></span></div>
-<div id="sv" hidden><header><b>Google Street View</b><button id="svk" aria-label="Kapat">Kapat</button></header><iframe id="svf" title="Google Street View" allowfullscreen></iframe></div>
 
 <section id="harita" class="pano" hidden><header><h2>Abana haritası</h2><p>Gitmek istediğin yere dokun, bisiklet en yakın yola konsun.</p><button data-kapat>Kapat</button></header><canvas id="buyuk"></canvas></section>
 
@@ -66,12 +64,9 @@
       <div id="eskid" hidden><h3>Eski düzenlemelerin</h3><p>Sitede düzenleme kapandı. Bu tarayıcıda daha önce yaptığın değişiklikleri dosya olarak alabilirsin.</p><button id="eskib">Dosya olarak indir</button></div>
       <h3>Görüntü kalitesi</h3>
       <div class="sec" id="kalite"><button data-q="0">Düşük</button><button data-q="1">Orta</button><button data-q="2">Yüksek</button></div>
-      <h3>Google Street View</h3>
-      <p>Şu an durduğun sokağın gerçek fotoğrafı. Oyunun içinden <b>V</b> ile de açılır.</p>
-      <a id="svl" class="dug" target="_blank" rel="noopener">Bu noktayı Street View'da aç</a>
       <div id="gk" hidden>
         <h3>Google anahtarı (isteğe bağlı)</h3>
-        <p>Kendi Google Maps Platform anahtarını girersen Street View oyunun içinde bir pencerede açılır, <b>G</b> tuşu da Google'ın 3D karolarını dener. Anahtar yalnızca bu tarayıcıda saklanır. 3D karolar ücretli bir Google hizmetidir, ücretsiz kota aşılırsa Google senden ücret alır.</p>
+        <p>Kendi Google Maps Platform anahtarını girersen <b>G</b> tuşu Google'ın 3D karolarını dener. Anahtar yalnızca bu tarayıcıda saklanır. 3D karolar ücretli bir Google hizmetidir, ücretsiz kota aşılırsa Google senden ücret alır.</p>
         <label for="anahtar">API anahtarı</label><input id="anahtar" type="password" autocomplete="off" spellcheck="false">
         <div class="sec"><button id="kaydet">Kaydet</button><button id="sil">Sil</button><button id="g3d">Google 3D'yi aç</button></div>
         <label class="onay"><input type="checkbox" id="osmb" checked> Google 3D açıkken oyundaki binaları da göster</label>

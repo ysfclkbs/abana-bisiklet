@@ -19,7 +19,6 @@ Kastamonu'nun Abana ilçesinde geçen, three.js ile yapılmış 3D bisiklet oyun
 | E | Düzenleme modu (yalnızca bilgisayardaki oyunda) |
 | M | Harita, dokunduğun yere ışınlan |
 | T | Sabah, öğle, gün batımı |
-| V | Bulunduğun yerin Google Street View görüntüsü |
 | G | Google 3D karoları (kendi API anahtarın gerekir) |
 | R / B / N | Yola dön / zil / ses |
 
@@ -67,10 +66,9 @@ GitHub Pages `main` dalının `/docs` klasöründen yayımlanmalı.
 
 ## Google
 
-Google'ın kullanım koşulları 3D ve Street View verisini indirip oyuna gömmeye izin vermez. Bu yüzden Google verisi yalnızca canlı gösterilir ve oyunun haritası OpenStreetMap'ten kurulur.
+Google'ın kullanım koşulları 3D verisini indirip oyuna gömmeye izin vermez. Bu yüzden Google verisi yalnızca canlı gösterilir ve oyunun haritası OpenStreetMap'ten kurulur.
 
-- Anahtarsız: V tuşu Street View'ı yeni sekmede açar.
-- Anahtarla: Menü > Google anahtarı. Street View penceresi için Maps Embed API, 3D karolar için Map Tiles API açık olmalı. Anahtarı Google Cloud'da `localhost` adresiyle sınırla.
+- 3D karolar için: Menü > Google anahtarı. Map Tiles API açık olmalı. Anahtarı Google Cloud'da `localhost` adresiyle sınırla.
 
 ## Veriyi yenilemek
 
