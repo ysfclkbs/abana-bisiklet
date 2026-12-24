@@ -4,7 +4,7 @@ Kastamonu'nun Abana ilçesinde geçen, three.js ile yapılmış 3D bisiklet oyun
 
 ## Açmak
 
-`Baslat.bat` dosyasına çift tıkla (Node.js gerekir). Tarayıcıda `http://localhost:5173` açılır.
+`Baslat.bat` dosyasına çift tıkla (Node.js gerekir). Tarayıcıda `http://localhost:5173` açılır. `docs` klasöründeki derlenmiş oyunu çalıştırır.
 
 ## Tuşlar
 
@@ -14,11 +14,44 @@ Kastamonu'nun Abana ilçesinde geçen, three.js ile yapılmış 3D bisiklet oyun
 | Shift / Boşluk | Hızlan / fren |
 | C | Kamera: arkadan, yandan, gözünden, kuşbakışı |
 | Fare | Etrafa bak, tekerlekle yaklaş |
+| Enter | Sohbete yaz |
+| E | Düzenleme modu |
 | M | Harita, dokunduğun yere ışınlan |
 | T | Sabah, öğle, gün batımı |
 | V | Bulunduğun yerin Google Street View görüntüsü |
 | G | Google 3D karoları (kendi API anahtarın gerekir) |
 | R / B / N | Yola dön / zil / ses |
+
+## Düzenleme modu
+
+E tuşu ya da Düzenle düğmesi. Bina ve yollara dokunup değiştir, sürükleyerek taşı, yeni bina koy, yol çiz, sil. Ctrl+Z geri alır.
+
+- Bir dükkâna dokununca tabela yazısı, rengi, tentesi ve tente yazısı panelde açılır. Çelikbaş ve kıraathane vitrinleri `src/celikbas.ts` ve `src/kahve.ts` içindedir; yerleri `src/tabela.ts` dosyasındaki `OZEL_YER` ile belirlenir.
+- `Baslat.bat` ile açtığında düzenlemeler oyunun dosyasına yazılır: `public/veri/duzen.json` ve `docs/veri/duzen.json`.
+- İnternetteki sitede yalnızca o tarayıcıda saklanır. "Dosya olarak indir" ile alıp başka yerde yükleyebilirsin.
+- Hasan Doğan Meydanı'nın kendisi (heykel, park, havuz, döşeme) bu moddan değişmez; `src/meydan.ts` içindedir. Köprülerin şekli de değişmez.
+
+## Çevrimiçi oyun ve sohbet
+
+Firebase Realtime Database ve anonim giriş kullanır. Proje bilgisi `src/firebase-ayar.ts` dosyasına yazılır; orası `null` iken yalnızca bu bilgisayarda aynı tarayıcının sekmeleri birbirini görür.
+
+- Güvenlik kuralları: `database.rules.json`. Yayınlamak için `firebase deploy --only database --project PROJE_KIMLIGI`.
+- Kuralları denemek: `firebase emulators:exec --project demo-abana --only auth,database "node araclar/kural-dene.mjs"`.
+- Oyunu yerel benzetimle açmak: emülatör çalışırken adresin sonuna `?emulator`.
+- Bir iletiyi gönderenin adına dokunmak onu yalnızca sende sessize alır.
+
+## Film
+
+Adresin sonuna `?film` ekle ya da girişteki bağlantıya bas. Sahne yalnızca `t`'ye (saniye) bağlıdır: `window.DURATION = 10`, `window.renderAt(t)`. `npm run video` filmi 1920x1080, 60 kare/sn `output.mp4` yapar. Planlar `src/film.ts` içindedir.
+
+## Geliştirme
+
+Vite + TypeScript. İlk sefer `npm install`, sonra:
+
+- `npm run dev`: geliştirme sunucusu
+- `npm run build`: tür denetimi ve `docs` klasörüne derleme
+
+GitHub Pages `main` dalının `/docs` klasöründen yayımlanmalı.
 
 ## Ne gerçek, ne tahmin
 
@@ -34,6 +67,6 @@ Google'ın kullanım koşulları 3D ve Street View verisini indirip oyuna gömme
 
 ## Veriyi yenilemek
 
-`araclar/hazirla.mjs`, `araclar/ham` içindeki ham veriyi `veri` klasörüne çevirir (`npm i pngjs` gerekir).
+`araclar/hazirla.mjs`, `araclar/ham` içindeki ham veriyi `public/veri` klasörüne çevirir (`npm i pngjs` gerekir).
 
 Harita verisi © OpenStreetMap katkıda bulunanlar, ODbL 1.0.

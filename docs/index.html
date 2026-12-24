@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Abana'da Bisiklet</title>
+<meta name="claude:search" content="Kastamonu'nun Abana ilçesinde geçen 3D bisiklet oyunu. Gerçek sokak ağı, bina yerleri ve arazi yüksekliği üzerinde pedal çevirir, on iki durağı gezersin. Üçüncü şahıs kamera, sahil, liman, orman ve kiremit çatılı evler; three.js ile yapılmış açık dünya bisiklet sürme oyunu.">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%23123f8c'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.6'%3E%3Ccircle cx='6.5' cy='15' r='3.6'/%3E%3Ccircle cx='17.5' cy='15' r='3.6'/%3E%3Cpath d='M6.5 15l3-7h6l2 7M9.500 8l3 7'/%3E%3C/g%3E%3C/svg%3E">
+  <script type="module" crossorigin src="./assets/index-CNlq8x2E.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CAKBinMx.css">
+</head>
+<body>
+<canvas id="sahne" aria-label="Abana 3D sahnesi"></canvas>
+
+<section id="giris">
+  <div class="levha">
+    <h1>Abana'da Bisiklet</h1>
+    <p>Kastamonu'nun sahil ilçesi, gerçek sokaklarıyla</p>
+  </div>
+  <div id="yuk"><div id="cubuk"><i></i></div><span id="yukm">Sokaklar yükleniyor</span></div>
+  <div id="hazir" hidden>
+    <label id="adkutu" hidden>Adın<input id="ad" type="text" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
+    <button id="basla" class="ana">Pedala bas</button><a class="dug" href="?film">10 saniyelik filmi izle</a>
+    <dl class="tus">
+      <div><dt>W A S D / oklar</dt><dd>sür, dön, frenle</dd></div>
+      <div><dt>Shift</dt><dd>hızlan</dd></div>
+      <div><dt>Boşluk</dt><dd>fren</dd></div>
+      <div><dt>C</dt><dd>kamera</dd></div>
+      <div><dt>M</dt><dd>harita ve ışınlanma</dd></div>
+      <div><dt>Enter</dt><dd>sohbete yaz</dd></div>
+      <div><dt>E</dt><dd>binaları ve yolları düzenle</dd></div>
+      <div><dt>V</dt><dd>bulunduğun yerin Street View görüntüsü</dd></div>
+    </dl>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <div id="tabela"><strong id="sokak"></strong></div>
+  <div id="hedef" hidden><svg id="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7 18-7-4.5L5 20z"/></svg><div><b id="hed"></b><span id="uz"></span></div></div>
+  <div id="sag">
+    <canvas id="mini" width="380" height="380" title="Haritayı aç (M)"></canvas>
+    <nav>
+      <button id="bkam" title="Kamera (C)">Kamera</button><button id="bsaat" title="Günün saati (T)">Öğle</button>
+      <button id="bses" title="Ses (N)">Ses açık</button><button id="bduzen" title="Binaları ve yolları düzenle (E)">Düzenle</button><button id="bmenu" title="Duraklar ve ayarlar (Esc)">Menü</button>
+    </nav>
+  </div>
+  <div id="gosterge"><div class="h"><b id="hiz">0</b><span>km/sa</span></div><dl><div><dt>Yol</dt><dd id="yol"></dd></div><div><dt>Rakım</dt><dd id="rakim"></dd></div><div><dt>Eğim</dt><dd id="egim"></dd></div><div><dt>Durak</dt><dd id="say"></dd></div></dl></div>
+  <section id="sohbet" aria-label="Sohbet" hidden><button id="sbas" aria-expanded="true" aria-controls="sic"><b>Sohbet</b><span></span></button><div id="sic"><div id="sliste" role="log" aria-live="polite"></div><form id="sform"><input id="syaz" type="text" maxlength="120" autocomplete="off" placeholder="Yaz ve Enter'a bas" aria-label="İleti" enterkeyhint="send"><button>Gönder</button></form></div></section>
+  <div id="dokun"><div><button data-k="sol" aria-label="Sola dön">◀</button><button data-k="sag" aria-label="Sağa dön">▶</button></div><div><button data-k="fren">Fren</button><button data-k="git" class="b">Pedal</button></div></div>
+</div>
+
+<div id="etiketler" aria-hidden="true"></div>
+<div id="film" hidden><button id="foyna">Oynat</button><input id="fsur" type="range" min="0" max="10" step="0.01" value="0" aria-label="Film zamanı"><span id="fsay">0,00 sn</span><a class="dug" href="./">Oyuna dön</a></div>
+<div id="bildirim" role="status"><b id="bb"></b><span id="ba"></span></div>
+<div id="sv" hidden><header><b>Google Street View</b><button id="svk" aria-label="Kapat">Kapat</button></header><iframe id="svf" title="Google Street View" allowfullscreen></iframe></div>
+
+<section id="harita" class="pano" hidden><header><h2>Abana haritası</h2><p>Gitmek istediğin yere dokun, bisiklet en yakın yola konsun.</p><button data-kapat>Kapat</button></header><canvas id="buyuk"></canvas></section>
+
+<section id="menu" class="pano" hidden>
+  <header><h2>Duraklar ve ayarlar</h2><button data-kapat>Kapat</button></header>
+  <div class="govde">
+    <div><h3>Duraklar</h3><p>Bir durağa dokun, üstteki ok seni oraya götürsün.</p><ol id="duraklar"></ol></div>
+    <div>
+      <h3>Görüntü kalitesi</h3>
+      <div class="sec" id="kalite"><button data-q="0">Düşük</button><button data-q="1">Orta</button><button data-q="2">Yüksek</button></div>
+      <h3>Google Street View</h3>
+      <p>Şu an durduğun sokağın gerçek fotoğrafı. Oyunun içinden <b>V</b> ile de açılır.</p>
+      <a id="svl" class="dug" target="_blank" rel="noopener">Bu noktayı Street View'da aç</a>
+      <div id="gk" hidden>
+        <h3>Google anahtarı (isteğe bağlı)</h3>
+        <p>Kendi Google Maps Platform anahtarını girersen Street View oyunun içinde bir pencerede açılır, <b>G</b> tuşu da Google'ın 3D karolarını dener. Anahtar yalnızca bu tarayıcıda saklanır. 3D karolar ücretli bir Google hizmetidir, ücretsiz kota aşılırsa Google senden ücret alır.</p>
+        <label for="anahtar">API anahtarı</label><input id="anahtar" type="password" autocomplete="off" spellcheck="false">
+        <div class="sec"><button id="kaydet">Kaydet</button><button id="sil">Sil</button><button id="g3d">Google 3D'yi aç</button></div>
+        <label class="onay"><input type="checkbox" id="osmb" checked> Google 3D açıkken oyundaki binaları da göster</label>
+        <p id="gdurum" role="status"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer id="kaynak"><span id="gatif"></span><span>Sokak ve bina verisi © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıda bulunanlar (ODbL) · Yükseklik: Mapzen/AWS Terrain Tiles</span></footer>
+
+</body>
+</html>

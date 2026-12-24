@@ -4,8 +4,8 @@ import fs from 'fs';
 import path from 'path';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
-import { toX, toZ, toLat, toLon, SegIndex, PolyIndex, Grid, inPoly, polyArea, rng, clamp, lerp, smooth } from '../js/geo.js';
-const dir = path.dirname(fileURLToPath(import.meta.url)), HAM = dir + '/ham/', OUT = dir + '/../veri/';
+import { toX, toZ, toLat, toLon, SegIndex, PolyIndex, Grid, inPoly, polyArea, rng, clamp, lerp, smooth } from '../src/geo.ts';
+const dir = path.dirname(fileURLToPath(import.meta.url)), HAM = dir + '/ham/', OUT = dir + '/../public/veri/';
 const { PNG } = createRequire(process.env.PNGJS_FROM || import.meta.url)('pngjs');
 
 /* ---------- OSM ---------- */
@@ -59,9 +59,11 @@ const bwIdx = new PolyIndex(60); breakw.forEach(w => { const p = open(w.p); if (
 
 /* yollar */
 const W = { primary: 9, secondary: 8, tertiary: 7, primary_link: 6, secondary_link: 6, tertiary_link: 5.5, unclassified: 5.5, residential: 5.5, living_street: 5, service: 4.5, services: 4.5, pedestrian: 5, track: 3, cycleway: 2.6, footway: 2.2, path: 1.6, steps: 2 };
+// Hasan Doğan Meydanı elle modellenir (js/meydan.js): otomatik ağaç, lamba, araç ve yaya yolu buraya konmaz
+const MEY = (x, z) => z < -4 && z > -183 && x < 57 && x > (z < -96 ? (z < -132 ? -8 : 20) : 18.2 - z * .101) && !(x > 43.8 && z > -30);
 const roads = [];
 for (const w of ways) {
-  const c = w.t.highway; if (!W[c] || w.t.area === 'yes') continue;
+  const c = w.t.highway; if (!W[c] || w.t.area === 'yes') continue; { const m = (w.p.length >> 2) * 2; if (/footway|pedestrian/.test(c) && MEY(w.p[m], w.p[m + 1])) continue; }
   let run = [];
   const flush = () => { if (run.length > 3) roads.push({ id: w.id, n: w.t.name || '', c, w: W[c], p: run, br: !!w.t.bridge && w.t.bridge !== 'no' }); run = []; };
   for (let i = 0; i < w.p.length; i += 2) {
@@ -92,6 +94,13 @@ for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const lo = b ? Math.min(2.6, d * .075) : Math.min(2.3, d * .32), hi = b ? .4 + d * .09 : .8 + d * .45;
     H[k] = d < 200 ? lerp(clamp(H[k], lo, Math.max(lo, hi)), Math.max(H[k], lo), smooth(60, 200, d)) : Math.max(H[k], 2);
   }
+}
+// çarşı ve meydan fotoğraflarda düze yakın; uydu verisi binaları da yükseklik sayıyor
+const PR = [[-180, 2.5], [-95, 5], [-30, 8.2], [6, 10.4]];
+for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+  const x = X0 + i * ST, z = Z0 + j * ST, k = j * NX + i, wx = 1 - smooth(75, 190, Math.abs(x - 40)); if (wx <= 0 || z < -180 || z > 66 || sd[k] < 20) continue;
+  let t; if (z <= 6) { let q = 0; while (q < 2 && z > PR[q + 1][0]) q++; t = lerp(PR[q][1], PR[q + 1][1], (z - PR[q][0]) / (PR[q + 1][0] - PR[q][0])); } else t = H[k] - 2.4;
+  H[k] = lerp(H[k], t, wx * smooth(-180, -165, z) * (1 - smooth(6, 66, z)));
 }
 const base = new Grid(X0, Z0, ST, NX, NZ, H.slice()); blur(base.data, NX, NZ, 1, 1);
 for (let k = 0; k < H.length; k++) if (sd[k] > 10) H[k] = base.data[k];
@@ -155,9 +164,13 @@ for (const w of ways) {
   if (k === 'ev' && f <= 3 && A > 40 && r() < (d < 650 ? .16 : hill ? .22 : .06)) k = 'ahsap';
   const near = roadIdx.near(cx, cz, 30, q => q.w >= 5);
   const shop = k === 'ev' && f >= 3 && d < 430 && near && near.d < 16 ? 1 : 0;
+  // merkezdeki binalar: 2005-2008 fotoğraflarından kat, tür ve renk
+  const OZ = [[31, 18, 'ev', 5, 1, '#e4e2d8'], [51, 17, 'ev', 1, 1, '#e8dcc4'], [64, 13, 'ev', 1, 1, '#efe6d2'], [79, 13, 'ev', 1, 1, '#e6d9bd'], [89, 11, 'ev', 1, 1, '#eee4cf'], [100, 10, 'ev', 1, 1, '#e9ddc6'], [49, 27, 'ahsap', 2], [58, 29, 'ahsap', 2], [71, 28, 'ahsap', 2], [92, 27, 'ahsap', 2],
+    [-1, -5, 'ev', 4, 1, '#f1f1ee'], [1, -12, 'ev', 4, 1, '#f1f1ee'], [-1, -26, 'ev', 4, 1, '#eef0ee'], [3, -32, 'ev', 4, 1, '#f3f2ee'], [5, -38, 'ev', 4, 1, '#e9ebe9'], [5, -45, 'ev', 3, 1, '#c98473'], [-4, -41, 'ev', 3, 1, '#c98473'], [51, -15, 'resmi', 2, 0, '#f4f3ee'], [66, -14, 'resmi', 2, 0, '#f4f3ee'], [122, -21, 'resmi', 3, 0, '#f6f4ec', 'hatil'], [61, -110, 'resmi', 2, 0, '#f7f7f5'], [-2, -76, 'cami', 2, 0, '#dcc9bf', 'sahil'], [39, 70, 'cami', 2, 0, '#e9d3bd', 'ahsap']].find(o => Math.hypot(o[0] - cx, o[1] - cz) < 2.5);
+  if (OZ) { k = OZ[2]; f = OZ[3]; }
   let lo = 1e9, hi = -1e9; for (let i = 0; i < p.length; i += 2) { const h = G.at(p[i], p[i + 1]); lo = Math.min(lo, h); hi = Math.max(hi, h); }
   const b = { p: p.map(v => +v.toFixed(1)), lo: +lo.toFixed(2), b: +Math.min(hi, lo + 2.6).toFixed(2), f, k, a: Math.round(A), s: Math.floor(r() * 1e6) };
-  if (n) b.n = n; if (shop) b.d = 1; blds.push(b); bIdx.add(b.p, b); bSeg.addLine(b.p, b, true);
+  if (n) b.n = n; if (OZ ? OZ[4] : shop) b.d = 1; if (OZ?.[5]) b.c = OZ[5]; if (OZ?.[6]) b.m = OZ[6]; blds.push(b); bIdx.add(b.p, b); bSeg.addLine(b.p, b, true);
 }
 console.log('bina', blds.length, blds.reduce((o, b) => (o[b.k] = (o[b.k] || 0) + 1, o), {}));
 
@@ -174,12 +187,14 @@ for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
   if ((C[k] === 3 || C[k] === 0) && Math.hypot(x - CX, z - CZ) < 470 && sd[k] > 40 && H[k] < 24 && (bSeg.near(x, z, 9) || roadIdx.near(x, z, 9, r => r.w >= 5))) C[k] = 9;
   if (beachMask[k]) C[k] = 2; else if (sd[k] < 14) C[k] = sd[k] < 0 ? 2 : (Math.abs(x) < 1000 && z > -260 ? 2 : 5);
   if (bwIdx.at(x, z) || (x > 850 && z < -190 && sd[k] < 26)) C[k] = 5;
+  if (MEY(x, z) && z > -180) C[k] = z < -30 && z > -92 ? 4 : 9;
   const q = rivIdx.near(x, z, 24); if (q) C[k] = 6;
 }
 
 /* ---------- Ağaçlar ---------- tür: 0 yapraklı,1 çam,2 kavak,3 bahçe/küçük */
 const R = rng(2024), trees = [], tg = new Set();
 const tryTree = (x, z, ty, gap = 2.6) => {
+  if (MEY(x, z)) return;
   if (!inside(x, z, 12)) return; const kk = Math.floor(x / gap) * 100003 + Math.floor(z / gap); if (tg.has(kk)) return;
   if (G.at(x, z) < 1.5) return; const q = roadIdx.near(x, z, 9); if (q && q.d < q.ref.w / 2 + 1.9) return;
   if (bSeg.near(x, z, 2.6) || bIdx.at(x, z)) return; if (rivIdx.near(x, z, 19)) return; tg.add(kk); trees.push([x, z, ty]);
@@ -190,10 +205,12 @@ for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
   if (R() < pr) tryTree(x + R() * ST, z + R() * ST, c === 1 ? (nz + R() * .8 > .55 ? 1 : 0) : c === 7 ? 1 : R() < .5 ? 3 : R() < .3 ? 2 : 0);
 }
 for (let i = 0; i < rp.length; i++) for (const s of [-1, 1]) if (R() < .4 && i + 1 < rp.length) { const dx = rp[i + 1][0] - rp[i][0], dz = rp[i + 1][1] - rp[i][1], L = Math.hypot(dx, dz), o = s * (22 + R() * 8); tryTree(rp[i][0] - dz / L * o, rp[i][1] + dx / L * o, R() < .5 ? 2 : 0); }
+for (const [z, w, e] of [[-35, 0, 0], [-42, 3, 0], [-49, 0, 3], [-74, -1, 0], [-79, 0, 0], [-87, 0, 3], [-66, -1, 0]]) { const ax = 34 - (z + 29) * .039; if (w >= 0) trees.push([ax - 6.6, z, w]); if (e >= 0) trees.push([ax + 6.9, z + 1.5, e]); }
+for (const [x, z] of [[-3, -140], [3, -139], [26, -172], [50, -172], [51, -150], [49, -134]]) trees.push([x, z, 0]);
 console.log('ağaç', trees.length);
 
 /* ---------- Sokak donanımı ---------- */
-const free = (x, z, m) => { const q = roadIdx.near(x, z, 10); return !(q && q.d < q.ref.w / 2 + m) && !bSeg.near(x, z, .8) && !bIdx.at(x, z) && G.at(x, z) > 1.2 && !rivIdx.near(x, z, 24); };
+const free = (x, z, m) => { if (MEY(x, z)) return false; const q = roadIdx.near(x, z, 10); return !(q && q.d < q.ref.w / 2 + m) && !bSeg.near(x, z, .8) && !bIdx.at(x, z) && G.at(x, z) > 1.2 && !rivIdx.near(x, z, 24); };
 const lamps = [], cars = [], signs = [], benches = [], lg = new SegIndex(40), cg = new SegIndex(40), named = {};
 for (const r of roads) {
   if (r.w < 4.5) continue; let acc = 10, ac2 = 6, urban = 0;
@@ -201,7 +218,7 @@ for (const r of roads) {
     const x = r.p[i], z = r.p[i + 1], dx = r.p[i + 2] - x, dz = r.p[i + 3] - z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L; if (r.y && r.y[i / 2] != null) continue;
     urban = bSeg.near(x, z, 28) ? 1 : 0; acc += L; ac2 += L;
     if (acc > 30 && (urban || r.w >= 8)) { const o = r.w / 2 + 1.1, s = (r.id % 2 ? 1 : -1), lx = x - uz * o * s, lz = z + ux * o * s; if (free(lx, lz, .5) && !lg.near(lx, lz, 18)) { acc = 0; lg.add(lx, lz, lx + .1, lz, 0); lamps.push([lx, lz, Math.atan2(uz * s, -ux * s) ]); } }
-    if (urban && ac2 > 7 && r.w <= 7.1 && r.w >= 5 && G.at(x, z) < 30) { if (R() < .34) { const s = R() < .5 ? 1 : -1, o = r.w / 2 + .95, qx = x - uz * o * s, qz = z + ux * o * s, q = roadIdx.near(qx, qz, 9, a => a !== r); if (!(q && q.d < q.ref.w / 2 + 2.6) && !bSeg.near(qx, qz, 1.5) && !cg.near(qx, qz, 5.4) && !lg.near(qx, qz, 2.8) && Math.abs(G.at(qx, qz) - G.at(x, z)) < .5) { ac2 = 0; cg.add(qx, qz, qx + .1, qz, 0); cars.push([qx, qz, Math.atan2(ux, uz) + (R() < .5 ? Math.PI : 0), Math.floor(R() * 8)]); } } }
+    if (urban && ac2 > 7 && r.w <= 7.1 && r.w >= 5 && G.at(x, z) < 30) { if (R() < .34) { const s = R() < .5 ? 1 : -1, o = r.w / 2 + .95, qx = x - uz * o * s, qz = z + ux * o * s, q = roadIdx.near(qx, qz, 9, a => a !== r); if (!MEY(qx, qz) && !(q && q.d < q.ref.w / 2 + 2.6) && !bSeg.near(qx, qz, 1.5) && !cg.near(qx, qz, 5.4) && !lg.near(qx, qz, 2.8) && Math.abs(G.at(qx, qz) - G.at(x, z)) < .5) { ac2 = 0; cg.add(qx, qz, qx + .1, qz, 0); cars.push([qx, qz, Math.atan2(ux, uz) + (R() < .5 ? Math.PI : 0), Math.floor(R() * 8)]); } } }
   }
   if (r.n) (named[r.n] ||= []).push(r);
 }

@@ -1,2 +1,7 @@
 araclar/ham/
 node_modules/
+frames/
+*.mp4
+*.tmp
+*-debug.log
+.firebase/

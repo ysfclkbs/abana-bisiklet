@@ -1,0 +1,166 @@
+// Arazi, yollar, köprüler, deniz, çay, gökyüzü
+import type { Dunya } from './tipler';
+import * as T from 'three';
+import { Grid, clamp, lerp } from './geo';
+import { duzenOku, uygula, indeks, sabitEkle } from './duzen-veri';
+import { groundTextures, roadTextures } from './tex';
+
+// Üçgen biriktirici
+export class Geo {
+  p: number[]; n: number[]; u: number[]; c: number[]; i: number[];
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
+  v(x, y, z, nx, ny, nz, u, v, r = 1, g = r, b = r) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.c.push(r, g, b); return this.p.length / 3 - 1; }
+  q(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
+  build() {
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); return g;
+  }
+}
+
+export async function loadData(onp) {
+  const files = [['abana.json', 'json'], ['arazi.txt'], ['ortu.txt'], ['uzak.txt'], ['agac.txt']], out: any = {}; let done = 0;
+  await Promise.all(files.map(async ([f, j]) => { const r = await fetch('veri/' + f); if (!r.ok) throw new Error(f + ' okunamadı'); out[f] = j ? await r.json() : Uint8Array.from(atob((await r.text()).trim()), c => c.charCodeAt(0)).buffer; onp(++done / files.length); }));
+  const D: Dunya = out['abana.json'], fl = (b, s) => { const a = new Int16Array(b), o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] / s; return o; }, g = D.grid, f = D.far;
+  D.G = new Grid(g.x0, g.z0, g.step, g.nx, g.nz, fl(out['arazi.txt'], g.scale)); D.F = new Grid(f.x0, f.z0, f.step, f.nx, f.nz, fl(out['uzak.txt'], f.scale));
+  D.cover = new Uint8Array(out['ortu.txt']); D.trees = new Int16Array(out['agac.txt']);
+  D.x1 = g.x0 + (g.nx - 1) * g.step; D.z1 = g.z0 + (g.nz - 1) * g.step;
+  D.duzen = await duzenOku(); uygula(D, D.duzen); indeks(D); sabitEkle(D);
+  // Sürüş yüzeyi (köprü tabliyeleri dahil)
+  D.surface = (x, z) => {
+    let y = D.G.at(x, z), road = null; const q = D.roadIdx.near(x, z, 9);
+    if (q) { const { r, i } = q.ref; if (q.d < r.w / 2 + .2) { road = r; y += .06; if (r.y) { const a = r.y[i / 2], b = r.y[i / 2 + 1]; if (a != null || b != null) { const L = Math.hypot(q.dx, q.dz) || 1, t = Math.hypot(q.x - r.p[i], q.z - r.p[i + 1]) / L, A = a ?? D.G.at(r.p[i], r.p[i + 1]) + .06, B = b ?? D.G.at(r.p[i + 2], r.p[i + 3]) + .06; y = Math.max(y, lerp(A, B, t)); } } } else if (r.sw && q.d < r.w / 2 + 1.55) { const w = r.sw[(z - q.z) * q.dx - (x - q.x) * q.dz > 0 ? 1 : 0]; if (w[i / 2] && w[i / 2 + 1]) y += .165; } }
+    D.lastRoad = q; const m = D.meydan?.(x, z); if (m) { road = D.meydanYol; y = Math.max(y, D.G.at(x, z) + m); } return D.onRoad = road, y;
+  };
+  return D;
+}
+
+/* ---------- Arazi ---------- */
+export function buildTerrain(scene, D: Dunya) {
+  const { G } = D, { nx, nz, step, x0, z0 } = G, W = new Uint8Array(nx * nz * 4), tx = groundTextures();
+  // ağırlıklar: R çimen, G çakıl, B toprak/yerleşim, A kaya (kalan: orman tabanı)
+  const M = [[255, 0, 0, 0], [40, 0, 0, 0], [0, 255, 0, 0], [130, 0, 125, 0], [255, 0, 0, 0], [0, 0, 0, 255], [30, 170, 55, 0], [200, 0, 55, 0], [255, 0, 0, 0], [12, 0, 243, 0]];
+  for (let k = 0; k < nx * nz; k++) { const m = M[D.cover[k]]; W.set(m, k * 4); }
+  for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i, s = Math.hypot(G.data[k + 1] - G.data[k - 1], G.data[k + nx] - G.data[k - nx]) / (2 * step); if (s > .75 && D.cover[k] !== 5) W[k * 4 + 3] = Math.max(W[k * 4 + 3], Math.min(230, (s - .75) * 420)); }
+  const splat = new T.DataTexture(W, nx, nz, T.RGBAFormat); splat.magFilter = splat.minFilter = T.LinearFilter; splat.needsUpdate = true;
+  const mat = new T.MeshStandardMaterial({ roughness: .97, metalness: 0 });
+  mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { tS: { value: splat }, t0: { value: tx.forest }, t1: { value: tx.grass }, t2: { value: tx.pebble }, t3: { value: tx.soil }, t4: { value: tx.rock }, uB: { value: new T.Vector4(x0, z0, 1 / (nx * step), 1 / (nz * step)) } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vW; uniform sampler2D tS,t0,t1,t2,t3,t4; uniform vec4 uB;
+      vec3 dt(sampler2D t,vec2 p,float s){return mix(texture2D(t,p*s).rgb,texture2D(t,p*s*.173+.37).rgb,.45);}`)
+      .replace('#include <map_fragment>', `vec2 p=vW.xz; vec4 w=texture2D(tS,(p-uB.xy+3.)*uB.zw); float r=max(0.,1.-w.r-w.g-w.b-w.a);
+      float h=texture2D(t3,p*.031).r-.5; w=clamp(w+vec4(h*.35)*step(.02,w)*step(w,vec4(.98)),0.,1.); float S=w.r+w.g+w.b+w.a+r+.0001;
+      vec3 c=(dt(t0,p,.16)*r+dt(t1,p,.21)*w.r+dt(t2,p,.3)*w.g+dt(t3,p,.17)*w.b+dt(t4,p+vW.y,.12)*w.a)/S;
+      c*=.82+.36*texture2D(t0,p*.0061).g/.35*.5; float wet=1.-smoothstep(.12,.75,vW.y); c*=mix(1.,.5,wet); diffuseColor.rgb*=c;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.35,(1.-smoothstep(.12,.55,vW.y)));');
+  };
+  // parçalara böl, iki ayrıntı düzeyi
+  const CS = 60, chunks = [], norm = (i, j) => { const l = G.data[j * nx + Math.max(0, i - 1)], r = G.data[j * nx + Math.min(nx - 1, i + 1)], u = G.data[Math.max(0, j - 1) * nx + i], d = G.data[Math.min(nz - 1, j + 1) * nx + i], X = l - r, Z = u - d, Y = 2 * step, L = Math.hypot(X, Y, Z); return [X / L, Y / L, Z / L]; };
+  const make = (ci, cj, st) => {
+    const w = CS / st + 1, P = [], N = [], I = [];
+    for (let b = -1; b <= w; b++) for (let a = -1; a <= w; a++) { const i = ci * CS + clamp(a, 0, w - 1) * st, j = cj * CS + clamp(b, 0, w - 1) * st, sk = a < 0 || b < 0 || a === w || b === w; P.push(x0 + i * step, G.data[j * nx + i] - (sk ? 5 : 0), z0 + j * step); N.push(...norm(i, j)); }
+    const W2 = w + 2; for (let b = 0; b < W2 - 1; b++) for (let a = 0; a < W2 - 1; a++) { const k = b * W2 + a; I.push(k, k + W2, k + 1, k + 1, k + W2, k + W2 + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I); g.computeBoundingSphere();
+    const m = new T.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
+  };
+  const grp = new T.Group(); scene.add(grp);
+  for (let cj = 0; cj < (nz - 1) / CS; cj++) for (let ci = 0; ci < (nx - 1) / CS; ci++) { const a = make(ci, cj, 1), b = make(ci, cj, 3); grp.add(a, b); chunks.push({ a, b, x: x0 + (ci + .5) * CS * step, z: z0 + (cj + .5) * CS * step }); }
+  // uzak dağlar
+  const F = D.F, P = [], C = [], I = [];
+  for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const x = F.x0 + i * F.step, z = F.z0 + j * F.step, h = F.data[j * F.nx + i], inn = x > x0 + 90 && x < D.x1 - 90 && z > z0 + 90 && z < D.z1 - 90, q = .8 + .2 * Math.sin(x * .004 + z * .007) * Math.cos(z * .005); P.push(x, inn ? h - 60 : h - 1.5, z); C.push(.085 * q, .135 * q, .06 * q); }
+  for (let j = 0; j < F.nz - 1; j++) for (let i = 0; i < F.nx - 1; i++) { const k = j * F.nx + i; I.push(k, k + F.nx, k + 1, k + 1, k + F.nx, k + F.nx + 1); }
+  const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.Float32BufferAttribute(P, 3)); fg.setAttribute('color', new T.Float32BufferAttribute(C, 3)); fg.setIndex(I); fg.computeVertexNormals();
+  const far = new T.Mesh(fg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); grp.add(far);
+  return { grp, update(x, z, R) { for (const c of chunks) { const d = Math.hypot(c.x - x, c.z - z); c.a.visible = d < R; c.b.visible = !c.a.visible; } } };
+}
+
+/* ---------- Yollar ---------- */
+const PRI = { primary: 9, secondary: 8, tertiary: 7, primary_link: 6, secondary_link: 6, tertiary_link: 6, unclassified: 5, residential: 5, living_street: 4, service: 3, services: 3, pedestrian: 4, track: 2, cycleway: 2, footway: 1, path: 0, steps: 1 };
+export function buildRoads(scene, D: Dunya) {
+  const tx = roadTextures(), M: any = {}, kok = new T.Group(); scene.add(kok);
+  const yenile = () => { for (const m of kok.children as T.Mesh[]) m.geometry.dispose(); kok.clear(); yolKur(kok, D, tx, M); }; yenile(); return { grp: kok, yenile };
+}
+function yolKur(grp, D: Dunya, tx, M) {
+  const G = D.G, B = { asphalt: new Geo, parke: new Geo, pave: new Geo, dirt: new Geo }, walk = new Geo, curb = new Geo, mark = new Geo, conc = new Geo, rail = new Geo;
+  const miter = (p, i) => { const n = p.length; let ax = p[i] - p[Math.max(0, i - 2)], az = p[i + 1] - p[Math.max(1, i - 1)], bx = p[Math.min(n - 2, i + 2)] - p[i], bz = p[Math.min(n - 1, i + 3)] - p[i + 1]; let L = Math.hypot(ax, az), M = Math.hypot(bx, bz); if (L < 1e-6) { ax = bx; az = bz; L = M; } if (M < 1e-6) { bx = ax; bz = az; M = L; } ax /= L; az /= L; bx /= M; bz /= M; let tx = ax + bx, tz = az + bz; const Q = Math.hypot(tx, tz) || 1; tx /= Q; tz /= Q; const k = Math.min(1.6, 1 / Math.max(.5, tx * bx + tz * bz)); return [-tz * k, tx * k]; };
+  for (const r of D.roads) {
+    delete r.sw; const p = r.p, town = i => D.bSeg.near(p[i], p[i + 1], 32), isTown = town(Math.floor(p.length / 4) * 2) || town(0), hw = r.w / 2, pr = PRI[r.c];
+    const key = r.t || (pr >= 6 || r.c === 'unclassified' ? 'asphalt' : r.c === 'track' || r.c === 'path' ? 'dirt' : r.c === 'footway' || r.c === 'pedestrian' || r.c === 'cycleway' || r.c === 'steps' ? 'pave' : isTown && G.at(p[0], p[1]) < 26 ? 'parke' : 'asphalt');
+    const g = B[key], cols = Math.max(2, Math.ceil(r.w / 1.8) + 1), sc = key === 'pave' ? .5 : key === 'parke' ? .28 : .16, off = .045 + pr * .006; let s = 0, prev = null; r.k = key;
+    const Y = i => r.y?.[i / 2] ?? null; const rows = [];
+    for (let i = 0; i < p.length; i += 2) {
+      if (i) s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); const [nx, nz] = miter(p, i), yd = Y(i), row = [];
+      for (let c = 0; c < cols; c++) { const o = lerp(-hw, hw, c / (cols - 1)), x = p[i] + nx * o, z = p[i + 1] + nz * o, e = c === 0 || c === cols - 1 ? .8 : 1; row.push(g.v(x, yd != null ? Math.max(yd, G.at(x, z) + off) : G.at(x, z) + off, z, 0, 1, 0, o * sc, s * sc, e)); }
+      if (prev) for (let c = 0; c < cols - 1; c++) g.q(prev[c], prev[c + 1], row[c + 1], row[c]); prev = row; rows.push([nx, nz, s, yd]);
+    }
+    // çizgiler
+    if (pr >= 8 || (pr === 7 && !isTown)) {
+      const free = []; for (let i = 0; i < p.length; i += 2) { const q = D.roadIdx.near(p[i], p[i + 1], 12, a => a.r !== r && a.r.w >= 4.5 && (a.r.n !== r.n || !r.n || Math.abs(a.r.w - r.w) > .1)); free.push(!q || q.d > q.ref.r.w / 2 + hw * .75); } const strip = (o, w, a, b) => { for (let i = 0; i + 3 < p.length; i += 2) { if (!free[i / 2] || !free[i / 2 + 1]) continue; const R = rows[i / 2], Q = rows[i / 2 + 1]; if (Q[2] < a || R[2] > b) continue; const pt = (S, k, oo) => { const x = p[k] + S[0] * oo, z = p[k + 1] + S[1] * oo; return [x, (S[3] ?? G.at(x, z) + off) + .012, z]; }; const L = Q[2] - R[2] || 1, t0 = clamp((a - R[2]) / L, 0, 1), t1 = clamp((b - R[2]) / L, 0, 1), A = pt(R, i, o - w), Bb = pt(R, i, o + w), C = pt(Q, i + 2, o + w), E = pt(Q, i + 2, o - w), mix = (m, n, t) => m.map((v, k) => lerp(v, n[k], t)); const v = [mix(A, E, t0), mix(Bb, C, t0), mix(Bb, C, t1), mix(A, E, t1)].map(q => mark.v(q[0], q[1], q[2], 0, 1, 0, 0, 0)); mark.q(v[0], v[1], v[2], v[3]); } };
+      for (let a = 4; a < s - 4; a += 9) strip(0, .07, a, a + 4); if (pr >= 8) { strip(hw - .35, .06, 0, s); strip(-hw + .35, .06, 0, s); }
+    }
+    // kaldırımlar
+    if (pr >= 4 && r.w >= 5) for (const sd of [-1, 1]) {
+      let pv = null, sp = 0; for (let i = 0; i < p.length; i += 2) {
+        const [nx, nz, ss, yd] = rows[i / 2], ox = p[i] + nx * sd * (hw + .75), oz = p[i + 1] + nz * sd * (hw + .75); let ok = town(i) && yd == null && G.at(p[i], p[i + 1]) < 40;
+        if (ok) { const q = D.roadIdx.near(ox, oz, 8, a => a.r !== r && a.r.w > 2); if (q && q.d < q.ref.r.w / 2 + .85) ok = false; else if (D.bIdx.at(ox, oz)) ok = false; }
+        if (!ok) { pv = null; continue; } ((r.sw ||= [[], []])[sd > 0 ? 1 : 0])[i / 2] = 1;
+        const at = (o, h) => { const x = p[i] + nx * sd * o, z = p[i + 1] + nz * sd * o; return [x, G.at(x, z) + h, z]; }, a = at(hw, .02), b = at(hw, .16), b2 = at(hw + .16, .165), c = at(hw + 1.5, .165), d = at(hw + 1.55, -.3), w = nx * -sd, v = nz * -sd;
+        const now = [curb.v(a[0], a[1], a[2], w, .3, v, 0, 0, .55), curb.v(b[0], b[1], b[2], w, .5, v, 0, 0, .95), curb.v(b2[0], b2[1], b2[2], 0, 1, 0, 0, 0, .95), walk.v(b2[0], b2[1], b2[2], 0, 1, 0, ss * .5, 0), walk.v(c[0], c[1], c[2], 0, 1, 0, ss * .5, .7), curb.v(c[0], c[1], c[2], -w, .2, -v, 0, 0, .8), curb.v(d[0], d[1], d[2], -w, .2, -v, 0, 0, .6)];
+        if (pv) { const Q = (g, m, n) => sd > 0 ? g.q(pv[m], pv[n], now[n], now[m]) : g.q(pv[n], pv[m], now[m], now[n]); Q(curb, 0, 1); Q(curb, 1, 2); Q(walk, 3, 4); Q(curb, 5, 6); } pv = now;
+      }
+    }
+    // köprü gövdesi ve korkuluk
+    if (r.y) for (let i = 0; i + 3 < p.length; i += 2) { const y0 = Y(i), y1 = Y(i + 2); if (y0 == null || y1 == null) continue; for (const sd of [-1, 1]) {
+      const A = rows[i / 2], C = rows[i / 2 + 1], o = hw + .35, x0 = p[i] + A[0] * sd * o, z0 = p[i + 1] + A[1] * sd * o, x1 = p[i + 2] + C[0] * sd * o, z1 = p[i + 3] + C[1] * sd * o, xi = p[i] + A[0] * sd * (hw - .1), zi = p[i + 1] + A[1] * sd * (hw - .1), xj = p[i + 2] + C[0] * sd * (hw - .1), zj = p[i + 3] + C[1] * sd * (hw - .1), nx = A[0] * sd, nz = A[1] * sd;
+      const Q = (g, v, n, c) => { const k = v.map(q => g.v(q[0], q[1], q[2], n[0], n[1], n[2], 0, 0, c)); g.q(...k); g.i.push(k[0], k[2], k[1], k[0], k[3], k[2]); };
+      Q(conc, [[x0, y0 - 1, z0], [x1, y1 - 1, z1], [x1, y1 + .25, z1], [x0, y0 + .25, z0]], [nx, 0, nz], .8); Q(conc, [[x0, y0 + .25, z0], [x1, y1 + .25, z1], [xj, y1 + .25, zj], [xi, y0 + .25, zi]], [0, 1, 0], .95); Q(conc, [[xi, y0 - .1, zi], [xj, y1 - .1, zj], [xj, y1 + .25, zj], [xi, y0 + .25, zi]], [-nx, 0, -nz], .8);
+      for (const h of [.62, 1.0]) Q(rail, [[x0, y0 + h, z0], [x1, y1 + h, z1], [x1, y1 + h + .06, z1], [x0, y0 + h + .06, z0]], [nx, 0, nz], 1); Q(rail, [[x0 - A[1] * .04, y0 + .2, z0 + A[0] * .04], [x0 + A[1] * .04, y0 + .2, z0 - A[0] * .04], [x0 + A[1] * .04, y0 + 1.06, z0 - A[0] * .04], [x0 - A[1] * .04, y0 + 1.06, z0 + A[0] * .04]], [nx, 0, nz], 1);
+      if (sd > 0) { const X = p[i] - A[0] * o, Z = p[i + 1] - A[1] * o, X2 = p[i + 2] - C[0] * o, Z2 = p[i + 3] - C[1] * o; Q(conc, [[x0, y0 - 1, z0], [x1, y1 - 1, z1], [X2, y1 - 1, Z2], [X, y0 - 1, Z]], [0, -1, 0], .4); if (i % 6 === 0) for (const k of [-.3, .3]) for (const w of [-1, 1]) Q(conc, [[p[i] + A[0] * hw * k * 2.4 - A[1] * .5 * w, y0 - 6, p[i + 1] + A[1] * hw * k * 2.4 + A[0] * .5 * w], [p[i] + A[0] * hw * k * 2.4 + A[1] * .5 * w, y0 - 6, p[i + 1] + A[1] * hw * k * 2.4 - A[0] * .5 * w], [p[i] + A[0] * hw * k * 2.4 + A[1] * .5 * w, y0 - .9, p[i + 1] + A[1] * hw * k * 2.4 - A[0] * .5 * w], [p[i] + A[0] * hw * k * 2.4 - A[1] * .5 * w, y0 - .9, p[i + 1] + A[1] * hw * k * 2.4 + A[0] * .5 * w]], [A[0], 0, A[1]], .7); }
+    } }
+  }
+  let mi = 0; const add = (g, o, po = -2) => { const id = mi++; if (!g.i.length) return; const m = new T.Mesh(g.build(), M[id] ||= new T.MeshStandardMaterial({ vertexColors: true, roughness: .92, polygonOffset: po !== 0, polygonOffsetFactor: po, polygonOffsetUnits: po * 2, side: T.DoubleSide, ...o })); m.receiveShadow = true; grp.add(m); return m; };
+  add(B.dirt, { map: tx.dirt }); add(B.pave, { map: tx.pave }); add(B.parke, { map: tx.parke, roughness: .85 }, -3); add(B.asphalt, { map: tx.asphalt, roughness: .88 }, -4); add(mark, { color: 0xf0efe8, roughness: .7 }, -7); add(walk, { map: tx.pave }, -1); add(curb, { color: 0xb9b5ab }, -1);
+  const c = add(conc, { color: 0xbfb9ad }, 0); if (c) c.castShadow = true; const rr = add(rail, { color: 0x2f6f9f, metalness: .4, roughness: .5 }, 0); if (rr) rr.castShadow = true;
+}
+
+/* ---------- Gökyüzü ---------- */
+export const SKY = `
+  uniform vec3 uSun,uZen,uHor,uSunC,uCld; uniform float uT,uCov;
+  float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+  float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=vn(p)*a;p=p*2.03+7.1;a*=.5;}return s;}
+  vec3 sky(vec3 d,float cl){float h=max(d.y,0.);vec3 c=mix(uHor,uZen,1.-exp(-h*3.4));float s=max(dot(d,uSun),0.);c+=uSunC*(pow(s,6.)*.10+pow(s,60.)*.22)*(1.-h*.4);
+    if(cl>0.&&d.y>.015){vec2 p=d.xz/(d.y+.12)*1.15+vec2(uT*.006,0.);float n=fb(p),m=fb(p+uSun.xz*.22);float k=smoothstep(uCov,uCov+.28,n);vec3 cc=mix(uCld*.62,uCld,clamp(.55+(n-m)*3.2,0.,1.));c=mix(c,cc,k*smoothstep(.015,.2,d.y)*.92);}
+    return c;}`;
+export function buildSky(scene, U) {
+  const m = new T.Mesh(new T.SphereGeometry(11000, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: U, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SKY + 'varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=sky(n,1.);float s=dot(n,uSun);c+=uSunC*smoothstep(.99955,.9998,s)*18.;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+  m.renderOrder = -10; m.frustumCulled = false; scene.add(m); return m;
+}
+
+/* ---------- Deniz ve çay ---------- */
+export function buildWater(scene, D: Dunya, U) {
+  const { G } = D, b = new Uint8Array(G.nx * G.nz); for (let k = 0; k < b.length; k++) b[k] = clamp((G.data[k] + 4) / 6 * 255, 0, 255);
+  const ht = new T.DataTexture(b, G.nx, G.nz, T.RedFormat); ht.magFilter = ht.minFilter = T.LinearFilter; ht.unpackAlignment = 1; ht.needsUpdate = true;
+  const uni = { ...U, uH: { value: ht }, uB: { value: new T.Vector4(G.x0, G.z0, 1 / (G.nx * G.step), 1 / (G.nz * G.step)) }, uFogC: { value: new T.Color }, uFogD: { value: 0 } };
+  const mk = riv => new T.ShaderMaterial({ transparent: true, depthWrite: !riv, uniforms: { ...uni, uR: { value: riv ? 1 : 0 } },
+    vertexShader: `varying vec3 w;varying vec2 vU;void main(){w=(modelMatrix*vec4(position,1.)).xyz;vU=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+    fragmentShader: SKY + `varying vec3 w;varying vec2 vU;uniform sampler2D uH;uniform vec4 uB;uniform vec3 uFogC;uniform float uFogD,uR;
+    float wv(vec2 p,float t){float s=0.;s+=sin(dot(p,vec2(.21,.93))*.42+t*1.1)*.5;s+=sin(dot(p,vec2(-.4,.8))*.9+t*1.6)*.22;s+=(vn(p*.55+vec2(t*.35,-t*.5))-.5)*.7;s+=(vn(p*1.7-vec2(t*.6,t*.3))-.5)*.32;s+=(vn(p*4.6+vec2(t*.9,-t))-.5)*.11;return s;}
+    void main(){vec3 V=cameraPosition-w;float ds=length(V);V/=ds;float t=uT;vec2 p=w.xz;if(uR>.5)p=vec2(vU.x*3.,vU.y*1.2-t*1.9);
+      float e=.12+ds*.0025,a=wv(p,t),k=mix(1.,.12,smoothstep(60.,1600.,ds))*(uR>.5?.32:.42);vec3 N=normalize(vec3(-(wv(p+vec2(e,0.),t)-a)/e*k,1.,-(wv(p+vec2(0.,e),t)-a)/e*k));
+      vec2 q=(w.xz-uB.xy+3.)*uB.zw;float dep=3.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.)dep=w.y-(texture2D(uH,q).r*6.-4.);if(uR>.5)dep=max(.12,.9-abs(vU.x)*.8);
+      float F=.02+.98*pow(1.-max(dot(N,V),0.),5.);vec3 R=reflect(-V,N);R.y=abs(R.y)+.02;vec3 rf=sky(normalize(R),0.);
+      vec3 dc=uZen*vec3(.10,.26,.34)+vec3(.004,.028,.04),sc=uHor*vec3(.24,.42,.38);vec3 c=mix(sc,dc,1.-exp(-max(dep,0.)*.75));if(uR>.5)c=uHor*vec3(.24,.30,.22);
+      c=mix(c,rf,clamp(F,0.,1.)*.85);vec3 Hh=normalize(V+uSun);c+=uSunC*pow(max(dot(N,Hh),0.),420.)*5.*step(0.,uSun.y);
+      float fo=0.;if(uR<.5&&dep<1.1){float br=sin(dep*7.5+t*1.15+vn(w.xz*.09)*7.),n=vn(w.xz*1.6+t*.25)*.6+vn(w.xz*5.)*.4;fo=smoothstep(.45,.95,br)*smoothstep(1.05,.25,dep)*smoothstep(.25,.6,n);fo=max(fo,smoothstep(.17,.03,dep)*smoothstep(.3,.55,n));}
+      if(uR>.5)fo=smoothstep(.66,.85,vn(vec2(vU.x*9.,vU.y*1.4-t*2.2))*.7+vn(vec2(vU.x*22.,vU.y*4.-t*3.))*.4)*.55;
+      c=mix(c,(uSunC*.42+uHor*.55),fo*.9);float al=uR>.5?mix(.35,.86,smoothstep(.1,.5,dep)):mix(.25,1.,smoothstep(0.,1.1,dep));al=max(al,fo);
+      c=mix(c,uFogC,1.-exp(-ds*ds*uFogD*uFogD));gl_FragColor=vec4(c,al);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
+  const sea = new T.Mesh(new T.PlaneGeometry(24000, 14000).rotateX(-Math.PI / 2), mk(false)); sea.position.set(0, .04, -6300); sea.renderOrder = 1; scene.add(sea);
+  const g = new Geo, R = D.river; let s = 0, pv; R.forEach((r, i) => { const a = R[Math.max(0, i - 2)], c = R[Math.min(R.length - 1, i + 2)], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz) || 1; if (i) s += Math.hypot(r[0] - R[i - 1][0], r[1] - R[i - 1][1]); const now = [-1, 1].map(o => g.v(r[0] - dz / L * o * 15, r[2] + .05, r[1] + dx / L * o * 15, 0, 1, 0, o, s * .4)); if (pv) g.i.push(pv[0], pv[1], now[0], pv[1], now[1], now[0]); pv = now; });
+  const rm = mk(true); rm.side = T.DoubleSide; const riv = new T.Mesh(g.build(), rm); riv.renderOrder = 2; riv.frustumCulled = false; scene.add(riv);
+  return { sea, riv, uni };
+}
