@@ -59,9 +59,11 @@ export function buildTrees(scene, D: Dunya, ren, U, cap = 1500) {
   const giz = new Uint8Array(n), kart = new Map([...chunks.keys()].map((k, i) => [k, cards[i]])); let eski = new Set;
   // düzenlenen yol ve binaların üstündeki ağaçları gizler
   const maske = (kutu, test) => { const yeni = new Set; for (const [a, b, c, d] of kutu) for (let i = Math.floor(a / CH); i <= Math.floor(c / CH); i++) for (let j = Math.floor(b / CH); j <= Math.floor(d / CH); j++) yeni.add(i * 1000 + j); for (const k of new Set([...eski, ...yeni])) { const l = chunks.get(k); if (!l) continue; const at = kart.get(k).m.geometry.attributes.a; l.forEach((i, q) => { giz[i] = yeni.has(k) && test(X[i], Zz[i]) ? 1 : 0; at.setW(q, giz[i] ? 0 : S[i]); }); at.needsUpdate = true; } eski = yeni; lx = 1e9; };
+  // değişen zemine göre ağaçları kaydırır
+  const arazi = f => { const [x0, z0, x1, z1] = f.kutu; for (const [k, l] of chunks) { const kr = kart.get(k), at = kr.m.geometry.attributes.a; let en = 0; l.forEach((i, q) => { if (X[i] < x0 || X[i] > x1 || Zz[i] < z0 || Zz[i] > z1) return; const d = f.at(X[i], Zz[i]); if (!d) return; Y[i] += d; at.setY(q, Y[i]); en = Math.max(en, Math.abs(d)); }); if (en) { at.needsUpdate = true; kr.m.geometry.boundingSphere.radius += en; } } lx = 1e9; };
   const hit = (x, z) => { const l = chunks.get(Math.floor(x / CH) * 1000 + Math.floor(z / CH)); if (l) for (const i of l) if (!giz[i] && Math.abs(X[i] - x) < .7 && Math.abs(Zz[i] - z) < .7) return i; return -1; };
   return {
-    grp, light, X, Zz, hit, maske, density: 1,
+    grp, light, X, Zz, hit, maske, arazi, density: 1,
     update(x: number, y: number, z: number, vis: number, zorla = false) {
       uP.value.set(x, y, z); for (const c of cards) { const d = Math.hypot(c.c.x - x, c.c.z - z); c.m.visible = d < vis; c.m.geometry.instanceCount = Math.ceil(c.n * this.density * (d > 1500 ? .7 : 1)); }
       if (!zorla && Math.hypot(x - lx, z - lz) < 6) return; lx = x; lz = z; const ct = [0, 0, 0, 0], R = NEAR + 4;

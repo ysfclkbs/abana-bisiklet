@@ -2,6 +2,7 @@
 import type { Dunya } from './tipler';
 import * as T from 'three';
 import { Grid, clamp, lerp } from './geo';
+import { araziDuzlu } from './arazi';
 import { duzenOku, uygula, indeks, sabitEkle } from './duzen-veri';
 import { groundTextures, roadTextures } from './tex';
 
@@ -39,8 +40,9 @@ export function buildTerrain(scene, D: Dunya) {
   const { G } = D, { nx, nz, step, x0, z0 } = G, W = new Uint8Array(nx * nz * 4), tx = groundTextures();
   // ağırlıklar: R çimen, G çakıl, B toprak/yerleşim, A kaya (kalan: orman tabanı)
   const M = [[255, 0, 0, 0], [40, 0, 0, 0], [0, 255, 0, 0], [130, 0, 125, 0], [255, 0, 0, 0], [0, 0, 0, 255], [30, 170, 55, 0], [200, 0, 55, 0], [255, 0, 0, 0], [12, 0, 243, 0]];
+  const kaya = k => { const i = k % nx, j = Math.floor(k / nx); if (i < 1 || j < 1 || i > nx - 2 || j > nz - 2) return; const s = Math.hypot(G.data[k + 1] - G.data[k - 1], G.data[k + nx] - G.data[k - nx]) / (2 * step); if (s > .75 && D.cover[k] !== 5) W[k * 4 + 3] = Math.max(W[k * 4 + 3], Math.min(230, (s - .75) * 420)); };
   for (let k = 0; k < nx * nz; k++) { const m = M[D.cover[k]]; W.set(m, k * 4); }
-  for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i, s = Math.hypot(G.data[k + 1] - G.data[k - 1], G.data[k + nx] - G.data[k - nx]) / (2 * step); if (s > .75 && D.cover[k] !== 5) W[k * 4 + 3] = Math.max(W[k * 4 + 3], Math.min(230, (s - .75) * 420)); }
+  for (let k = 0; k < nx * nz; k++) kaya(k);
   const splat = new T.DataTexture(W, nx, nz, T.RGBAFormat); splat.magFilter = splat.minFilter = T.LinearFilter; splat.needsUpdate = true;
   const mat = new T.MeshStandardMaterial({ roughness: .97, metalness: 0 });
   mat.onBeforeCompile = s => {
@@ -57,22 +59,28 @@ export function buildTerrain(scene, D: Dunya) {
   };
   // parçalara böl, iki ayrıntı düzeyi
   const CS = 60, chunks = [], norm = (i, j) => { const l = G.data[j * nx + Math.max(0, i - 1)], r = G.data[j * nx + Math.min(nx - 1, i + 1)], u = G.data[Math.max(0, j - 1) * nx + i], d = G.data[Math.min(nz - 1, j + 1) * nx + i], X = l - r, Z = u - d, Y = 2 * step, L = Math.hypot(X, Y, Z); return [X / L, Y / L, Z / L]; };
+  const doldur = (ci, cj, st) => { const w = CS / st + 1, P = [], N = []; for (let b = -1; b <= w; b++) for (let a = -1; a <= w; a++) { const i = ci * CS + clamp(a, 0, w - 1) * st, j = cj * CS + clamp(b, 0, w - 1) * st, sk = a < 0 || b < 0 || a === w || b === w; P.push(x0 + i * step, G.data[j * nx + i] - (sk ? 5 : 0), z0 + j * step); N.push(...norm(i, j)); } return [P, N]; };
   const make = (ci, cj, st) => {
-    const w = CS / st + 1, P = [], N = [], I = [];
-    for (let b = -1; b <= w; b++) for (let a = -1; a <= w; a++) { const i = ci * CS + clamp(a, 0, w - 1) * st, j = cj * CS + clamp(b, 0, w - 1) * st, sk = a < 0 || b < 0 || a === w || b === w; P.push(x0 + i * step, G.data[j * nx + i] - (sk ? 5 : 0), z0 + j * step); N.push(...norm(i, j)); }
+    const w = CS / st + 1, [P, N] = doldur(ci, cj, st), I = [];
     const W2 = w + 2; for (let b = 0; b < W2 - 1; b++) for (let a = 0; a < W2 - 1; a++) { const k = b * W2 + a; I.push(k, k + W2, k + 1, k + 1, k + W2, k + W2 + 1); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I); g.computeBoundingSphere();
     const m = new T.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
   };
   const grp = new T.Group(); scene.add(grp);
-  for (let cj = 0; cj < (nz - 1) / CS; cj++) for (let ci = 0; ci < (nx - 1) / CS; ci++) { const a = make(ci, cj, 1), b = make(ci, cj, 3); grp.add(a, b); chunks.push({ a, b, x: x0 + (ci + .5) * CS * step, z: z0 + (cj + .5) * CS * step }); }
+  for (let cj = 0; cj < (nz - 1) / CS; cj++) for (let ci = 0; ci < (nx - 1) / CS; ci++) { const a = make(ci, cj, 1), b = make(ci, cj, 3); grp.add(a, b); chunks.push({ a, b, ci, cj, x: x0 + (ci + .5) * CS * step, z: z0 + (cj + .5) * CS * step }); }
   // uzak dağlar
   const F = D.F, P = [], C = [], I = [];
   for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const x = F.x0 + i * F.step, z = F.z0 + j * F.step, h = F.data[j * F.nx + i], inn = x > x0 + 90 && x < D.x1 - 90 && z > z0 + 90 && z < D.z1 - 90, q = .8 + .2 * Math.sin(x * .004 + z * .007) * Math.cos(z * .005); P.push(x, inn ? h - 60 : h - 1.5, z); C.push(.085 * q, .135 * q, .06 * q); }
   for (let j = 0; j < F.nz - 1; j++) for (let i = 0; i < F.nx - 1; i++) { const k = j * F.nx + i; I.push(k, k + F.nx, k + 1, k + 1, k + F.nx, k + F.nx + 1); }
   const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.Float32BufferAttribute(P, 3)); fg.setAttribute('color', new T.Float32BufferAttribute(C, 3)); fg.setIndex(I); fg.computeVertexNormals();
   const far = new T.Mesh(fg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); grp.add(far);
-  return { grp, update(x, z, R) { for (const c of chunks) { const d = Math.hypot(c.x - x, c.z - z); c.a.visible = d < R; c.b.visible = !c.a.visible; } } };
+  // düzenlemede: ks köşelerinin değdiği parçaları yeni yüksekliklerle doldurur
+  const yenile = (ks: Iterable<number>, doku = true) => {
+    const s = new Set<string>(); for (const k of ks) { const i = k % nx, j = Math.floor(k / nx); for (const a of [i - 1, i + 1]) for (const b of [j - 1, j + 1]) for (const e of [Math.floor(a / CS), Math.ceil(a / CS) - 1]) for (const f of [Math.floor(b / CS), Math.ceil(b / CS) - 1]) s.add(e + '_' + f); if (doku) for (const q of [k, k - 1, k + 1, k - nx, k + nx]) if (D.cover[q] != null) { W.set(M[D.cover[q]], q * 4); kaya(q); } }
+    for (const c of chunks) if (s.has(c.ci + '_' + c.cj)) for (const [m, st] of [[c.a, 1], [c.b, 3]] as [T.Mesh, number][]) { const [P, N] = doldur(c.ci, c.cj, st), g = m.geometry; (g.attributes.position.array as Float32Array).set(P); (g.attributes.normal.array as Float32Array).set(N); g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; g.computeBoundingSphere(); }
+    if (doku) splat.needsUpdate = true;
+  };
+  return { grp, yenile, update(x, z, R) { for (const c of chunks) { const d = Math.hypot(c.x - x, c.z - z); c.a.visible = d < R; c.b.visible = !c.a.visible; } } };
 }
 
 /* ---------- Yollar ---------- */
@@ -87,12 +95,15 @@ function yolKur(grp, D: Dunya, tx, M) {
   for (const r of D.roads) {
     delete r.sw; const p = r.p, town = i => D.bSeg.near(p[i], p[i + 1], 32), isTown = town(Math.floor(p.length / 4) * 2) || town(0), hw = r.w / 2, pr = PRI[r.c];
     const key = r.t || (pr >= 6 || r.c === 'unclassified' ? 'asphalt' : r.c === 'track' || r.c === 'path' ? 'dirt' : r.c === 'footway' || r.c === 'pedestrian' || r.c === 'cycleway' || r.c === 'steps' ? 'pave' : isTown && G.at(p[0], p[1]) < 26 ? 'parke' : 'asphalt');
-    const g = B[key], cols = Math.max(2, Math.ceil(r.w / 1.8) + 1), sc = key === 'pave' ? .5 : key === 'parke' ? .28 : .16, off = .045 + pr * .006; let s = 0, prev = null; r.k = key;
+    const g = B[key], duzlu = i => araziDuzlu(D, p[i], p[i + 1]), ince = p.some((_, i) => i % 2 === 0 && duzlu(i)), cols = Math.max(2, Math.ceil(r.w / (ince ? .9 : 1.8)) + 1), sc = key === 'pave' ? .5 : key === 'parke' ? .28 : .16, off = .045 + pr * .006; let s = 0, prev = null; r.k = key;
     const Y = i => r.y?.[i / 2] ?? null; const rows = [];
     for (let i = 0; i < p.length; i += 2) {
-      if (i) s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); const [nx, nz] = miter(p, i), yd = Y(i), row = [];
-      for (let c = 0; c < cols; c++) { const o = lerp(-hw, hw, c / (cols - 1)), x = p[i] + nx * o, z = p[i + 1] + nz * o, e = c === 0 || c === cols - 1 ? .8 : 1; row.push(g.v(x, yd != null ? Math.max(yd, G.at(x, z) + off) : G.at(x, z) + off, z, 0, 1, 0, o * sc, s * sc, e)); }
-      if (prev) for (let c = 0; c < cols - 1; c++) g.q(prev[c], prev[c + 1], row[c + 1], row[c]); prev = row; rows.push([nx, nz, s, yd]);
+      if (i) s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); const [nx, nz] = miter(p, i), yd = Y(i);
+      const sira = (X, Z, nx, nz, s) => { const row = []; for (let c = 0; c < cols; c++) { const o = lerp(-hw, hw, c / (cols - 1)), x = X + nx * o, z = Z + nz * o, e = c === 0 || c === cols - 1 ? .8 : 1; row.push(g.v(x, yd != null ? Math.max(yd, G.at(x, z) + off) : G.at(x, z) + off, z, 0, 1, 0, o * sc, s * sc, e)); }
+        if (prev) for (let c = 0; c < cols - 1; c++) g.q(prev[c], prev[c + 1], row[c + 1], row[c]); prev = row; };
+      // zemini düzeltilmiş yerde sırt ve çukurlar yolu delmesin diye araya sıra eklenir
+      if (i && yd == null && Y(i - 2) == null && (duzlu(i) || duzlu(i - 2))) { const [a, b, s0] = rows[rows.length - 1], n = Math.max(1, Math.ceil((s - s0) / .8)); for (let q = 1; q < n; q++) { const t = q / n; sira(lerp(p[i - 2], p[i], t), lerp(p[i - 1], p[i + 1], t), lerp(a, nx, t), lerp(b, nz, t), lerp(s0, s, t)); } }
+      sira(p[i], p[i + 1], nx, nz, s); rows.push([nx, nz, s, yd]);
     }
     // çizgiler
     if (pr >= 8 || (pr === 7 && !isTown)) {
@@ -162,5 +173,5 @@ export function buildWater(scene, D: Dunya, U) {
   const sea = new T.Mesh(new T.PlaneGeometry(24000, 14000).rotateX(-Math.PI / 2), mk(false)); sea.position.set(0, .04, -6300); sea.renderOrder = 1; scene.add(sea);
   const g = new Geo, R = D.river; let s = 0, pv; R.forEach((r, i) => { const a = R[Math.max(0, i - 2)], c = R[Math.min(R.length - 1, i + 2)], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz) || 1; if (i) s += Math.hypot(r[0] - R[i - 1][0], r[1] - R[i - 1][1]); const now = [-1, 1].map(o => g.v(r[0] - dz / L * o * 15, r[2] + .05, r[1] + dx / L * o * 15, 0, 1, 0, o, s * .4)); if (pv) g.i.push(pv[0], pv[1], now[0], pv[1], now[1], now[0]); pv = now; });
   const rm = mk(true); rm.side = T.DoubleSide; const riv = new T.Mesh(g.build(), rm); riv.renderOrder = 2; riv.frustumCulled = false; scene.add(riv);
-  return { sea, riv, uni };
+  return { sea, riv, uni, yenile(ks: Iterable<number>) { for (const k of ks) b[k] = clamp((G.data[k] + 4) / 6 * 255, 0, 255); ht.needsUpdate = true; } };
 }

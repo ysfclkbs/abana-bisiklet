@@ -128,7 +128,7 @@ export function buildProps(scene, D: Dunya, U, bld) {
   yenile();
   const Q = new T.Quaternion, E = new T.Euler, S1 = V(1, 1, 1), P0 = V(0, 0, 0), M2 = new T.Matrix4, M3 = new T.Matrix4; const spin = (p, rx) => M2.compose(p, Q.setFromEuler(E.set(rx, 0, 0)), S1);
   return {
-    grp, movers: mv, ppl, yenile,
+    grp, movers: mv, ppl, yenile, gecici: [deg, ozg],
     // yalnızca oyunda: önüne bisiklet çıkan araç bekler, bekleme süresi m.g'de birikir (filmde hep 0)
     beklet(dt: number, px: number, pz: number) { for (const m of mv) { if (m.x == null) continue; const dx = px - m.x, dz = pz - m.z, f = dx * m.fx + dz * m.fz, sd = Math.abs(dx * m.fz - dz * m.fx), d = f > 0 && f < 14 && sd < 2.2 ? 1 - clamp((f - 5) / m.v, 0, 1) : 0; m.r = lerp(m.r, d, Math.min(1, dt * 4)); m.g += m.r * dt; } },
     // bütün konumlar yalnızca t'ye bağlıdır

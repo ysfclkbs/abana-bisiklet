@@ -15,7 +15,8 @@ Kastamonu'nun Abana ilçesinde geçen, three.js ile yapılmış 3D bisiklet oyun
 | C | Kamera: arkadan, yandan, gözünden, kuşbakışı |
 | Fare | Etrafa bak, tekerlekle yaklaş |
 | Enter | Sohbete yaz |
-| E | Düzenleme modu |
+| H | Göstergeleri, sohbeti, balonları ve haritayı gizle / göster |
+| E | Düzenleme modu (yalnızca bilgisayardaki oyunda) |
 | M | Harita, dokunduğun yere ışınlan |
 | T | Sabah, öğle, gün batımı |
 | V | Bulunduğun yerin Google Street View görüntüsü |
@@ -26,9 +27,14 @@ Kastamonu'nun Abana ilçesinde geçen, three.js ile yapılmış 3D bisiklet oyun
 
 E tuşu ya da Düzenle düğmesi. Bina ve yollara dokunup değiştir, sürükleyerek taşı, yeni bina koy, yol çiz, sil. Ctrl+Z geri alır.
 
+- **Araziyi yükselt / alçalt:** fırçayla zemini yükselt, alçalt, düzle, yumuşat ya da ilk haline döndür. Yol, bina, ağaç ve lambalar yeni zemine oturur.
+- **Alt kat ve zemin** (bina panelinde): binayı yükselt ya da alçalt; en alt katı pencereli, kapılı, dükkân, taş ya da düz duvar yap. Bütün duvarlar ya da yalnız dokunduğun duvar için seçilir.
+- **Çatı ekle / Çatıyı kaldır** (bina panelinde).
+- **Çit çiz:** ahşap çit, demir korkuluk, tel örgü, bahçe duvarı, çalı.
+
 - Bir dükkâna dokununca tabela yazısı, rengi, tentesi ve tente yazısı panelde açılır. Çelikbaş ve kıraathane vitrinleri `src/celikbas.ts` ve `src/kahve.ts` içindedir; yerleri `src/tabela.ts` dosyasındaki `OZEL_YER` ile belirlenir.
 - `Baslat.bat` ile açtığında düzenlemeler oyunun dosyasına yazılır: `public/veri/duzen.json` ve `docs/veri/duzen.json`.
-- İnternetteki sitede yalnızca o tarayıcıda saklanır. "Dosya olarak indir" ile alıp başka yerde yükleyebilirsin.
+- İnternetteki sitede düzenleme kapalıdır; site `docs/veri/duzen.json` dosyasındaki haritayı gösterir. Yeni düzenlemeler siteye GitHub'a gönderilince geçer.
 - Hasan Doğan Meydanı'nın kendisi (heykel, park, havuz, döşeme) bu moddan değişmez; `src/meydan.ts` içindedir. Köprülerin şekli de değişmez.
 
 ## Çevrimiçi oyun ve sohbet

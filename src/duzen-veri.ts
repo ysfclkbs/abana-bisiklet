@@ -1,22 +1,31 @@
 // Kullanıcı düzenlemeleri: özgün harita verisinin üstüne uygulanan katman (veri/duzen.json).
-// { v:1, b:{ anahtar:{sil|p,f,k,d,c,n,h,ds,oz} }, y:{ anahtar:{sil|kp,n,w,c,t} } }   "n…" ile başlayan anahtarlar yeni eklenenlerdir.
+// { v:1, b:{ anahtar:{sil|p,f,k,d,c,n,h,ds,oz,ct,zy,ak,dv} }, y:{ anahtar:{sil|kp,n,w,c,t} }, c:{ anahtar:{kp,t,h,r} }, a:{ i_j: metre } }   "n…" ile başlayan anahtarlar yeni eklenenlerdir.
 import type { Bina, Dunya, Duzen, Yol } from './tipler';
+import { araziUygula, araziDuzlu, type Fark } from './arazi';
 import { SegIndex, PolyIndex, polyArea, clamp, rng } from './geo';
-export const bosDuzen = (): Duzen => ({ v: 1, b: {}, y: {} });
-const LS = 'abana.duzen', TUR = ['ev', 'ahsap', 'resmi', 'ticari', 'cami', 'hamam', 'abanaevi'], ZEMIN = ['asphalt', 'parke', 'pave', 'dirt'], SINIF = /^(primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian|track|cycleway|footway|path|steps)(_link)?$/;
+export const bosDuzen = (): Duzen => ({ v: 1, b: {}, y: {}, c: {}, a: {} });
+const LS = 'abana.duzen', TUR = ['ev', 'ahsap', 'resmi', 'ticari', 'cami', 'hamam', 'abanaevi'], ZEMIN = ['asphalt', 'parke', 'pave', 'dirt'], ALT = ['pencere', 'kapi', 'dukkan', 'tas', 'duz'], CIT_TUR = ['ahsap', 'demir', 'tel', 'duvar', 'cali'], SINIF = /^(primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian|track|cycleway|footway|path|steps)(_link)?$/;
 
 // dosyadan ya da tarayıcıdan gelen veriyi denetler; bozuk alanları atar
 export function temizle(d: any): Duzen {
   const o = bosDuzen(), say = (v: any, a: number, b: number) => Number.isFinite(v) ? clamp(v, a, b) : undefined, nok = (p, m) => Array.isArray(p) && p.length >= m && p.length <= 4000 && p.length % 2 === 0 && p.every(v => Number.isFinite(v) && Math.abs(v) < 9000) ? p : undefined, ad = v => typeof v === 'string' ? v.slice(0, 60) : undefined, koy = (t, k, e) => { for (const q in e) if (e[q] === undefined) delete e[q]; if (Object.keys(e).length) t[k] = e; };
   // ds: { duvar_sıra: { ad, r: renk, t: tente, tn: tente yazısı } }, sıra 2 = özel vitrin }
   const yz = (v, n) => typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined, dukkan = v => { if (!v || typeof v !== 'object') return undefined; const r = {}; for (const [k, q] of Object.entries<any>(v).slice(0, 80)) if (/^\d{1,3}_[0-2]$/.test(k) && q && typeof q === 'object') koy(r, k, { ad: yz(q.ad, 28), tn: yz(q.tn, 40), r: /^#[0-9a-f]{6}$/i.test(q.r) ? q.r : undefined, t: q.t === undefined ? undefined : q.t ? 1 : 0 }); return Object.keys(r).length ? r : undefined; };
+  const duvarlar = v => { const r = {}; if (v && typeof v === 'object') for (const [k, q] of Object.entries<any>(v).slice(0, 80)) if (/^\d{1,3}$/.test(k) && ALT.includes(q)) r[k] = q; return Object.keys(r).length ? r : undefined; };
   if (!d || typeof d !== 'object') return o;
-  for (const [k, e] of Object.entries<any>(d.b || {})) { if (!e || typeof e !== 'object') continue; const y = k[0] === 'n', p = nok(e.p, 6); if (y && !p) continue; koy(o.b, k, { sil: e.sil && !y ? 1 : undefined, p, f: Number.isFinite(e.f) ? Math.round(clamp(e.f, 1, 20)) : undefined, k: TUR.includes(e.k) ? e.k : undefined, d: e.d === undefined ? undefined : e.d ? 1 : 0, c: e.c === '' || /^#[0-9a-f]{6}$/i.test(e.c) ? e.c : undefined, n: ad(e.n), h: say(e.h, 2.2, 7), ds: dukkan(e.ds), oz: e.oz === 0 ? 0 : undefined }); }
+  for (const [k, e] of Object.entries<any>(d.b || {})) { if (!e || typeof e !== 'object') continue; const y = k[0] === 'n', p = nok(e.p, 6); if (y && !p) continue; koy(o.b, k, { sil: e.sil && !y ? 1 : undefined, p, f: Number.isFinite(e.f) ? Math.round(clamp(e.f, 1, 20)) : undefined, k: TUR.includes(e.k) ? e.k : undefined, d: e.d === undefined ? undefined : e.d ? 1 : 0, c: e.c === '' || /^#[0-9a-f]{6}$/i.test(e.c) ? e.c : undefined, n: ad(e.n), h: say(e.h, 2.2, 7), ds: dukkan(e.ds), oz: e.oz === 0 ? 0 : undefined, ct: e.ct === undefined ? undefined : e.ct ? 1 : 0, zy: say(e.zy, -6, 6) || undefined, ak: ALT.includes(e.ak) ? e.ak : undefined, dv: duvarlar(e.dv) }); }
   for (const [k, e] of Object.entries<any>(d.y || {})) { if (!e || typeof e !== 'object') continue; const y = k[0] === 'n', kp = nok(e.kp, 4); if (y && !kp) continue; koy(o.y, k, { sil: e.sil && !y ? 1 : undefined, kp, n: ad(e.n), w: say(e.w, 1, 20), c: SINIF.test(e.c) ? e.c : undefined, t: ZEMIN.includes(e.t) ? e.t : undefined }); }
+  // çitler
+  for (const [k, e] of Object.entries<any>(d.c || {})) { const kp = e && k[0] === 'n' ? nok(e.kp, 4) : undefined; if (kp) koy(o.c, k, { kp, t: CIT_TUR.includes(e.t) ? e.t : 'ahsap', h: say(e.h, .3, 4), r: /^#[0-9a-f]{6}$/i.test(e.r) ? e.r : undefined }); }
+  // arazi farkları
+  for (const [k, e] of Object.entries<any>(d.a || {})) if (/^\d{1,3}_\d{1,3}$/.test(k) && Number.isFinite(e) && e) o.a[k] = clamp(e, -60, 60);
   return o;
 }
+// Düzenleme yalnızca bilgisayardaki oyunda açıktır; internetteki sitede herkes dosyadaki haritayı görür
+export const yerel = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+export const taslak = () => { try { return localStorage.getItem(LS); } catch { return null; } };
 export async function duzenOku() {
-  try { const t = localStorage.getItem(LS); if (t) return temizle(JSON.parse(t)); } catch { /* bozuk taslak: dosyaya dön */ }
+  if (yerel) try { const t = localStorage.getItem(LS); if (t) return temizle(JSON.parse(t)); } catch { /* bozuk taslak: dosyaya dön */ }
   try { const r = await fetch('veri/duzen.json', { cache: 'no-cache' }); if (r.ok) return temizle(await r.json()); } catch { /* dosya yok ya da bozuk */ }
   return bosDuzen();
 }
@@ -45,7 +54,7 @@ export function uygula(D: Dunya, dz) {
     D.asil = { b: kat(D.blds, bAn), y: kat(D.roads, yAn), lamps: D.lamps, cars: D.cars, signs: D.signs }; D.yon = Math.sign(polyArea(D.blds[0].p)) || 1;
     const ix = new SegIndex(40); D.roads.forEach(r => ix.addLine(r.p, r)); D.asil.tab = D.signs.map(s => ix.near(s[0], s[1], 20, r => r.n === s[3])?.ref);
   }
-  const de: { b: any[]; y: any[]; sekil: boolean } = { b: [], y: [], sekil: false };
+  const cs = JSON.stringify(dz.c || {}), de: { b: any[]; y: any[]; sekil: boolean; c: boolean; a: Fark | null } = { b: [], y: [], sekil: false, c: cs !== (D.citSon ?? '{}'), a: araziUygula(D, dz.a || {}) }; D.citSon = cs; D.citler = Object.entries<any>(dz.c || {}).map(([key, e]) => ({ ...e, key }));
   const tur = (ad, kur) => {
     const A = D.asil[ad]; for (const k of Object.keys(dz[ad])) if (!A.has(k) && k[0] === 'n') A.set(k, { o: null, c: { key: k }, son: '', var: false });
     for (const [k, a] of A) {
@@ -55,9 +64,16 @@ export function uygula(D: Dunya, dz) {
     return [...A.values()].filter(a => a.var).map(a => a.c);
   };
   D.blds = tur('b', (b, e, k) => { if (!b.p) Object.assign(b, { f: 3, k: 'ev', s: tohum(k) }); const { c, n, ...q } = e; Object.assign(b, q); if (e.p) { if (Math.sign(polyArea(b.p)) !== D.yon) { const t = []; for (let i = b.p.length - 2; i >= 0; i -= 2) t.push(b.p[i], b.p[i + 1]); b.p = t; } zemineOtur(D, b); } if (e.k) delete b.m; if (c === '') delete b.c; else if (c) b.c = c; if (n === '') delete b.n; else if (n) b.n = n; });
-  D.roads = tur('y', (r, e) => { if (!r.p) Object.assign(r, { n: '', c: 'residential', w: 5.5 }); const { kp, ...q } = e; Object.assign(r, q); if (kp) { r.p = siklastir(kp); delete r.y; } });
+  zeminler(D, dz, de); D.roads = tur('y', (r, e) => { if (!r.p) Object.assign(r, { n: '', c: 'residential', w: 5.5 }); const { kp, ...q } = e; Object.assign(r, q); if (kp) { r.p = siklastir(kp); delete r.y; } });
   if (de.b.length || de.y.length) cevre(D);
   return de;
+}
+// zemini değişen binaları yeni araziye oturtur; zemini özgün olanlar haritadaki yüksekliğine döner
+function zeminler(D: Dunya, dz, de) {
+  if (!D.araziSon?.size && !de.a) return; const [x0, z0, x1, z1] = de.a?.kutu || [1e9, 1e9, -1e9, -1e9], var_ = new Set(de.b.map(q => q.k));
+  for (const [k, a] of D.asil.b) { if (!a.var) continue; const b = a.c, q = kutu(b.p, 8), yakin = q[0] < x1 && q[2] > x0 && q[1] < z1 && q[3] > z0; if (!yakin && !var_.has(k)) continue;
+    if (a.o && !dz.b[k]?.p) { b.lo = a.o.lo; b.b = a.o.b; let d = false; for (let i = 0; i < b.p.length; i += 2) d ||= araziDuzlu(D, b.p[i], b.p[i + 1]); if (d) zemineOtur(D, b); } else zemineOtur(D, b);
+    if (!var_.has(k)) de.b.push({ eski: b.p, yeni: b.p, k }); }
 }
 // Lamba, araç ve tabelaları değişen yol ve binalara göre ayıklar
 function cevre(D: Dunya) {
