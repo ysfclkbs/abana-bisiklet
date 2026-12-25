@@ -56,6 +56,21 @@
 <div id="film" hidden><button id="foyna">Oynat</button><input id="fsur" type="range" min="0" max="10" step="0.01" value="0" aria-label="Film zamanı"><span id="fsay">0,00 sn</span><a class="dug" href="./">Oyuna dön</a></div>
 <button id="btam" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ac" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="kapa" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
 <div id="bildirim" role="status"><b id="bb"></b><span id="ba"></span></div>
+<script>/* Tam ekran simgesi: oyun kodu inmeden, yüklenirken de çalışsın diye burada. Tarayıcı izin vermiyorsa (iPhone) oyunu ana ekrana eklemek anlatılır: oradan açılınca tam ekrandır (manifest.webmanifest) */
+(function () {
+  var D = document, K = D.documentElement, b = D.getElementById('btam'); addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); }); // tarayıcının kendi yükleme çubuğu oyunun üstüne çıkmasın
+  var iste = K.requestFullscreen || K.webkitRequestFullscreen, izin = iste && (D.fullscreenEnabled || D.webkitFullscreenEnabled);
+  if (/[?&]film/.test(location.search) || !izin && !matchMedia('(pointer:coarse)').matches || matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches || navigator.standalone) return;
+  function acik() { return !!(D.fullscreenElement || D.webkitFullscreenElement); }
+  function yaz() { var a = acik(); b.classList.toggle('acik', a); b.title = a ? 'Tam ekrandan çık' : 'Tam ekran'; b.setAttribute('aria-label', b.title); }
+  function anlat() { var t = D.getElementById('bildirim'), c = D.getElementById('cevir'); if (c) c.remove(); D.getElementById('bb').textContent = 'Tam ekran için ana ekrana ekle'; D.getElementById('ba').textContent = 'Tarayıcının Paylaş ya da ⋮ menüsünden “Ana Ekrana Ekle”ye dokun. Oyunu oradan açınca tam ekran olur.'; t.classList.add('ac'); clearTimeout(t.th); t.th = setTimeout(function () { t.classList.remove('ac'); }, 8000); }
+  b.hidden = false; D.body.classList.add('tamvar'); yaz(); D.addEventListener('fullscreenchange', yaz); D.addEventListener('webkitfullscreenchange', yaz);
+  b.onclick = async function () { b.blur(); if (!izin) return anlat(); try { await (acik() ? (D.exitFullscreen || D.webkitExitFullscreen).call(D) : iste.call(K, { navigationUI: 'hide' })); } catch (e) { if (!navigator.userActivation || navigator.userActivation.isActive) anlat(); /* yükleme uzun sürüp dokunuş zaman aşımına uğradıysa sus */ } };
+})();</script>
+
+<div id="cevir" aria-hidden="true"><div><svg viewBox="0 0 120 120"><path class="yon" d="M98 44A42 42 0 0 0 60 14M68 7l-9 7 8 8"/><g class="tel"><rect x="37" y="20" width="46" height="80" rx="8"/><path d="M55 92h10"/></g><g class="bis"><circle cx="50" cy="65" r="6.5"/><circle cx="70" cy="65" r="6.5"/><path d="M50 65l5-13h10l5 13M55 52l6 13 5-10M63 49h5"/></g></svg><b>Telefonu yan çevir</b></div></div>
+<script>/* yalnız girişte bir kez: süre dolunca ya da telefon yan dönünce kalkar, klavye açılıp kapanınca yeniden başlamaz */
+(function (c) { var q = matchMedia('(pointer:coarse) and (orientation:portrait) and (max-width:600px)'), s = function () { c.remove(); }; if (!q.matches || /[?&]film/.test(location.search)) return s(); c.className = 'ac'; c.onanimationend = function (e) { if (e.target === c) s(); }; q.onchange = s; })(document.getElementById('cevir'));</script>
 
 <section id="harita" class="pano" hidden><header><h2>Abana haritası</h2><p>Gitmek istediğin yere dokun, seni bindiğin araçla en yakın yola koyalım.</p><button data-kapat>Kapat</button></header><canvas id="buyuk"></canvas></section>
 

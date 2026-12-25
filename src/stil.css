@@ -62,7 +62,7 @@ label{display:block;font-weight:600}.onay{font-weight:400;display:flex;gap:10px;
 .yolcu #dokun{display:none}
 #dokun #yurut i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:block}#dokun #yurut.kos{background:rgba(211,32,42,.6)}
 /* tam ekran simgesi: sağ altta; telefonda pedalın ve sohbet düğmesinin üstünde */
-#btam{position:fixed;right:18px;bottom:36px;width:44px;height:44px;padding:0;background:rgba(18,63,140,.92);box-shadow:0 2px 10px rgba(0,0,0,.3)}#btam svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#btam .kapa,#btam.acik .ac{display:none}#btam.acik .kapa{display:inline}.tamvar #sohbet{right:72px}
+#btam{position:fixed;right:18px;bottom:36px;width:44px;height:44px;padding:0;background:rgba(18,63,140,.92);box-shadow:0 2px 10px rgba(0,0,0,.3)}#btam svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#btam .kapa,#btam.acik .ac{display:none}#btam.acik .kapa{display:inline}.tamvar #sohbet{right:72px}.tamvar #yuk{width:min(420px,100% - 52px)}
 @media (pointer:coarse){#btam{right:12px}#hud:not([hidden])~#btam{bottom:204px}.tamvar #sohbet:not(.kapali){right:50%}.tamvar #sohbet.kapali{right:12px}}
 /* yan tutulan telefon: her şey kısa ekrana sığar, düğmeler üst üste binmez */
 @media (pointer:coarse) and (orientation:landscape) and (max-height:540px){#tabela{left:10px;top:8px;font-size:18px;padding:5px 14px 6px}#hedef{left:10px;top:48px;transform:none;padding:4px 14px 4px 8px;gap:8px}#hedef b,#hedef span{font-size:16px}#ok{width:28px;height:28px}
@@ -73,3 +73,8 @@ label{display:block;font-weight:600}.onay{font-weight:400;display:flex;gap:10px;
 /* küçük telefon, dik */
 @media (pointer:coarse) and (orientation:portrait) and (max-height:620px){#sag nav{gap:4px;margin-top:6px}#sag nav button{min-height:36px;padding:0 4px;line-height:1.05}#mini{height:92px;width:92px;margin-left:auto}#ipucu{bottom:246px;padding:6px 18px}}
 @media (pointer:coarse) and (max-width:380px){#gosterge{left:10px;gap:10px}#hiz{font-size:48px}#gosterge .h span{font-size:17px}#gosterge dl{gap:0 8px}#gosterge dd{font-size:16px}}
+/* telefon dik tutuluyorsa girişte kısa "yan çevir" animasyonu; dokunmayı engellemez */
+#cevir{display:none;position:fixed;inset:0 0 292px;z-index:20;place-items:center;pointer-events:none;opacity:0}#cevir.ac{display:grid;animation:cevir 3.2s ease both}#cevir>div{display:grid;justify-items:center;gap:4px;padding:14px 30px 20px;border-radius:16px;background:rgba(12,42,96,.92);color:#fff;box-shadow:0 12px 34px rgba(0,0,0,.4)}#cevir b{font:600 28px/1.1 "Barlow Condensed","Arial Narrow",Arial,sans-serif}
+#cevir svg{width:clamp(80px,100vh - 440px,168px);height:auto;fill:none;stroke:#fff;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}#cevir .tel{transform-origin:60px 60px;animation:cevirtel 3.2s cubic-bezier(.6,0,.2,1) both}#cevir .tel rect{fill:var(--mavi)}#cevir .bis{stroke-width:2.6}#cevir .yon{stroke:#ffd23f;animation:ceviryon 3.2s ease both}
+@keyframes cevir{0%,100%{opacity:0}9%,90%{opacity:1}}@keyframes cevirtel{0%,18%{transform:none}48%,100%{transform:rotate(-90deg)}}@keyframes ceviryon{0%,45%{opacity:1}55%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#cevir .tel{animation:none;transform:rotate(-90deg)}}
