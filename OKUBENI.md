@@ -33,7 +33,7 @@ Ekrandaki "Tam ekran" düğmesi oyunu tam ekran yapar. Tarayıcı buna izin verm
 
 ## Modeller
 
-Bisiklet, Toros, ev parçaları, yol parçaları ve ağaçlar `araclar/blender` içindeki betiklerle üretilir, çıktıları `public/model` ve `public/doku` klasöründedir. Betiklerin kaynak dokuları (`araclar/blender/kaynak`) büyük olduğu için depoya konmaz. Karakter Microsoft Rocketbox'tandır (MIT, `public/lisans`), fotoğraf dokuları Poly Haven'dandır (CC0).
+Bisiklet, Toros, öbür araçlar, evler, camiler, dükkân cepheleri, yollar, bitkiler, meydandaki yapılar, sokak eşyaları, yayalar ve güvercinler `araclar/blender` içindeki betiklerle üretilir, çıktıları `public/model` ve `public/doku` klasöründedir. Betiklerin kaynak dokuları (`araclar/blender/kaynak`) büyük olduğu için depoya konmaz. Karakter Microsoft Rocketbox'tandır (MIT, `public/lisans`), fotoğraf dokuları Poly Haven'dandır (CC0).
 
 ## Düzenleme modu
 

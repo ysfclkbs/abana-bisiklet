@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./simge/180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Abana"><meta name="theme-color" content="#123f8c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%23123f8c'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.6'%3E%3Ccircle cx='6.5' cy='15' r='3.6'/%3E%3Ccircle cx='17.5' cy='15' r='3.6'/%3E%3Cpath d='M6.5 15l3-7h6l2 7M9.500 8l3 7'/%3E%3C/g%3E%3C/svg%3E">
-  <script type="module" crossorigin src="./assets/index-BVmOU_MN.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CEqVAhJy.css">
+  <script type="module" crossorigin src="./assets/index-FYTbPeJc.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Cj1jUUSg.css">
 </head>
 <body>
 <canvas id="sahne" aria-label="Abana 3D sahnesi"></canvas>
@@ -45,7 +45,7 @@
     <canvas id="mini" width="380" height="380" title="Haritayı aç (M)"></canvas>
     <nav>
       <button id="bkam" title="Kamera (C)">Kamera</button><button id="bsaat" title="Günün saati (T)">Öğle</button>
-      <button id="bses" title="Ses (N)">Ses açık</button><button id="bduzen" title="Binaları ve yolları düzenle (E)">Düzenle</button><button id="btam" hidden>Tam ekran</button><button id="bmenu" title="Duraklar ve ayarlar (Esc)">Menü</button>
+      <button id="bses" title="Ses (N)">Ses açık</button><button id="bduzen" title="Binaları ve yolları düzenle (E)">Düzenle</button><button id="bmenu" title="Duraklar ve ayarlar (Esc)">Menü</button>
     </nav>
   </div>
   <div id="gosterge"><div class="h"><b id="hiz">0</b><span>km/sa</span></div><dl><div><dt>Yol</dt><dd id="yol"></dd></div><div><dt>Rakım</dt><dd id="rakim"></dd></div><div><dt>Eğim</dt><dd id="egim"></dd></div><div><dt>Durak</dt><dd id="say"></dd></div></dl></div>
@@ -56,6 +56,7 @@
 
 <div id="etiketler" aria-hidden="true"></div>
 <div id="film" hidden><button id="foyna">Oynat</button><input id="fsur" type="range" min="0" max="10" step="0.01" value="0" aria-label="Film zamanı"><span id="fsay">0,00 sn</span><a class="dug" href="./">Oyuna dön</a></div>
+<button id="btam" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ac" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="kapa" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
 <div id="bildirim" role="status"><b id="bb"></b><span id="ba"></span></div>
 
 <section id="harita" class="pano" hidden><header><h2>Abana haritası</h2><p>Gitmek istediğin yere dokun, seni bindiğin araçla en yakın yola koyalım.</p><button data-kapat>Kapat</button></header><canvas id="buyuk"></canvas></section>

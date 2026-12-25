@@ -1,5 +1,5 @@
 # Modelleme araçları. Bütün ölçüler oyunun eksenlerinde ve metredir: x yan, y yukarı, z ileri.
-import bpy, numpy as np, math, os, random
+import bpy, numpy as np, math, os, random, subprocess
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -174,16 +174,40 @@ def golgele(nesneler, uzak=.25, guc=.75, isin=28):
             for d in D:
                 k = d.dot(n); e = d if k > 0 else -d; k = abs(k); w += k; q = agac.ray_cast(p, e, uzak)
                 if q[0] is not None: h += k * (1 - q[3] / uzak)
-            s = 1 - guc * h / max(w, 1e-6); q = c[x.index].color; c[x.index].color = (q[0] * s, q[1] * s, q[2] * s, 1)
+            s = 1 - guc * h / max(w, 1e-6); q = c[x.index].color; c[x.index].color = (q[0] * s, q[1] * s, q[2] * s, q[3])
 def uzak(ob, oran):  # uzaktan bakış için sadeleştirilmiş eş (ad_u)
     k = ob.copy(); k.data = ob.data.copy(); k.name = ob.name + '_u'; bpy.context.scene.collection.objects.link(k); m = k.modifiers.new('sade', 'DECIMATE'); m.ratio = oran
     bpy.context.view_layer.objects.active = k; bpy.ops.object.modifier_move_to_index(modifier='sade', index=0); bpy.ops.object.modifier_apply(modifier='sade'); k.data.set_sharp_from_angle(angle=math.radians(60)); return k
+# ---- eşya: tek ortak malzeme. Pürüz, metal ve kişiye özel boya köşe renginin saydamlığında saklanır (oyunda src/parca.ts okur)
+def kod(m):
+    """'d.8' yalıtkan, 'm.4' metal, 't.5' boyanabilir, 'u.3' boyanabilir metal; sayı pürüz"""
+    return ('dmtu'.index(m[0]) + .04 + .92 * float(m[1:])) / 4
+_ORTAK = []
+def parca(ad, o, golge=.3, guc=.7, isin=24, keskin=38, yer=(0, 0, 0), zemin=False):
+    if not _ORTAK or _ORTAK[0].name not in bpy.data.materials:
+        m = malzeme('ortak', .6); b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); v = next(n for n in m.node_tree.nodes if n.type == 'VERTEX_COLOR'); m.node_tree.links.new(v.outputs[1], b.inputs['Alpha']); m.use_backface_culling = False; _ORTAK[:] = [m]
+    k = np.zeros(o.n); [k.__setitem__(list(f), kod(m)) for f, m in zip(o.f, o.m)]; q = Orgu(); q.v, q.c, q.n, q.f, q.m = o.v, o.c, o.n, o.f, ['x'] * len(o.f)
+    ob = nesne(ad, q, {'x': _ORTAK[0]}, yer, keskin); c = ob.data.color_attributes['Renk'].data
+    for i, a in enumerate(k): e = c[i].color; c[i].color = (e[0], e[1], e[2], a)
+    if golge:
+        l = [ob]
+        if zemin: me = bpy.data.meshes.new('z'); me.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)]); me.color_attributes.new('Renk', 'FLOAT_COLOR', 'POINT'); z = bpy.data.objects.new('z', me); z.location = ob.location; bpy.context.scene.collection.objects.link(z); l.append(z)
+        golgele(l, golge, guc, isin)
+        if zemin: bpy.data.objects.remove(z)
+    return ob
+def goruntu(yol, obs, goz, bak, **k):
+    """Yalnızca verilen nesneleri çizer; saydamlık kodu görüntüde yok sayılır"""
+    m = _ORTAK[0]; b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); [m.node_tree.links.remove(l) for l in list(b.inputs['Alpha'].links)]; b.inputs['Alpha'].default_value = 1
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH' and o.name != 'Yer': o.hide_render = o not in obs
+    resim(yol, goz, bak, **k); v = next(n for n in m.node_tree.nodes if n.type == 'VERTEX_COLOR'); m.node_tree.links.new(v.outputs[1], b.inputs['Alpha'])
 def ucgen(obs): return sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in obs if o.type == 'MESH')
-def disa(ad, obs, **k):
+def disa(ad, obs, kucult=False, **k):
     k = {'export_texcoords': False, **k}
     for o in bpy.context.scene.objects: o.select_set(o in obs)
     y = os.path.join(KOK, 'public', 'model', ad + '.glb'); os.makedirs(os.path.dirname(y), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=y, export_format='GLB', use_selection=True, export_yup=True, export_vertex_color='MATERIAL', export_animations=False, export_apply=False, **k); print('YAZILDI', ad, os.path.getsize(y) // 1024, 'KB', ucgen(obs), 'üçgen')
+    if kucult: subprocess.run(['node', os.path.join(KOK, 'araclar', 'sikistir.mjs'), y], check=True)
 def resim(yol, goz, bak, en=1100, boy=800, mercek=60):
     """Denetim görüntüsü (oyun eksenlerinde göz ve hedef)."""
     sc = bpy.context.scene; b = lambda p: Vector((p[0], -p[2], p[1]))

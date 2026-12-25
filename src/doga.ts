@@ -1,4 +1,5 @@
 // Ağaçlar: yakında yaprak kümeli gerçek örgü, uzakta aynı ağaçtan çekilmiş resim kartı
+import { orgu } from './parca';
 import type { Dunya } from './tipler';
 import * as T from 'three';
 import { rng } from './geo';
@@ -66,8 +67,8 @@ export function buildTrees(scene, D: Dunya, ren, U, cap = 1500) {
 
 // Oyuncunun çevresinde dolaşan ot öbekleri
 export function buildGrass(scene, D: Dunya, U, N = 15000) {
-  const R = 36, g = new T.InstancedBufferGeometry(), p = [], ix = []; for (let b = 0; b < 9; b++) { const a = b * 2.4, q = .02 + b * .014, x = Math.cos(a) * q, z = Math.sin(a) * q, dx = Math.cos(a * 2.1) * .011, dz = Math.sin(a * 2.1) * .011, k = p.length / 3; p.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x * 1.9, .7 + (b * 37 % 10) * .045, z * 1.9); ix.push(k, k + 1, k + 2); }
-  g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); const a = new Float32Array(N * 4), at = new T.InstancedBufferAttribute(a, 4); at.setUsage(T.DynamicDrawUsage); g.setAttribute('a', at); const r = rng(8), ox = new Float32Array(N), oz = new Float32Array(N); for (let i = 0; i < N; i++) { ox[i] = r() * R * 2; oz[i] = r() * R * 2; } let lx = 1e9, lz = 1e9;
+  const R = 36, g = new T.InstancedBufferGeometry(), ot = orgu('ot');
+  g.setAttribute('position', ot.attributes.position); g.setIndex(ot.index); const a = new Float32Array(N * 4), at = new T.InstancedBufferAttribute(a, 4); at.setUsage(T.DynamicDrawUsage); g.setAttribute('a', at); const r = rng(8), ox = new Float32Array(N), oz = new Float32Array(N); for (let i = 0; i < N; i++) { ox[i] = r() * R * 2; oz[i] = r() * R * 2; } let lx = 1e9, lz = 1e9;
   const u = { uT: U.uT, uP: { value: new T.Vector3 }, uL: { value: new T.Color } }, m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: u, vertexShader: `attribute vec4 a;uniform float uT;uniform vec3 uP;varying float h,q;void main(){h=position.y;q=fract(a.x*3.7);float d=distance(a.xyz,uP);float s=a.w*(1.-smoothstep(22.,35.,d));vec3 p=a.xyz+vec3(position.x,position.y,position.z)*vec3(1.3,s,1.3);p.x+=sin(uT*2.+a.x+a.z)*.09*h*h*s;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`, fragmentShader: `uniform vec3 uL;varying float h,q;void main(){gl_FragColor=vec4(mix(vec3(.045,.075,.02),mix(vec3(.17,.27,.06),vec3(.32,.33,.12),q),h)*uL,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; scene.add(m);
   const G = D.G; return { m, u, update(x: number, y: number, z: number, zorla = false) { u.uP.value.set(x, y, z); if (!zorla && Math.hypot(x - lx, z - lz) < 3) return; lx = x; lz = z; for (let i = 0; i < N; i++) { const X = x - R + (((ox[i] - x) % (2 * R)) + 2 * R) % (2 * R), Z = z - R + (((oz[i] - z) % (2 * R)) + 2 * R) % (2 * R), c = D.cover[Math.round((Z - G.z0) / G.step) * G.nx + Math.round((X - G.x0) / G.step)]; let s = c === 0 || c === 4 || c === 1 ? .13 + (ox[i] % 1) * .2 : c === 3 || c === 7 ? (ox[i] % 1 < .5 ? .1 + (oz[i] % 1) * .14 : 0) : 0; if (s) { const q = D.roadIdx.near(X, Z, 7); if (q && q.d < q.ref.r.w / 2 + (q.ref.r.w > 4.9 ? 1.65 : .15)) s = 0; else if (D.bIdx.at(X, Z) || D.meydan?.(X, Z) || D.meydancik?.(X, Z)) s = 0; } a[i * 4] = X; a[i * 4 + 1] = s ? G.at(X, Z) - .02 : -99; a[i * 4 + 2] = Z; a[i * 4 + 3] = s; } at.needsUpdate = true; } };
 }

@@ -3,12 +3,13 @@
 import * as T from 'three';
 import { canvas, tex } from './tex';
 import { merge, at, B, Cy } from './esya';
+import { ikili } from './parca';
 import { Geo } from './dunya';
 import { rng } from './geo';
 import { OZEL, YAZI } from './tabela';
 import type { Vitrin } from './ozel';
 
-const SAG = 3.15, SOL = SAG - OZEL.celikbas.boy, MAVI = '#1d3f98', BRONZ = '#7d5a26', KREM = '#ddd5c6';
+const SAG = 3.15, SOL = SAG - OZEL.celikbas.boy, MAVI = '#1d3f98';
 const yazi = (c: CanvasRenderingContext2D, t: string, x: number, y: number, f: string, r: string, en?: number) => { c.font = f; c.fillStyle = r; c.fillText(t, x, y, en); };
 const orta = (c: CanvasRenderingContext2D) => { c.textAlign = 'center'; c.textBaseline = 'middle'; };
 
@@ -40,17 +41,7 @@ export function celikbas(): Vitrin {
   const mallar: Vitrin['mallar'] = [], g = new T.Group(), r = rng(616), std = (o: any) => new T.MeshStandardMaterial({ roughness: .75, ...o }), vc = (o: any = {}) => std({ vertexColors: true, side: T.DoubleSide, ...o });
   const ek = (geo: T.BufferGeometry, m: T.Material | T.Material[], x = 0, y = 0, z = 0, golge = true) => { const q = new T.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = golge; q.receiveShadow = true; g.add(q); return q; };
   const kt = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => [B(x1 - x0, y1 - y0, z1 - z0), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)];
-
-  /* duvar kabuğu: açıklıklar apartman kapısı, dükkân kapısı ve vitrin */
-  const U = 2.95, D0 = -.14, d: any[] = [kt(SOL, SAG, 2.25, U, D0, 0, KREM), kt(SOL, -4.4, 0, 2.25, D0, 0, KREM), kt(-3, -2.5, 0, 2.25, D0, 0, KREM), kt(-1, -.66, 0, 2.25, D0, .015, '#e4ddcf'), kt(-.66, 2.5, 0, .38, D0, .02, '#e6e0d4'), kt(2.5, SAG, 0, 2.25, D0, 0, KREM), kt(-.72, 2.56, .36, .41, D0, .07, '#efeae0')];
-  for (let i = 1; i < 8; i++) d.push(kt(-.66 + i * .395, -.655 + i * .395, .01, .36, .02, .023, '#bdb5a6')); d.push(kt(-.66, 2.5, .19, .196, .02, .023, '#bdb5a6'), kt(-1, -.66, .74, .748, .015, .018, '#bdb5a6'), kt(-1, -.66, 1.5, 1.508, .015, .018, '#bdb5a6'));
-  // apartman girişi: kahverengi demir kapı
-  d.push(kt(-4.4, -3, 0, 2.25, -.42, -.36, '#6a3d22'), kt(-4.3, -3.1, .02, 1.95, -.36, -.32, '#33251f'), kt(-3.72, -3.68, .02, 1.95, -.32, -.29, '#6a4a34'), kt(-4.2, -3.8, 1.0, 1.8, -.32, -.3, '#1d1a1a'), kt(-3.6, -3.2, 1.0, 1.8, -.32, -.3, '#1d1a1a'), kt(-4.2, -3.8, .2, .85, -.32, -.3, '#4a342a'), kt(-3.6, -3.2, .2, .85, -.32, -.3, '#4a342a'), kt(-4.06, -3.92, 1.15, 1.35, -.3, -.29, '#c9402a'), kt(-4.44, -4.4, 0, 2.25, -.4, .01, '#5c3721'), kt(-3, -2.96, 0, 2.25, -.4, .01, '#5c3721'));
-  // bronz doğramalar
-  const F = (x0, x1, y0, y1, z = -.07) => d.push(kt(x0, x1, y0, y1, z - .04, z + .04, BRONZ)); F(-2.5, -1, 2.16, 2.25); F(-2.5, -2.43, 0, 2.25); F(-1.56, -1.48, 0, 2.25); F(-1.06, -1, 0, 2.25); F(-1.5, -1, 0, .1); F(-1.5, -1, .78, .84); F(-2.5, -1, 1.98, 2.04); F(-.66, 2.5, 2.18, 2.25); F(-.66, 2.5, .41, .49); F(-.66, -.59, .4, 2.25); F(2.43, 2.5, .4, 2.25); F(.86, .95, .4, 2.25); F(-.66, 2.5, 1.98, 2.02);
-  ek(merge(d), vc());
-  // basamak
-  ek(merge([kt(SOL, -.95, -1.2, -.005, 0, .5, '#d8d3c8'), kt(SOL, -.95, -.02, .0, .47, .53, '#8f8b84'), kt(-.95, SAG, -1.2, -.12, 0, .06, '#cfc8bb')]), vc());
+  ikili(g, 'dk_celikbas'); // duvar, kapılar, doğramalar, tente ve tabela kasaları: araclar/blender/dukkan.py
 
   /* içerisi: raflar, boya kutuları, tezgâh */
   const ic: any[] = [kt(-2.5, 2.5, -.02, 0, -3, -.1, '#cfcac0'), kt(-2.5, 2.5, 2.5, 2.52, -3, -.1, '#b5b2aa'), kt(-2.5, 2.5, 0, 2.5, -3.02, -3, '#8f8a7e'), kt(-2.52, -2.5, 0, 2.5, -3, -.1, '#7f7a70'), kt(2.5, 2.52, 0, 2.5, -3, -.1, '#7f7a70')], RK = ['#c9262e', '#f0c21e', '#1f56a8', '#e9e7e0', '#2f8a4c', '#e8782a', '#d9d6cc', '#7a3f8c', '#39a5c4', '#f4f2ec'];
@@ -59,19 +50,15 @@ export function celikbas(): Vitrin {
   ic.push(kt(1.35, 2.1, 0, 1.0, -1.1, -.45, '#e2e3e2'), kt(.0, .7, .41, .56, -.75, -.3, '#d8d5cc')); for (let i = 0; i < 9; i++) ic.push([Cy(.09, .09, .2, 12), i % 3 ? '#eceae4' : '#c9262e', at(-.45 + (i % 3) * .2, .6 + Math.floor(i / 3) * .22, -.45)]); for (let i = 0; i < 6; i++) ic.push([Cy(.055, .055, .3, 10), RK[(i * 3) % 10], at(.42 + (i % 3) * .13, .72 + Math.floor(i / 3) * .32, -.5)]);
   for (const [x, y, c] of [[1.55, 1.12, '#f1b51d'], [1.8, 1.14, '#2466b8'], [2, 1.1, '#2466b8']] as [number, number, string][]) ic.push([new T.SphereGeometry(.13, 14, 8, 0, 6.29, 0, 1.6), c, at(x, y - .06, -.7)]); ic.push(kt(-1.6, 1.6, 2.44, 2.49, -1.6, -1.45, '#ffffff'));
   ek(merge(ic), new T.MeshBasicMaterial({ vertexColors: true, color: 0x77746d }), 0, 0, 0, false);
-  // açık dükkân kapısı (içeri dönük kanat)
-  const kapi = ek(merge([kt(0, .07, 0, 1.98, -.02, .02, '#241e1a'), kt(.83, .9, 0, 1.98, -.02, .02, '#241e1a'), kt(0, .9, 0, .5, -.02, .02, '#2c2520'), kt(0, .9, 1.9, 1.98, -.02, .02, '#241e1a'), kt(.07, .83, .5, 1.9, -.006, .006, '#cfd6d6'), kt(.42, .62, .62, .8, .007, .009, '#f7f7f4'), [Cy(.012, .012, .3, 8), '#c9ccd0', at(.78, 1.05, .05)]]), vc({ roughness: .4 }), -2.42, 0, -.1); kapi.rotation.y = 1.15;
 
   /* camlar */
   const cam = new T.MeshStandardMaterial({ color: 0x9fb6bd, transparent: true, opacity: .2, roughness: .04, metalness: .2, envMapIntensity: 1.6, depthWrite: false }); for (const [x, y, w, h] of [[.1, 1.24, 1.5, 1.5], [1.69, 1.24, 1.48, 1.5], [-1.27, 1.42, .42, 1.14], [-1.27, .44, .42, .66]]) ek(new T.PlaneGeometry(w, h), cam, x, y, -.06, false).renderOrder = 3;
   const yz = ek(new T.PlaneGeometry(1.42, .56), new T.MeshBasicMaterial({ map: camYazi(), transparent: true, depthWrite: false, color: 0xe6e6e6 }), 1.69, 1.62, -.045, false); yz.renderOrder = 4; ek(new T.PlaneGeometry(.29, .58), std({ map: ilan(), side: T.DoubleSide }), -1.27, 1.35, -.04, false);
 
-  /* tabela, tente, mavi direk yazıları */
-  const siyah = std({ color: 0x1b1b1d }), tb = ek(new T.BoxGeometry(4.05, 1.08, .2), [siyah, siyah, siyah, siyah, std({ map: tabelaDoku(), emissive: 0xffffff, emissiveMap: tabelaDoku(), emissiveIntensity: .16, roughness: .35 }), siyah], -.12, 3.42, .22); tb.rotation.x = .05;
-  const T0 = -3.3, T1 = 3.08, Tm = (T0 + T1) / 2, Tw = T1 - T0, eg = Math.hypot(1.08, .34), ust = ek(new T.BoxGeometry(Tw, .025, eg), std({ color: 0x2c55b4, roughness: .9 }), Tm, 2.68, .62); ust.rotation.x = Math.atan2(.34, 1.08);
-  const mv = std({ color: 0x1d3f98, roughness: .9 }), tem = std({ roughness: .9 }); let son = ''; ek(new T.BoxGeometry(Tw, .38, .02), [mv, mv, mv, mv, tem, mv], Tm, 2.3, 1.165); const yan = new Geo; for (const x of [T0, T1]) { const a = yan.v(x, 2.86, .1, 1, 0, 0, 0, 0), b = yan.v(x, 2.5, 1.16, 1, 0, 0, 0, 0), c = yan.v(x, 2.13, 1.16, 1, 0, 0, 0, 0); yan.i.push(a, b, c); } ek(yan.build(), std({ color: 0x1d3f98, side: T.DoubleSide, roughness: .9 }));
-  ek(merge([kt(T0, T1, 2.48, 2.53, 1.13, 1.2, '#eceae4'), kt(T0, T1, 2.84, 2.93, .02, .14, '#e4e2dc'), ...[-2.6, 2.4].map(x => [B(.035, .035, 1.1), '#e4e2dc', at(x, 2.52, .6, .22)]), ...[-1.3, 1.5].map(x => kt(x - .03, x + .03, 2.86, 3.0, .02, .22, '#1b1b1d')), kt(.02, .14, 2.72, 2.86, .0, .07, '#dfe0de')]), vc());
-  for (const [t, x] of [['BANYO DOLABI', -2.69], ['DUŞAKABİN', 2.69]] as [string, number][]) ek(new T.BoxGeometry(.33, 2.05, .07), [mv, mv, mv, mv, std({ map: dikey(t), roughness: .5 }), mv], x, 1.38, .04);
+  /* değiştirilebilen yazılı yüzler */
+  const yuz = (w: number, h: number, m: T.Material, x: number, y: number, z: number) => ek(new T.PlaneGeometry(w, h), m, x, y, z, false), tb = yuz(4, 1.03, std({ map: tabelaDoku(), emissive: 0xffffff, emissiveMap: tabelaDoku(), emissiveIntensity: .16, roughness: .35 }), -.12, 3.42 - Math.sin(.05) * .1, .22 + .1); tb.rotation.x = .05;
+  const tem = std({ roughness: .9 }); let son = ''; yuz(6.38, .372, tem, -.11, 2.308, 1.182);
+  for (const [t, x] of [['BANYO DOLABI', -2.69], ['DUŞAKABİN', 2.69]] as [string, number][]) yuz(.32, 2.03, std({ map: dikey(t), roughness: .5 }), x, 1.38, .071);
 
   /* kaldırımdaki mallar: her biri kendi yerindeki zemine oturur */
   const mal = (x: number, z: number, geo: T.BufferGeometry, m: T.Material, rx = 0, ry = 0, rz = 0) => { const k = new T.Group(), q = new T.Mesh(geo, m); q.castShadow = q.receiveShadow = true; q.rotation.set(rx, ry, rz); k.add(q); g.add(k); mallar.push({ g: k, x, z }); return k; }, bm = vc({ roughness: .6 }), mt = vc({ roughness: .32, metalness: .65 });

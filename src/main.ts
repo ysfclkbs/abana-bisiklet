@@ -12,6 +12,8 @@ import { Yaya } from './yaya';
 import { gorus } from './gorus';
 import { BINME, INME, KAPI, aractaCiz, araDurus, kapiAcik, sofor } from './arac';
 import { buildMeydan } from './meydan';
+import { kalabalikYukle } from './kalabalik';
+import { parcaYukle, parcaAyrinti } from './parca';
 import { buildMeydancik } from './meydancik';
 import { Arayuz, drawMap } from './arayuz';
 import { Ses } from './ses';
@@ -53,9 +55,9 @@ async function kur() {
   document.fonts?.load?.('600 27px "Barlow Condensed"').catch(() => 0); await Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 1200))]);
   await adim(34, 'Arazi kuruluyor'); const arazi = buildTerrain(scene, D), sky = buildSky(scene, U), su = buildWater(scene, D, U);
   await adim(48, 'Yollar döşeniyor'); await yolYukle(); const yollar = buildRoads(scene, D);
-  await adim(60, 'Binalar örülüyor'); await cepheYukle(); const bina = await buildBuildings(scene, D);
-  await adim(72, 'Ağaçlar dikiliyor'); await Promise.all([agacYukle(), citYukle()]); const agac = buildTrees(scene, D, ren, U), ot = buildGrass(scene, D, U); if (D.degisen) agac.maske(D.degisen.kutu, agacTest(D));
-  await adim(86, 'Sahil hazırlanıyor'); await torosYukle(); const meydan = buildMeydan(scene, D, U), esya = buildProps(scene, D, U, bina), citler = buildCitler(scene, D, { uSun: U.uSun, uDir: agac.light.uDir }), meydancik = buildMeydancik(scene, D);
+  await adim(60, 'Binalar örülüyor'); await Promise.all([cepheYukle(), parcaYukle('yapi')]); const bina = await buildBuildings(scene, D);
+  await adim(72, 'Ağaçlar dikiliyor'); await Promise.all([agacYukle(), citYukle(), parcaYukle('doga')]); const agac = buildTrees(scene, D, ren, U), ot = buildGrass(scene, D, U); if (D.degisen) agac.maske(D.degisen.kutu, agacTest(D));
+  await adim(86, 'Sahil hazırlanıyor'); await Promise.all([torosYukle(), kalabalikYukle(), parcaYukle('esya', 'araba', 'meydan', 'guvercin', 'dukkan')]); const meydan = buildMeydan(scene, D, U), esya = buildProps(scene, D, U, bina), citler = buildCitler(scene, D, { uSun: U.uSun, uDir: agac.light.uDir }), meydancik = buildMeydancik(scene, D);
   await bisikletYukle();
   const bis = buildBike(scene), sur = new Ride(D, agac), yaya = new Yaya(D, agac), arac = esya.arac, toros = esya.toros; arac.agac = agac;
   // oyuncunun hâli: bin: sürüyor, in: iniyor, yaya: yürüyor, yak: binmek için bisiklete gidiyor, cik: biniyor
@@ -85,7 +87,7 @@ async function kur() {
     if (ren.shadowMap.type !== gt) { ren.shadowMap.type = gt; for (const m of M) m.needsUpdate = true; }
   }
   /** canli: oyun sürerken otomatik geçiş. Doku ve gölge türü bütün gölgelendiricileri yeniden derletip oyunu saniyelerce dondurduğu için o an değişmez, sonraki açılışta uygulanır */
-  function kaliteSec(n: Duzey, canli = false) { q = n; if (!canli) { const k = KAL[oto && !tah.guclu ? Math.min(n, 1) as Duzey : n]; dokuKalite(k.ani, k.gt); } agac.ayrinti = KAL[n].ag; agac.tazele(); coz.sifirla(); sun.shadow.mapSize.set(KAL[n].sh, KAL[n].sh); { const y = KAL[n].gy; Object.assign(sun.shadow.camera, { left: -y, right: y, top: y, bottom: -y }).updateProjectionMatrix(); } sun.shadow.map?.dispose(); sun.shadow.map = null; agac.density = KAL[n].den; ot.m.visible = KAL[n].ot && !goog.tiles; for (const b of $('kalite').children) b.classList.toggle('sec', b.dataset.q === (oto ? 'oto' : String(n))); boyut(); }
+  function kaliteSec(n: Duzey, canli = false) { q = n; if (!canli) { const k = KAL[oto && !tah.guclu ? Math.min(n, 1) as Duzey : n]; dokuKalite(k.ani, k.gt); } agac.ayrinti = KAL[n].ag; parcaAyrinti(n === 2 ? 1 : n === 1 ? .8 : n ? .45 : .6); agac.tazele(); coz.sifirla(); sun.shadow.mapSize.set(KAL[n].sh, KAL[n].sh); { const y = KAL[n].gy; Object.assign(sun.shadow.camera, { left: -y, right: y, top: y, bottom: -y }).updateProjectionMatrix(); } sun.shadow.map?.dispose(); sun.shadow.map = null; agac.density = KAL[n].den; ot.m.visible = KAL[n].ot && !goog.tiles; for (const b of $('kalite').children) b.classList.toggle('sec', b.dataset.q === (oto ? 'oto' : String(n))); boyut(); }
   function kaliteDugme(v: string) { oto = v === 'oto'; kal('kalite2', v); if (oto) { otk = new OtoKalite(tah.bas, tah.tavan); kaliteSec(otk.duzey); } else kaliteSec(+v as Duzey); }
   let boyBekle = false, donuyor = false; // boyut değişince tuval silinir: oyun dönerken yalnızca çizimden hemen önce değiştirilir, yoksa bir kare boyunca sayfanın mavi zemini görünür
   addEventListener('resize', () => { if (donuyor) boyBekle = true; else boyut(); });
@@ -210,6 +212,7 @@ async function kur() {
       if (ev.adim) ses.adim(yaya.v);
     }
     esya.beklet(dt, arac.oynadi ? [[o.x, o.z, hal === 'toros' ? 1.7 : 0], [arac.x, arac.z, 1.7]] : [[o.x, o.z, 0]]);
+    if (meydan.guv.adim(dt, o.x, o.z)) ses.kanat(Math.hypot(o.x - meydan.guv.X, o.z - meydan.guv.Z));
     mesaj -= dt; if (ev.hit) ses.carp(); if (mesaj < 0) { if (ev.sea) { mesaj = 5; hal === 'toros' ? ui.toast('Karadeniz’e arabayla girilmez', 'Geri gitmek için S, yola dönmek için R.', 2600) : hal === 'bin' ? ui.toast('Karadeniz’e bisikletle girilmez', 'Geri dönmek için S, yola dönmek için R.', 2600) : ui.toast('Su burada derinleşiyor', 'Kıyıdan yürümeye devam et.', 2600); } else if (ev.edge) { mesaj = 5; ui.toast('Haritanın sonu', 'Yol oyunda buraya kadar. R ile yola dönebilirsin.', 2600); } }
     const bn = hal === 'bin', ta = hal === 'toros'; ses.motor(ta, arac.devir, arac.gaz, ev.kayma || 0, km === 2); ses.update(dt, bn ? sur : { v: ta ? arac.v : 0, pedaling: true }, Math.max(0, o.z + 230), ev.rough || 0); ui.hud(bn ? sur : ta ? arac : { x: yaya.x, y: yaya.y, z: yaya.z, v: yaya.v, dist: yaya.dist, pitch: 0, near: yaya.near, onRoad: yaya.onRoad, h: yaya.bak + oy }, dt); ipucu();
     for (const s of stops) if (!s.ok && Math.hypot(s.x - o.x, s.z - o.z) < 7) { s.ok = true; s.m.visible = false; kal('durak', stops.filter(q => q.ok).map(q => q.n).join('|')); ses.bul(); const left = stops.filter(q => !q.ok).length; siradaki(); ui.toast(s.n, left ? s.a : 'Son durak buydu. Abana turunu tamamladın!', left ? 5200 : 9000); }
@@ -223,7 +226,7 @@ async function kur() {
     if (window.__kam && !zorla) window.__kam(cam);
     // gölge ışığı oyuncuyu izler (doku adımına oturtulur)
     const o = duz.acik ? duz.hedef : og, S = U.uSun.value, tx = 2 * KAL[q].gy / sun.shadow.mapSize.x; sx.set(S.z, 0, -S.x).normalize(); sy.crossVectors(S, sx).normalize(); const fw = cam.getWorldDirection(sr3), il = duz.acik ? 0 : KAL[q].gy * .486; let X = o.x + fw.x * il, Y = o.y, Z = o.z + fw.z * il; const pa = X * sx.x + Y * sx.y + Z * sx.z, pb = X * sy.x + Y * sy.y + Z * sy.z, da = Math.round(pa / tx) * tx - pa, db = Math.round(pb / tx) * tx - pb; X += sx.x * da + sy.x * db; Y += sx.y * da + sy.y * db; Z += sx.z * da + sy.z * db; sun.target.position.set(X, Y, Z); sun.position.set(X + S.x * 220, Y + S.y * 220, Z + S.z * 220);
-    sky.position.copy(cam.position); const c = cam.position; gorus.guncelle(cam); yollar.guncelle(c.x, c.z); arazi.update(c.x, c.z, KAL[q].R); agac.update(c.x, c.y, c.z, KAL[q].vis, zorla); if (ot.m.visible) ot.update(o.x, o.y, o.z, zorla); esya.update(t, o.x, o.z); bina.yakin.uzaklik = KAL[q].ev; bina.yakin.update(c.x, c.z);
+    sky.position.copy(cam.position); const c = cam.position; gorus.guncelle(cam); yollar.guncelle(c.x, c.z); arazi.update(c.x, c.z, KAL[q].R); agac.update(c.x, c.y, c.z, KAL[q].vis, zorla); if (ot.m.visible) ot.update(o.x, o.y, o.z, zorla); esya.update(t, o.x, o.z); meydan.guv.ciz(c, clamp(birikim / ADIM, 0, 1), zorla ? t : null); bina.yakin.uzaklik = KAL[q].ev; bina.yakin.update(c.x, c.z);
     if (goog.tiles) { const a = goog.update(og.x, og.y, og.z, t); if (goog.ok && $('gatif').textContent === '') gorun(); if (goog.ok) $('gatif').textContent = 'Zemin: Google Maps' + (a ? ' | ' + a : '') + (bina.grp.visible ? ' · Binalar: OpenStreetMap' : ''); }
     ren.render(scene, cam); // gölge her kare yenilenir: kare atlanırsa hareketli karakter kendi eski gölgesinin içinden geçer ve titrer
   }
@@ -259,6 +262,6 @@ async function kur() {
   // ?film: önizleme. Zaman gerçek saatten değil kare numarasından gelir (kare / 60)
   let elle = false; son = performance.now(); ren.setAnimationLoop(ms => { donuyor = !elle && !film; if (donuyor) kare(ms); });
   if (new URLSearchParams(location.search).has('film')) { let no = 0, oynat = !new URLSearchParams(location.search).has('dur'); const N = SURE * 60, git = (n: number) => { no = n; window.renderAt(no / 60); $('fsur').value = no / 60; $('fsay').textContent = (no / 60).toFixed(2).replace('.', ',') + ' sn'; }, dongu = () => { if (oynat) git(no >= N ? 0 : no + 1); requestAnimationFrame(dongu); }, dugme = () => $('foyna').textContent = oynat ? 'Durdur' : 'Oynat'; $('film').hidden = false; $('fsur').oninput = () => { oynat = false; dugme(); git(Math.round(+$('fsur').value * 60)); }; $('foyna').onclick = () => { oynat = !oynat; dugme(); }; dugme(); git(0); dongu(); }
-  window.__oyun = { sur, yaya, bis, arac, toros, isinla, get ag() { return ag; }, fTus, get hal() { return hal; }, get kalite() { return { oto, q, pr: coz.pr, kart }; }, get gec() { return gec; }, D, K, cam, ren, stops, ui, saatSec, kaliteSec, goog, kamera, set km(v) { km = v; }, elle(v) { elle = v; }, adim(n = 1) { for (let i = 0; i < n; i++) adimAt(); birikim = 0; oyunKaresi(); }, duz, agac, bina, esya, yollar, cev, citler };
+  window.__oyun = { sur, yaya, bis, arac, toros, isinla, get ag() { return ag; }, fTus, get hal() { return hal; }, get kalite() { return { oto, q, pr: coz.pr, kart }; }, get gec() { return gec; }, D, K, cam, ren, stops, ui, saatSec, kaliteSec, goog, kamera, set km(v) { km = v; }, elle(v) { elle = v; }, adim(n = 1) { for (let i = 0; i < n; i++) adimAt(); birikim = 0; oyunKaresi(); }, duz, agac, bina, esya, yollar, cev, citler, meydan };
 }
 kur().catch(e => { console.error(e); $('yuk').hidden = false; $('yukm').textContent = location.protocol === 'file:' ? 'Oyun dosyadan doğrudan açılamaz. Klasördeki Baslat.bat dosyasına çift tıkla.' : 'Oyun yüklenemedi: ' + e.message; });

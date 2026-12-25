@@ -1,0 +1,24 @@
+// Eşya modellerini küçültür: node araclar/sikistir.mjs [dosya.glb ...] (varsayılan: src/parca.ts ile yüklenen dosyalar)
+// Yer 1/4096 m'ye, yön ve renk 10 bite yuvarlanır; üçgen sırası ekran kartının önbelleğine göre dizilir ve EXT_meshopt_compression ile yazılır.
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { MeshoptEncoder as E } from 'meshoptimizer';
+await E.ready; const K = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'model'), l = process.argv.slice(2);
+for (const y of l.length ? l : ['araba', 'doga', 'dukkan', 'esya', 'guvercin', 'meydan', 'yapi'].map(a => path.join(K, a + '.glb'))) {
+  const b = fs.readFileSync(y), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(20 + n + 8); if (j.extensionsRequired?.includes('EXT_meshopt_compression')) { console.log(path.basename(y), 'zaten küçük'); continue; }
+  const TIP = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array }, SAY = { SCALAR: 1, VEC3: 3, VEC4: 4 };
+  const al = i => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], C = TIP[a.componentType], s = SAY[a.type]; if (v.byteStride && v.byteStride !== s * C.BYTES_PER_ELEMENT) throw Error('aralıklı veri'); const o = bin.byteOffset + (v.byteOffset || 0) + (a.byteOffset || 0); return { d: new C(bin.buffer.slice(o, o + a.count * s * C.BYTES_PER_ELEMENT)), n: a.count, s, C }; };
+  const acc = [], bv = [], par = []; let off = 0, ham = 0;
+  const koy = (kod, count, stride, mode) => { par.push(Buffer.from(kod)); bv.push({ buffer: 1, byteOffset: ham, byteLength: count * stride, ...(mode === 'ATTRIBUTES' ? { byteStride: stride } : {}), extensions: { EXT_meshopt_compression: { buffer: 0, byteOffset: off, byteLength: kod.length, byteStride: stride, count, mode } } }); off += kod.length; const p = -off & 3; if (p) { par.push(Buffer.alloc(p)); off += p; } ham += count * stride; ham += -ham & 3; return bv.length - 1; };
+  for (const m of j.meshes) for (const p of m.primitives) {
+    const ad = Object.keys(p.attributes); if (ad.some(a => !['POSITION', 'NORMAL', 'COLOR_0'].includes(a)) || p.targets || p.indices === undefined) throw Error(y + ': beklenmeyen veri ' + ad);
+    const ix = Uint32Array.from(al(p.indices).d), [yeni, tekil] = E.reorderMesh(ix, true, true), P = {};
+    for (const a of ad) {
+      const { d, s, C, n } = al(p.attributes[a]); let W, ct; if (a === 'POSITION') { W = new Float32Array(tekil * 3); ct = 5126; } else { W = a === 'NORMAL' ? new Int16Array(tekil * 4) : new Uint16Array(tekil * 4); ct = a === 'NORMAL' ? 5122 : 5123; }
+      const g = a === 'POSITION' ? 3 : 4, bol = C === Float32Array ? 1 : C === Uint16Array ? 65535 : 255; for (let i = 0; i < n; i++) { const q = yeni[i]; if (q === 0xffffffff) continue; for (let k = 0; k < g; k++) { const v = k < s ? d[i * s + k] / bol : a === 'COLOR_0' ? 1 : 0; W[q * g + k] = a === 'POSITION' ? Math.round(v * 4096) / 4096 : a === 'NORMAL' ? Math.max(-32767, Math.min(32767, Math.round(v * 511) * 64)) : Math.min(65535, Math.round(v * 1023) * 64 + (v > .999 ? 63 : 0)); } }
+      const st = a === 'POSITION' ? 12 : 8, o = { bufferView: koy(E.encodeVertexBuffer(new Uint8Array(W.buffer), tekil, st), tekil, st, 'ATTRIBUTES'), componentType: ct, count: tekil, type: a === 'COLOR_0' ? 'VEC4' : 'VEC3', ...(a === 'POSITION' ? {} : { normalized: true }) };
+      if (a === 'POSITION') { o.min = [1e9, 1e9, 1e9]; o.max = [-1e9, -1e9, -1e9]; W.forEach((v, i) => { o.min[i % 3] = Math.min(o.min[i % 3], v); o.max[i % 3] = Math.max(o.max[i % 3], v); }); } P[a] = acc.push(o) - 1;
+    }
+    const kis = tekil < 65536, I = kis ? Uint16Array.from(ix) : ix, st = kis ? 2 : 4; p.indices = acc.push({ bufferView: koy(E.encodeIndexBuffer(new Uint8Array(I.buffer), I.length, st), I.length, st, 'TRIANGLES'), componentType: kis ? 5123 : 5125, count: I.length, type: 'SCALAR' }) - 1; p.attributes = P;
+  }
+  j.accessors = acc; j.bufferViews = bv; j.buffers = [{ byteLength: off }, { byteLength: ham, extensions: { EXT_meshopt_compression: { fallback: true } } }]; j.extensionsUsed = [...new Set([...(j.extensionsUsed || []), 'EXT_meshopt_compression', 'KHR_mesh_quantization'])]; j.extensionsRequired = ['EXT_meshopt_compression', 'KHR_mesh_quantization'];
+  let t = Buffer.from(JSON.stringify(j)); t = Buffer.concat([t, Buffer.alloc(-t.length & 3, 32)]); const g = Buffer.concat(par), H = Buffer.alloc(20), B = Buffer.alloc(8); H.write('glTF'); H.writeUInt32LE(2, 4); H.writeUInt32LE(28 + t.length + g.length, 8); H.writeUInt32LE(t.length, 12); H.write('JSON', 16); B.writeUInt32LE(g.length, 0); B.write('BIN\0', 4); fs.writeFileSync(y, Buffer.concat([H, t, B, g])); console.log(path.basename(y), (b.length / 1024 | 0) + ' KB →', ((28 + t.length + g.length) / 1024 | 0) + ' KB');
+}
