@@ -17,9 +17,9 @@
     <h1>Abana'da Bisiklet</h1>
     <p>Kastamonu'nun sahil ilçesi, gerçek sokaklarıyla</p>
   </div>
+  <label id="adkutu">Adın<input id="ad" type="text" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
   <div id="yuk"><div id="cubuk"><i></i></div><span id="yukm">Sokaklar yükleniyor</span></div>
   <div id="hazir" hidden>
-    <label id="adkutu" hidden>Adın<input id="ad" type="text" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
     <small id="kayit" hidden>Girişte adın, IP adresin ve saat kaydedilir; 30 gün sonra silinir.</small>
     <button id="basla" class="ana">Pedala bas</button><a class="dug" href="?film">10 saniyelik filmi izle</a>
     <dl class="tus">
@@ -30,6 +30,7 @@
       <div><dt>F</dt><dd>bisiklete ya da arabaya bin / in</dd></div>
       <div><dt>Boşluk</dt><dd>fren, arabada el freni</dd></div>
       <div><dt>B</dt><dd>zil, arabada korna</dd></div>
+      <div><dt>3 4 5</dt><dd>el salla, alkışla, parmakla göster</dd></div>
       <div><dt>C</dt><dd>kamera</dd></div>
       <div><dt>M</dt><dd>harita ve ışınlanma</dd></div>
       <div><dt>Enter</dt><dd>sohbete yaz</dd></div>
@@ -54,6 +55,7 @@
   <section id="kisiler" aria-label="Çevrimiçi oyuncular" hidden><button id="kbas" aria-expanded="true" aria-controls="kliste" title="Listeyi aç / kapat"><b>Çevrimiçi</b><span id="ksay"></span><em id="krek" title="Aynı anda en çok bu kadar kişi oynadı" hidden></em></button><ul id="kliste"></ul></section>
   <section id="sohbet" aria-label="Sohbet" hidden><button id="sbas" aria-expanded="true" aria-controls="sic"><b>Sohbet</b><span></span></button><div id="sic"><div id="sliste" role="log" aria-live="polite"></div><form id="sform"><input id="syaz" type="text" maxlength="120" autocomplete="off" placeholder="Yaz ve Enter'a bas" aria-label="İleti" enterkeyhint="send"><button>Gönder</button></form></div></section>
   <div id="otur" hidden><button id="bsig"><kbd>1</kbd><span>Sigara yak</span></button><button id="bcay"><kbd>2</kbd><span>Çay söyle</span></button></div>
+  <div id="hareket"><div id="hsec"><button data-j="1" title="El salla (3)" aria-label="El salla">👋<kbd>3</kbd></button><button data-j="2" title="Alkışla (4)" aria-label="Alkışla">👏<kbd>4</kbd></button><button data-j="3" title="Göster (5)" aria-label="Parmakla göster">👉<kbd>5</kbd></button></div><button id="bhar" title="El hareketleri" aria-label="El hareketleri" aria-expanded="false" aria-controls="hsec">👋</button><button id="bzil" title="Zil, arabada korna (B)" aria-label="Zil ya da korna">🔔</button></div>
   <button id="ipucu" hidden><kbd>F</kbd><span id="ipucuy"></span></button>
   <div id="dokun"><div id="yurut" role="application" aria-label="Hareket çubuğu: hafif it yürü, sonuna kadar it koş"><span>Koş</span><i></i></div><div><button data-k="sol" aria-label="Sola dön">◀</button><button data-k="sag" aria-label="Sağa dön">▶</button></div><div><button data-k="hiz" class="hz"><i class="yy">Koş</i><i class="aa">Hızlı</i></button><button data-k="fren"><i class="bb">Fren</i><i class="yy">Geri</i><i class="aa">Fren</i></button><button data-k="git" class="b"><i class="bb">Pedal</i><i class="yy">Yürü</i><i class="aa">Gaz</i></button></div></div>
 </div>

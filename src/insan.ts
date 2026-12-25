@@ -2,9 +2,9 @@
 // Model araclar/blender/surucu.py ile üretilir (kaynak: Microsoft Rocketbox, MIT; public/lisans/rocketbox-LICENSE.txt).
 // Kemik adlarındaki son ek: _0 x<0 tarafı, _1 x>0 tarafı. Karakter z+ yönüne bakar, ayakları y=0'dadır.
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glb } from './yukle';
 import { clone as iskeletliKopya } from 'three/addons/utils/SkeletonUtils.js';
-import { clamp, lerp } from './geo';
+import { clamp, lerp, smooth } from './geo';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), X = V(1, 0, 0), Y = V(0, 1, 0);
 export const YAN = [-1, 1] as const;
 // hareket kayıtlarının bir turu (iki adım): süre sn, yol m
@@ -16,7 +16,7 @@ interface Hazir { sahne: T.Object3D; klip: T.AnimationClip[]; q: Record<string, 
 let hazir: Hazir | null = null;
 /** Modeli yükler; insanKur'dan önce bir kez beklenir. */
 export async function insanYukle() {
-  if (hazir) return; const g = await new GLTFLoader().loadAsync('model/surucu.glb'), s = g.scene; s.updateMatrixWorld(true);
+  if (hazir) return; const g = await glb('surucu'), s = g.scene; s.updateMatrixWorld(true);
   const h: Hazir = { sahne: s, klip: g.animations, q: {}, p: {}, ust: {}, sira: [] };
   s.traverse(o => {
     if ((o as T.Bone).isBone) { h.q[o.name] = o.getWorldQuaternion(new T.Quaternion); h.p[o.name] = o.getWorldPosition(V()); if ((o.parent as T.Bone).isBone) h.ust[o.name] = o.parent!.name; h.sira.push(o.name); }
@@ -93,18 +93,40 @@ export function insanKur() {
       let n = diz.clone().sub(kal).cross(bilek.clone().sub(diz)).normalize(); koy('uyluk_' + i, taban(diz.clone().sub(kal), n).multiply(B.qa)); koy('baldir_' + i, taban(bilek.clone().sub(diz), n).multiply(B.qb)); qa.multiply(H.q['ayak_' + i]); if (sv) qa.slerp(taban(bilek.clone().sub(diz), n).multiply(B.qb).multiply(ters(H.q['baldir_' + i])).multiply(eks(X, .3)).multiply(H.q['ayak_' + i]), sv); koy('ayak_' + i, qa); yerel('uc_' + i, new T.Quaternion);
       // kol: omuz biraz öne ve aşağı
       koy('kopru_' + i, carp(eks(Y, -y * .16), eks(X, e * 1.2)).multiply(H.q['kopru_' + i])); koy('ustkol_' + i, H.q['ustkol_' + i]);
-      const [w, d, a] = s.el[i], om = P['ustkol_' + i], C = kol[i], dir = ik(om, w, C.l1, C.l2, V(y * .45, -.7, -.6)); n = dir.clone().sub(om).cross(w.clone().sub(dir)).normalize();
-      koy('ustkol_' + i, taban(dir.clone().sub(om), n).multiply(C.qa)); const qo = taban(w.clone().sub(dir), n).multiply(C.qb), qe = taban(d, a).multiply(el0[i]);
-      // bileğin burulmasının yarısını önkol üstlenir
-      const eksen = w.clone().sub(dir).normalize(), f = qe.clone().multiply(ters(carp(qo, don0['el_' + i]))); if (f.w < 0) f.set(-f.x, -f.y, -f.z, -f.w); const b = 2 * Math.atan2(f.x * eksen.x + f.y * eksen.y + f.z * eksen.z, f.w);
-      koy('onkol_' + i, eks(eksen, b * .5).multiply(qo)); koy('el_' + i, qe); 
-      for (let p = 0; p < 5; p++) for (let k = 0; k < 3; k++) yerel(`p${p}${k}_${i}`, s.parmak ? eks(BZ, s.parmak[i][p][k]) : PARMAK[p][k]);
+      kolKur(i, s.el[i], V(y * .45, -.7, -.6), s.parmak?.[i]);
     });
+  }
+  // el: [bilek, parmak yönü, avuç içi]; dirsek: dirseğin baktığı yön
+  function kolKur(i: number, [w, d, a]: [T.Vector3, T.Vector3, T.Vector3], dirsek: T.Vector3, parmak?: number[][]) {
+    const om = P['ustkol_' + i], C = kol[i], dir = ik(om, w, C.l1, C.l2, dirsek), n = dir.clone().sub(om).cross(w.clone().sub(dir)).normalize();
+    koy('ustkol_' + i, taban(dir.clone().sub(om), n).multiply(C.qa)); const qo = taban(w.clone().sub(dir), n).multiply(C.qb), qe = taban(d, a).multiply(el0[i]);
+    // bileğin burulmasının yarısını önkol üstlenir
+    const eksen = w.clone().sub(dir).normalize(), f = qe.clone().multiply(ters(carp(qo, don0['el_' + i]))); if (f.w < 0) f.set(-f.x, -f.y, -f.z, -f.w); const b = 2 * Math.atan2(f.x * eksen.x + f.y * eksen.y + f.z * eksen.z, f.w);
+    koy('onkol_' + i, eks(eksen, b * .5).multiply(qo)); koy('el_' + i, qe);
+    for (let p = 0; p < 5; p++) for (let k = 0; k < 3; k++) yerel(`p${p}${k}_${i}`, parmak ? eks(BZ, parmak[p][k]) : PARMAK[p][k]);
+  }
+  /** El hareketi: kurulmuş duruşun (yürüme, ayakta, bisiklet) üstüne yalnız kolları bindirir. kod: 1 el sallama, 2 alkış, 3 parmakla gösterme; s: başlangıcından bu yana saniye */
+  function jest(kod: number, s: number) {
+    const J = JEST[kod], g = J ? smooth(0, .32, s) * (1 - smooth(J.sure - .4, J.sure, s)) : 0; if (g <= 0) return;
+    for (const ad of H.sira) { const u = H.ust[ad], b = K[ad]; Q[ad] = u ? Q[u].clone().multiply(b.quaternion) : b.quaternion.clone(); P[ad] = u ? b.position.clone().applyQuaternion(Q[u]).add(P[u]) : b.position.clone(); }
+    const kay = P.boyun.clone().sub(H.p.boyun); for (const i of J.iki ? [0, 1] : [0]) {
+      const y = YAN[i], ks = H.sira.filter(ad => KOL.test(ad) && ad.endsWith('_' + i)), once = ks.map(ad => K[ad].quaternion.clone()), { el, dirsek, parmak } = J.el(y, s); el[0].add(kay); el[1].normalize(); el[2].addScaledVector(el[1], -el[2].dot(el[1])).normalize(); kolKur(i, el, dirsek, parmak); ks.forEach((ad, k) => K[ad].quaternion.copy(once[k].slerp(K[ad].quaternion, g)));
+    }
   }
   /** surus() ile kurulan duruşta dudakların arası ve yüzün baktığı yön */
   const AGIZ = V(0, .035, .1); const agiz = () => { const q = Q.bas.clone().multiply(ters(H.q.bas)); return { p: AGIZ.clone().applyQuaternion(q).add(P.bas), d: V(0, -.1, 1).normalize().applyQuaternion(q) }; };
-  return { kok, kafa, gomlek, ayrinti, hareket, surus, karistir, agiz, K, P };
+  return { kok, kafa, gomlek, ayrinti, hareket, jest, surus, karistir, agiz, K, P };
 }
 export type Insan = ReturnType<typeof insanKur>;
+/* ---- el hareketleri ---- */
+const KOL = /^(ustkol|onkol|el|p\d\d)_/, ACIK = [[.05, .08, .08], [.04, .08, .06], [.03, .07, .05], [.05, .09, .07], [.09, .12, .1]], GOSTEREN = [[.35, .55, .5], [.02, .04, .03], [1, 1.25, .8], [1.05, 1.3, .8], [1.1, 1.3, .8]], VURUS = 2.8;
+/** saniyedeki vuruşla alkışta ellerin birleştiği anlar: k / VURUS */
+export const alkisAni = (once: number, s: number) => s > .3 && s < JEST[2].sure - .3 && Math.floor(once * VURUS) !== Math.floor(s * VURUS);
+/** y: vücudun yanı (sağ kol -1). Yerler ayakta duran kişinin eksenlerinde, m */
+export const JEST: Record<number, { ad: string; sure: number; iki?: boolean; el: (y: number, s: number) => { el: [T.Vector3, T.Vector3, T.Vector3]; dirsek: T.Vector3; parmak: number[][] } }> = {
+  1: { ad: 'El salla', sure: 2.7, el: (y, s) => { const a = Math.sin(s * 12.5); return { el: [V(y * (.4 - a * .07), 1.62, .14), V(-y * a * .42 + y * .08, 1, .04), V(0, 0, 1)], dirsek: V(y * .75, -.8, -.05), parmak: ACIK }; } },
+  2: { ad: 'Alkışla', sure: 3, iki: true, el: (y, s) => { const a = .5 - .5 * Math.cos(s * VURUS * Math.PI * 2); return { el: [V(y * (.032 + a * .115), 1.2 + (y < 0 ? .012 : 0), .3 - a * .015), V(y * a * .22, .8, .62), V(-y, 0, 0)], dirsek: V(y * .85, -.7, -.35), parmak: ACIK }; } },
+  3: { ad: 'Göster', sure: 3.2, el: (y, s) => ({ el: [V(y * .13, 1.455 + Math.sin(s * 5) * .004, .53), V(-y * .05, .04, 1), V(-y * .35, -1, 0)], dirsek: V(y * .5, -1, 0), parmak: GOSTEREN }) },
+};
 // gidonu kavrayan parmakların bükülmesi (kemiğin kendi ekseninde)
 const BZ = V(0, 0, 1), PARMAK = [[.1, .25, .35], [.75, .95, .6], [.85, 1, .65], [.9, 1.05, .65], [.95, 1.05, .65]].map(l => l.map(a => eks(BZ, a)));

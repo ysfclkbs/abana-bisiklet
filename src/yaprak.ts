@@ -1,6 +1,6 @@
 // Yaprak kümesi dokusu ve malzemesi (araclar/blender/agac.py). Ağaçlar ve çalı çitler ortak kullanır.
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glb } from './yukle';
 import { doku } from './cephe';
 /** Kümelerin dokudaki yeri: 4 satır tür, 2 sütun çeşit */
 export const kumeUV = (tur: number, cesit: number): [number, number, number, number] => [cesit / 2 + .005, tur / 4 + .003, cesit / 2 + .495, tur / 4 + .247];
@@ -8,7 +8,7 @@ export let YAPRAK: T.DataTexture, KABUK: { map: T.Texture; nr: T.Texture }[] = [
 export const agacOrgu = (ad: string) => ORGU[ad];
 let hazir: Promise<void> | null = null;
 export const agacYukle = () => hazir ||= (async () => {
-  const L = new T.ImageLoader(), [g, a, b, k0, k1] = await Promise.all([new GLTFLoader().loadAsync('model/agac.glb'), L.loadAsync('doku/yaprak_renk.jpg'), L.loadAsync('doku/yaprak_nr.jpg'), doku('kabuk', 4), doku('kabukcam', 4)]);
+  const L = new T.ImageLoader(), [g, a, b, k0, k1] = await Promise.all([glb('agac'), L.loadAsync('doku/yaprak_renk.webp'), L.loadAsync('doku/yaprak_nr.webp'), doku('kabuk', 4), doku('kabukcam', 4)]);
   for (const m of g.scene.children as T.Mesh[]) { const u = m.geometry.attributes.uv; if (u && m.name.startsWith('yaprak')) for (let i = 0; i < u.count; i++) u.setY(i, 1 - u.getY(i)); ORGU[m.name] = m.geometry; } /* glTF'nin v ekseni terstir */ KABUK = [k0, k1];
   const w = a.width, h = a.height, al = (i: HTMLImageElement) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true })!; x.translate(0, h); x.scale(1, -1); x.drawImage(i, 0, 0); return x.getImageData(0, 0, w, h).data; };
   const R = al(a), N = al(b), D = new Uint8Array(w * h * 4); for (let i = 0; i < D.length; i += 4) { D[i] = R[i]; D[i + 1] = R[i + 1]; D[i + 2] = R[i + 2]; D[i + 3] = N[i + 2]; }

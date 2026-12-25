@@ -3,7 +3,7 @@ import type { Dunya } from './tipler';
 // Model araclar/blender/toros.py ile üretilir. Parçaları ayrıdır (kapi_{on,arka}_{sol,sag}, teker_{on,arka}_{sol,sag}, direksiyon):
 // kapılar menteşesinden (y; sol eksi, sağ artı açar), tekerler göbeğinden (x), direksiyon kendi z ekseninde döner.
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glb } from './yukle';
 import { canvas, tex } from './tex';
 import type { Bolge } from './ozel';
 /** Ölçüler (m), arabanın kendi eksenlerinde: x>0 sol, z>0 ön; dingiller z=±AKS */
@@ -14,7 +14,7 @@ export const DUMEN = 4;
 let model: T.Group | null = null;
 /** Modeli yükler; torosKur'dan önce bir kez beklenir. */
 export async function torosYukle() {
-  if (model) return; model = (await new GLTFLoader().loadAsync('model/toros.glb')).scene;
+  if (model) return; model = (await glb('toros')).scene;
   model.traverse(o => { if (!(o instanceof T.Mesh)) return; const m = o.material as T.MeshStandardMaterial, cam = m.name === 'cam'; o.castShadow = m.name === 'boya' || /^teker/.test(o.name) || /^teker/.test(o.parent?.name || ''); /* iç mekân ve ince parçalar gövdenin gölgesinde kalır */ o.receiveShadow = !cam; if (cam) { m.depthWrite = false; o.renderOrder = 2; } });
 }
 /** Çizilen duruş. pitch: burun yukarı +, roll: sol yan yukarı +; burun, yat: gövdenin yaylar üstünde oynaması; kapi: dört kapının açıklığı 0–1, koltuk sırasıyla (sol ön, sağ ön, sol arka, sağ arka) */

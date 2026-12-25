@@ -1,10 +1,10 @@
 // Sokaktaki yayalar: yedi kişi, tek doku. İskelet hareketi 32 karelik bir dokudan okunup gölgelendiricide uygulanır; her kişi türü tek çizimdir.
 // Modeller araclar/blender/yaya.py ile üretilir (kaynak: Microsoft Rocketbox, MIT; public/lisans/rocketbox-LICENSE.txt).
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glb } from './yukle';
 const KARE = 32, KEMIK = 22, KISI = 7;
 let G: Record<string, T.BufferGeometry> = {}, doku: T.Texture, kem: T.DataTexture, tur: Float32Array, soz: Promise<void> | null = null;
-export const kalabalikYukle = () => soz ||= Promise.all([new GLTFLoader().loadAsync('model/yaya.glb'), fetch('model/yaya.bin').then(r => { if (!r.ok) throw Error('yaya.bin ' + r.status); return r.arrayBuffer(); })]).then(([g, b]) => {
+export const kalabalikYukle = () => soz ||= Promise.all([glb('yaya'), fetch('model/yaya.bin').then(r => { if (!r.ok) throw Error('yaya.bin ' + r.status); return r.arrayBuffer(); })]).then(([g, b]) => {
   g.scene.traverse(o => { if (o instanceof T.Mesh) { const q = o.geometry; q.setAttribute('aG', q.attributes.color); q.deleteAttribute('color'); if (!q.attributes._kemik) throw Error('yaya kemik verisi yok'); G[o.name] = q; doku = (o.material as T.MeshStandardMaterial).map!; } });
   const n = KISI * KARE * KEMIK * 12; tur = new Float32Array(b.slice(n * 2)); kem = new T.DataTexture(new Uint16Array(b, 0, n), KEMIK * 3, KISI * KARE, T.RGBAFormat, T.HalfFloatType); kem.needsUpdate = true;
 });

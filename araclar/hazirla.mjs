@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
-import { toX, toZ, toLat, toLon, SegIndex, PolyIndex, Grid, inPoly, polyArea, rng, clamp, lerp, smooth } from '../src/geo.ts';
+import { toX, toZ, toLat, toLon, SegIndex, PolyIndex, Grid, inPoly, polyArea, rng, clamp, lerp, smooth } from '../src/geo.ts'; import { izgara, agac as agacKodla } from './veri-kodla.mjs';
 const dir = path.dirname(fileURLToPath(import.meta.url)), HAM = dir + '/ham/', OUT = dir + '/../public/veri/';
 const { PNG } = createRequire(process.env.PNGJS_FROM || import.meta.url)('pngjs');
 
@@ -248,9 +248,9 @@ const pois = nm.map(o => ({ n: o.n, x: +o.x.toFixed(1), z: +o.z.toFixed(1), k: o
 
 /* ---------- Yaz ---------- */
 const yaz = (f, b) => fs.writeFileSync(OUT + f, Buffer.from(b).toString('base64')); // metin: her sunucuda sorunsuz iner
-const i16 = (D, s) => { const o = new Int16Array(D.length); for (let i = 0; i < D.length; i++) o[i] = Math.round(D[i] * s); return Buffer.from(o.buffer); };
-yaz('arazi.txt', i16(H, 50)); yaz('ortu.txt', C); yaz('uzak.txt', i16(F, 20));
-const tb = new Int16Array(trees.length * 3); trees.forEach((t, i) => { tb[i * 3] = Math.round(t[0] * 10); tb[i * 3 + 1] = Math.round(t[1] * 10); tb[i * 3 + 2] = t[2]; }); yaz('agac.txt', Buffer.from(tb.buffer));
+const i16 = (D, s) => { const o = new Int16Array(D.length); for (let i = 0; i < D.length; i++) o[i] = Math.round(D[i] * s); return o; };
+yaz('arazi.txt', izgara(i16(H, 50), NX)); yaz('ortu.txt', C); yaz('uzak.txt', izgara(i16(F, 20), FNX));
+const tb = new Int16Array(trees.length * 3); trees.forEach((t, i) => { tb[i * 3] = Math.round(t[0] * 10); tb[i * 3 + 1] = Math.round(t[1] * 10); tb[i * 3 + 2] = t[2]; }); yaz('agac.txt', agacKodla(tb));
 const r1 = v => +v.toFixed(1);
 const lines = o => '{\n' + Object.entries(o).map(([k, v]) => JSON.stringify(k) + ':' + (Array.isArray(v) && typeof v[0] === 'object' ? '[\n' + v.map(q => JSON.stringify(q)).join(',\n') + '\n]' : JSON.stringify(v))).join(',\n') + '\n}';
 fs.writeFileSync(OUT + 'abana.json', lines({

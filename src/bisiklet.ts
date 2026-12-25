@@ -2,7 +2,7 @@ import type { Dunya } from './tipler';
 // Bisiklet + sürücü modeli ve sürüş fiziği
 // Bisiklet araclar/blender/bisiklet.py ile üretilir (public/model); buradaki ölçüler o dosyayla aynıdır. Sürücü: insan.ts
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glb } from './yukle';
 import { insanKur, insanYukle, YAN, type Surus } from './insan';
 import { YANI } from './yaya';
 import { izle, type Yol } from './iz';
@@ -25,7 +25,7 @@ const K_DON: Yol = [[0, 0, 0, 0], [.1, -.08, 0, 0], [.25, -.42, -.18, .1], [.37,
 let bis: T.Object3D | null = null;
 /** Modelleri yükler; buildBike'tan önce bir kez beklenir. */
 export async function bisikletYukle() {
-  if (bis) return; const [g] = await Promise.all([new GLTFLoader().loadAsync('model/bisiklet.glb'), insanYukle()]);
+  if (bis) return; const [g] = await Promise.all([glb('bisiklet'), insanYukle()]);
   g.scene.traverse(o => { if (o instanceof T.Mesh) o.castShadow = true; }); bis = g.scene;
 }
 

@@ -1,4 +1,5 @@
 // Tamamı WebAudio ile üretilen sesler: dalga, rüzgâr, lastik, dişli, martı, zil
+export type Yer = () => { d: number; yan: number };
 export class Ses {
   on = true; c?: AudioContext; m?: GainNode; [ses: string]: any;
   constructor() { this.on = true; }
@@ -11,8 +12,13 @@ export class Ses {
   // iPhone: sessiz düğmesi açıkken de çalsın diye oturum türü 'playback' yapılır; arama, kilit ekranı ya da uygulama değiştirme sesi durdurursa ilk dokunuşta yeniden açılır
   uyan() { const c = this.c; if (c && c.state !== 'running' && c.state !== 'closed') return c.resume().catch(() => 0); }
   set(o) { this.on = o; if (this.m) this.m.gain.setTargetAtTime(o ? .8 : 0, this.c.currentTime, .1); }
-  ping(fr: number, d: number, v: number, type = 'sine', to?: number) { const c = this.c; if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = type as OscillatorType; o.frequency.setValueAtTime(fr, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(this.m); o.start(t); o.stop(t + d + .02); }
-  zil() { for (const k of [0, 130]) setTimeout(() => { for (const [f, v, d] of [[2093, .16, 1.1], [4210, .08, .7], [5630, .045, .5]]) this.ping(f, d, v); }, k); }
+  ping(fr: number, d: number, v: number, type = 'sine', to?: number, cik: AudioNode = this.m!) { const c = this.c; if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = type as OscillatorType; o.frequency.setValueAtTime(fr, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(cik); o.start(t); o.stop(t + d + .02); }
+  /** Bir yerden gelen sesin çıkışı: uzaklaştıkça kısılır, yönü iki kulağa dağılır. yer: uzaklık d (m), yan: -1 sol … 1 sağ. yari: sesin yarıya indiği uzaklık; son: bundan uzakta duyulmaz (null) */
+  private uzaktan(yer: Yer, yari: number, son: number, sure = 2500): AudioNode | null { const c = this.c; if (!c || !this.on || !this.m) return null; const g = c.createGain(), p = c.createStereoPanner?.(), k = () => { const { d } = yer(); return d > son ? 0 : yari / (yari + d) * (1 - d / son); }, a = () => Math.max(-.9, Math.min(.9, yer().yan * .9)), k0 = k(); if (!k0) return null; g.gain.value = k0; if (p) { p.pan.value = a(); g.connect(p).connect(this.m); } else g.connect(this.m); const iz = setInterval(() => { g.gain.setTargetAtTime(k(), c.currentTime, .05); p?.pan.setTargetAtTime(a(), c.currentTime, .05); }, 50); setTimeout(() => { clearInterval(iz); (p || g).disconnect(); }, sure); return g; }
+  /** yer verilirse başka bir oyuncunun zilidir */
+  zil(yer?: Yer) { const cik = yer ? this.uzaktan(yer, 18, 170) : this.m; if (!cik) return; for (const k of [0, 130]) setTimeout(() => { for (const [f, v, d] of [[2093, .16, 1.1], [4210, .08, .7], [5630, .045, .5]]) this.ping(f, d, v, 'sine', undefined, cik); }, k); }
+  /** tek el çırpma: kısa, geniş bantlı vuruş */
+  alkis(yer?: Yer) { const c = this.c, cik = yer ? this.uzaktan(yer, 9, 90, 400) : this.m; if (!c || !cik || !this.on || !this.n) return; const t = c.currentTime; for (const [fr, v, d] of [[1150 + Math.random() * 250, .95, .07], [2700, .4, .035]]) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.n; f.type = 'bandpass'; f.frequency.value = fr; f.Q.value = 1.1; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .002); g.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(f).connect(g).connect(cik); s.start(t, Math.random() * 3); s.stop(t + d + .02); } }
   bul() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => { this.ping(f, .7, .13, 'triangle'); this.ping(f * 2, .4, .04); }, i * 95)); }
   // ayak sesi: kısa, boğuk bir hışırtı; koşarken daha sert
   adim(v: number) { const c = this.c; if (!c || !this.on || !this.n) return; const k = Math.min(1, v / 4), t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.n; f.type = 'bandpass'; f.frequency.value = 420 + k * 260 + Math.random() * 120; f.Q.value = .9; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16 + k * .22, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + .11); s.connect(f).connect(g).connect(this.m); s.start(t, Math.random() * 3); s.stop(t + .13); }
@@ -20,7 +26,7 @@ export class Ses {
   kanat(d: number) { const c = this.c; if (!c || !this.on || !this.n) return; const t0 = c.currentTime, k = .5 / (1 + d * .06); for (let i = 0; i < 5; i++) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = t0 + i * .13, w = .105 + i * .006; s.buffer = this.n; f.type = 'bandpass'; f.frequency.value = 700 + i * 190; f.Q.value = .8; g.gain.setValueAtTime(0, t); for (let j = 0; j < 14; j++) { const a = k * Math.exp(-j * .17); g.gain.linearRampToValueAtTime(a, t + j * w + .025); g.gain.linearRampToValueAtTime(a * .08, t + j * w + .085); } g.gain.linearRampToValueAtTime(0, t + 14 * w); s.connect(f).connect(g).connect(this.m); s.start(t, i * .7); s.stop(t + 14 * w + .02); } }
   // kapı: kısa, tok bir vuruş; ac: mandalın tıkırtısı
   kapiSes(ac: boolean) { if (ac) { this.ping(900, .03, .1, 'square', 500); this.ping(260, .06, .1, 'triangle', 160); } else { this.ping(105, .2, .5, 'triangle', 46); this.ping(430, .05, .14, 'square', 180); } }
-  korna() { for (const f of [392, 494]) { const c = this.c; if (!c || !this.on) return; const o = c.createOscillator(), l = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; o.type = 'sawtooth'; o.frequency.value = f; l.type = 'lowpass'; l.frequency.value = 2100; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.11, t + .015); g.gain.setValueAtTime(.11, t + .38); g.gain.linearRampToValueAtTime(0, t + .43); o.connect(l).connect(g).connect(this.m); o.start(t); o.stop(t + .45); } }
+  korna(yer?: Yer) { const cik = yer ? this.uzaktan(yer, 45, 450, 1500) : this.m; if (!cik) return; for (const f of [392, 494]) { const c = this.c; if (!c || !this.on) return; const o = c.createOscillator(), l = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; o.type = 'sawtooth'; o.frequency.value = f; l.type = 'lowpass'; l.frequency.value = 2100; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.11, t + .015); g.gain.setValueAtTime(.11, t + .38); g.gain.linearRampToValueAtTime(0, t + .43); o.connect(l).connect(g).connect(cik); o.start(t); o.stop(t + .45); } }
   mars() { for (let i = 0; i < 6; i++) setTimeout(() => this.ping(92 + i % 2 * 14, .1, .22, 'sawtooth', 70), i * 85); }
   // motor: dört silindirin ateşlemesi (devir/30 Hz) ve alt sesi; egzoz uğultusu gazla açılır
   motor(acik: boolean, devir: number, gaz: number, kayma: number, ic: boolean) {
@@ -29,6 +35,8 @@ export class Ses {
   }
   // çay siparişi: public/ses/cay.mp3, kıraathanenin içinden gelir. yer: ocağa uzaklık d (m), yan: -1 sol … 1 sağ, oturan: sandalyede; çalarken kamera döndükçe yeniden okunur. Camın ardından geldiği için boğuk, salonda hafifçe yankılı;
   // uzaklaştıkça kısılır ama rahat duyulacak düzeyin altına inmez; oturanlar hep net duyar. Dosya açılamazsa bardakta dönen kaşık ve tabağa konan bardak
+  /** gece mi: martılar susar, cırcır böcekleri öter */
+  gece = false; private circir = 0;
   private cayK?: Promise<AudioBuffer | null>;
   async caySoyle(yer: () => { d: number; yan: number; oturan: boolean }) {
     const c = this.c; if (!c || !this.on) return; if (c.state !== 'running') { await Promise.race([this.uyan(), new Promise(r => setTimeout(r, 400))]); if ((c.state as string) !== 'running') return; } const b = await (this.cayK ||= fetch('ses/cay.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => c.decodeAudioData(a)).catch(() => null)), ayar = () => { const { d, yan, oturan } = yer(), k = 1.25 * 14 / (14 + Math.max(0, d - 8)); return { k: Math.max(oturan ? 1.1 : .32, k), f: Math.max(2000, 3400 - d * 12), yan: Math.max(-.9, Math.min(.9, yan * .9)) }; }, { k, f: f0, yan } = ayar();
@@ -47,6 +55,8 @@ export class Ses {
     if (!this.c || !this.on) return; this.t += dt; const T = this.c.currentTime, s = (g, v) => g.gain.setTargetAtTime(v, T, .12), near = Math.exp(-seaD / 130), w = .6 + .4 * Math.sin(this.t * .62) * Math.sin(this.t * .23 + 1), v = Math.abs(r.v);
     s(this.sea.g, near * w * .85); s(this.sea2.g, near * near * Math.pow(w, 3) * .32); s(this.wind.g, .03 + Math.min(.5, v * v * .0021)); this.wind.f.frequency.setTargetAtTime(340 + v * 46, T, .2); s(this.tyre.g, Math.min(.24, v * .016) * (.35 + rough * 1.1)); this.tyre.f.frequency.setTargetAtTime(700 + v * 90 - rough * 260, T, .1); s(this.leaf.g, (1 - near) * .035);
     if (!r.pedaling && v > .8) { this.tick += dt * v * 5.2; if (this.tick > 1) { this.tick %= 1; this.ping(3300, .018, .05, 'square'); } }
-    this.gull -= dt; if (this.gull < 0) { this.gull = 5 + Math.random() * 11; if (near > .15) this.marti(); }
+    this.gull -= dt; if (this.gull < 0) { this.gull = 5 + Math.random() * 11; if (near > .15 && !this.gece) this.marti(); }
+    // gece cırcır böcekleri: üçlü kısa ötüşler, denizden uzaklaştıkça belirgin
+    if (this.gece && (this.circir -= dt) < 0) { this.circir = .55 + Math.random() * .5; const f = 4150 + Math.random() * 260, a = .004 + (1 - near) * .008; for (const k of [0, 58, 116]) setTimeout(() => this.ping(f, .035, a, 'triangle'), k); }
   }
 }

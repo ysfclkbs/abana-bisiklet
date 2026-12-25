@@ -8,17 +8,24 @@ import { groundTextures } from './tex';
 import { Kaldirim, kaldirimY } from './kaldirim';
 import { doku, dokuMat } from './cephe';
 import { karele } from './gorus';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glb } from './yukle';
 import { meydancikta } from './meydancik-yer';
 
 export { Geo };
 const CARSI: any = { mey: 1, k: 'pave', n: 'Çarşı', w: 0 }; // küçük meydanın döşemesi
+// araclar/veri-kodla.mjs ile yazılan sayılar: düşük baytlar, yüksek baytlar; her biri komşusundan farktır. w: ızgaranın satır boyu, 0: ağaç üçlüleri
+const bayt = (m: string) => { const s = atob(m.trim()), o = new Uint8Array(s.length); for (let i = 0; i < o.length; i++) o[i] = s.charCodeAt(i); return o; };
+const coz = (b: Uint8Array, w: number) => {
+  const n = w ? b.length >> 1 : b.length / 5, m = w ? n : 2 * n, al = (i: number) => { const v = b[i] | b[m + i] << 8; return v >> 1 ^ -(v & 1); };
+  if (w) { const a = new Int16Array(n); for (let i = 0; i < n; i++) { const x = i % w; a[i] = al(i) + (i < w ? x ? a[i - 1] : 0 : x ? a[i - 1] + a[i - w] - a[i - w - 1] : a[i - w]); } return a; }
+  const a = new Int16Array(3 * n); for (let i = 0; i < n; i++) { a[i * 3] = al(i); a[i * 3 + 1] = al(n + i) + (i ? a[i * 3 - 2] : 0); a[i * 3 + 2] = b[4 * n + i]; } return a;
+};
 export async function loadData(onp) {
   const files = [['abana.json', 'json'], ['arazi.txt'], ['ortu.txt'], ['uzak.txt'], ['agac.txt']], out: any = {}; let done = 0;
-  await Promise.all(files.map(async ([f, j]) => { const r = await fetch('veri/' + f); if (!r.ok) throw new Error(f + ' okunamadı'); out[f] = j ? await r.json() : Uint8Array.from(atob((await r.text()).trim()), c => c.charCodeAt(0)).buffer; onp(++done / files.length); }));
-  const D: Dunya = out['abana.json'], fl = (b, s) => { const a = new Int16Array(b), o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] / s; return o; }, g = D.grid, f = D.far;
-  D.G = new Grid(g.x0, g.z0, g.step, g.nx, g.nz, fl(out['arazi.txt'], g.scale)); D.F = new Grid(f.x0, f.z0, f.step, f.nx, f.nz, fl(out['uzak.txt'], f.scale));
-  D.cover = new Uint8Array(out['ortu.txt']); D.trees = new Int16Array(out['agac.txt']);
+  await Promise.all(files.map(async ([f, j]) => { const r = await fetch('veri/' + f); if (!r.ok) throw new Error(f + ' okunamadı'); out[f] = j ? await r.json() : bayt(await r.text()); onp(++done / files.length); }));
+  const D: Dunya = out['abana.json'], fl = (b, s, w) => { const a = coz(b, w), o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] / s; return o; }, g = D.grid, f = D.far;
+  D.G = new Grid(g.x0, g.z0, g.step, g.nx, g.nz, fl(out['arazi.txt'], g.scale, g.nx)); D.F = new Grid(f.x0, f.z0, f.step, f.nx, f.nz, fl(out['uzak.txt'], f.scale, f.nx));
+  D.cover = out['ortu.txt']; D.trees = coz(out['agac.txt'], 0);
   D.x1 = g.x0 + (g.nx - 1) * g.step; D.z1 = g.z0 + (g.nz - 1) * g.step;
   D.duzen = await duzenOku(); uclariBagla(D, D.duzen); uygula(D, D.duzen); indeks(D); sabitEkle(D);
   // Sürüş yüzeyi (köprü tabliyeleri dahil)
@@ -84,7 +91,7 @@ export function buildTerrain(scene, D: Dunya) {
 const PRI = { primary: 9, secondary: 8, tertiary: 7, primary_link: 6, secondary_link: 6, tertiary_link: 6, unclassified: 5, residential: 5, living_street: 4, service: 3, services: 3, pedestrian: 4, track: 2, cycleway: 2, footway: 1, path: 0, steps: 1 };
 let YD: Record<string, { map: T.Texture; nr: T.Texture }>, YP: Record<string, T.Mesh>;
 /** Yol dokuları ile rögar ve ızgara parçaları */
-export async function yolYukle() { const ad = ['asfalt', 'parke', 'beton', 'toprak', 'kaldirim', 'bordur'], [g, ...d] = await Promise.all([new GLTFLoader().loadAsync('model/yol.glb'), ...ad.map(a => doku(a, 12))]); YD = Object.fromEntries(ad.map((a, i) => [a, d[i]])); YP = Object.fromEntries((g.scene.children as T.Mesh[]).map(m => [m.name, m])); }
+export async function yolYukle() { const ad = ['asfalt', 'parke', 'beton', 'toprak', 'kaldirim', 'bordur'], [g, ...d] = await Promise.all([glb('yol'), ...ad.map(a => doku(a, 12))]); YD = Object.fromEntries(ad.map((a, i) => [a, d[i]])); YP = Object.fromEntries((g.scene.children as T.Mesh[]).map(m => [m.name, m])); }
 /** Fotoğraf dokulu yol malzemesi; geniş lekeler dokunun yinelendiğini gizler */
 function yolMat(ad: string, o: any = {}, leke = .3) { const m = dokuMat(YD[ad], { vertexColors: true, polygonOffset: true, onBeforeCompile: (s: any) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vYz;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvYz=position.xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vYz;').replace('#include <map_fragment>', `#include <map_fragment>\n{ float a=texture2D(map,vYz*.011).g, b=texture2D(map,vYz*.047+.4).g, o=max(textureLod(map,vec2(.5),20.).g,.02); diffuseColor.rgb*=clamp(1.+((a+b)*.5/o-1.)*${leke.toFixed(2)},.7,1.3); }`); }, ...o } as any); m.customProgramCacheKey = () => 'yol' + leke; return m; }
 const SC: Record<string, number> = { asphalt: .3, parke: .42, pave: .4, dirt: .33 };
@@ -155,7 +162,7 @@ export const SKY = `
     if(cl>0.&&d.y>.015){vec2 p=d.xz/(d.y+.12)*1.15+vec2(uT*.006,0.);float n=fb(p),m=fb(p+uSun.xz*.22);float k=smoothstep(uCov,uCov+.28,n);vec3 cc=mix(uCld*.62,uCld,clamp(.55+(n-m)*3.2,0.,1.));c=mix(c,cc,k*smoothstep(.015,.2,d.y)*.92);}
     return c;}`;
 export function buildSky(scene, U) {
-  const m = new T.Mesh(new T.SphereGeometry(11000, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: U, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SKY + 'varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=sky(n,1.);float s=dot(n,uSun);c+=uSunC*smoothstep(.99955,.9998,s)*18.;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+  const m = new T.Mesh(new T.SphereGeometry(11000, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: U, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SKY + 'varying vec3 d;uniform float uGece;void main(){vec3 n=normalize(d);vec3 c=sky(n,1.);if(uGece>0.&&n.y>0.){vec3 q=n*150.,i=floor(q);float h=hs(i.xy+i.z*17.3);if(h>.965){vec3 o=.5+.4*(vec3(hs(i.xy+3.1),hs(i.yz+5.7),hs(i.zx+9.2))-.5);float b=fract(h*7919.),r=length(q-normalize(i+o)*150.),bl=1.-smoothstep(uCov-.05,uCov+.2,fb(n.xz/(n.y+.12)*1.15+vec2(uT*.006,0.)));c+=uGece*mix(vec3(.7,.82,1.),vec3(1.,.9,.75),fract(h*991.))*(.16+b*b*b*2.6)*(.85+.15*sin(uT*2.+h*9e4))*smoothstep(.34,.04,r)*smoothstep(.02,.25,n.y)*bl;}}float s=dot(n,uSun);c+=uSunC*smoothstep(.99955,.9998,s)*18.;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
   m.renderOrder = 6; m.frustumCulled = false; scene.add(m); return m;
 }
 

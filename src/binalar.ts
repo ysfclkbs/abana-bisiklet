@@ -5,7 +5,7 @@ import { Geo } from './dunya';
 import { rng } from './geo';
 import { catiKur, ucgenle } from './cati';
 import { hatilFacade } from './tex';
-import { CepheGeo, SadeGeo, YakinParca, cepheMat, cepheDerin, sadeMat, sadeDerin, doku, dokuMat, EN, KATMAN, TIP, type Parca } from './cephe';
+import { CepheGeo, SadeGeo, YakinParca, cepheMat, cepheDerin, sadeMat, sadeDerin, doku, dokuMat, EN, KATMAN, TIP, yanik, type Parca } from './cephe';
 import { ozelBul, bosluk, BINA_RENK, OZEL, type Duvar } from './tabela';
 import { dizi as esyaDizi } from './parca';
 const hex = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
@@ -64,7 +64,7 @@ function hucreKur(D: Dunya, blds, F, roofT, mal, ozel) {
         if (ub - ua < .02 || y1 - y0 < .02) return; if (!t.length) t = [0]; const nb = t.length, B0 = (ub - ua) / nb, vit = t.some(q => q >= TIP.vitrin && q <= TIP.kepenk), sx = vit ? Math.min(1.75, Math.max(.45, (B0 - .14) / 2.94)) : 1, yo = o.yo ?? y0, sy = o.sy ?? Math.min(1.35, Math.max(.74, (y1 - yo) / 2.95)), B = B0 / sx, c = o.c || tint, k0 = mulc(c, o.alt ?? .97), kat = o.kat ?? kat0, to = (b.s + i + (o.no || 0) * 3) % 4096;
         for (let q = 0; q < nb; q += 4) {
           const m = Math.min(4, nb - q), pk = t.slice(q, q + m).reduce((s, v, j) => s + v * 16 ** j, 0), h = ub - q * B0, l = h - m * B0, th = (to + q) % 4096, W = m * B, v = [[l, y0, W], [h, y0, 0], [h, y1, 0], [l, y1, W]].map(([u, y, s], j) => { const P = Pu(u, y), id = cep.v(P[0], P[1], P[2], nx, 0, nz, s, (y - yo) / sy, ...(j < 2 ? k0 : c) as [number, number, number]); cep.cep.push(B, pk, th, kat); cep.esx.push(sx); return id; }); cep.q(v[0], v[3], v[2], v[1]);
-          for (let j = 0; j < m; j++) if (t[q + j]) { const P = Pu(h - (j + .5) * B0, yo); parca.push({ ad: 't' + t[q + j], x: P[0], y: yo, z: P[2], r: yon, sx, sy, sz: 1, p: (j * 5 + th) % 4 }); }
+          for (let j = 0; j < m; j++) if (t[q + j]) { const P = Pu(h - (j + .5) * B0, yo); parca.push({ ad: 't' + t[q + j], x: P[0], y: yo, z: P[2], r: yon, sx, sy, sz: 1, p: (j * 5 + th) % 4, isik: yanik(th, j, t[q + j]) }); }
         }
       };
       const goz = (W: number) => Math.max(1, Math.round(W / 3.1)), dizi = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => f(i)), pen = (W: number, f: number) => { const n = goz(W); return W < 1.1 ? [0] : dizi(n, i => pencere(i, W / n, f)); };

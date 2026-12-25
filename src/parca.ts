@@ -1,11 +1,10 @@
 // Blender'da üretilen eşyalar (araclar/blender/{esya,araba,meydan,...}.py): yükleme, ortak malzeme ve yakın/uzak eşlerle çok sayıda çizim.
 // Bütün eşyalar tek malzemeyi kullanır. Köşe renginin 4. kanalı: dörtte birlik dilim türü (yalıtkan, metal, boyanabilir, boyanabilir metal), dilim içindeki yer pürüzü verir.
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { glb } from './yukle';
 const G: Record<string, T.BufferGeometry> = {}; const soz: Record<string, Promise<void>> = {};
 /** model/<ad>.glb içindeki örgüleri adlarıyla kaydeder */
-export const parcaYukle = (...ad: string[]) => Promise.all(ad.map(a => soz[a] ||= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`model/${a}.glb`).then(g => { g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o instanceof T.Mesh) { G[o.name] = o.geometry; o.geometry.userData.parca = 1; } }); })));
+export const parcaYukle = (...ad: string[]) => Promise.all(ad.map(a => soz[a] ||= glb(a).then(g => { g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o instanceof T.Mesh) { G[o.name] = o.geometry; o.geometry.userData.parca = 1; } }); })));
 export const orgu = (ad: string) => G[ad] || (() => { throw Error('Model parçası yok: ' + ad); })();
 export const orguVar = (ad: string) => !!G[ad];
 
@@ -34,7 +33,7 @@ export const ORTAK = ortakMat(), ORTAK2 = ortakMat({ side: T.DoubleSide });
 export interface DiziSecenek { renk?: T.Color[]; R?: number; son?: number; golge?: boolean; mat?: T.Material; golgeUzak?: number; }
 class Dizi {
   yakin: T.InstancedMesh; uzak: { m: T.InstancedMesh; i: number[] }[] = []; private x: Float32Array; private z: Float32Array; private imza = '';
-  constructor(readonly ust: T.Object3D, ad: string, readonly l: T.Matrix4[], readonly o: DiziSecenek) {
+  constructor(readonly ust: T.Object3D, readonly ad: string, readonly l: T.Matrix4[], readonly o: DiziSecenek) {
     const { renk, golge = true, mat = ORTAK } = o, g = orgu(ad), u = orguVar(ad + '_u') ? orgu(ad + '_u') : g;
     const kur = (g: T.BufferGeometry, n: number) => { const m = new T.InstancedMesh(g, mat, n); if (renk) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); m.castShadow = golge; m.receiveShadow = true; m.userData.dizi = this; m.count = 0; ust.add(m); return m; };
     this.x = Float32Array.from(l, a => a.elements[12]); this.z = Float32Array.from(l, a => a.elements[14]); this.yakin = kur(g, l.length);
@@ -50,6 +49,8 @@ class Dizi {
 }
 const diziler = new Set<Dizi>(); let kx = 1e9, kz = 1e9, kc = 1;
 export function dizi(ust: T.Object3D, ad: string, l: T.Matrix4[], o: DiziSecenek = {}) { if (!l.length) return; const d = new Dizi(ust, ad, l, o); diziler.add(d); kx = 1e9; return d; }
+/** Sahnede duran, bu addaki eşyaların yerleri */
+export const diziYerleri = (ad: string) => [...diziler].filter(d => d.ad === ad && d.yakin.parent).flatMap(d => d.l);
 /** Yakın çizim uzaklığının çarpanı: görüntü kalitesine göre */
 export const parcaAyrinti = (c: number) => { if (c !== kc) { kc = c; kx = 1e9; } };
 export function parcaBak(px: number, pz: number) { const x = Math.round(px / 8), z = Math.round(pz / 8); if (x === kx && z === kz) return; kx = x; kz = z; for (const d of diziler) if (d.yakin.parent) d.bak(x * 8, z * 8, kc); else diziler.delete(d); }
