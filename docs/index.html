@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%23123f8c'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.6'%3E%3Ccircle cx='6.5' cy='15' r='3.6'/%3E%3Ccircle cx='17.5' cy='15' r='3.6'/%3E%3Cpath d='M6.5 15l3-7h6l2 7M9.500 8l3 7'/%3E%3C/g%3E%3C/svg%3E">
-  <script type="module" crossorigin src="./assets/index-D7WNNMAs.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-By4pX1Hj.css">
+  <script type="module" crossorigin src="./assets/index-COZhqMLt.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D3yE-lxk.css">
 </head>
 <body>
 <canvas id="sahne" aria-label="Abana 3D sahnesi"></canvas>
@@ -23,9 +23,11 @@
     <label id="adkutu" hidden>Adın<input id="ad" type="text" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
     <button id="basla" class="ana">Pedala bas</button><a class="dug" href="?film">10 saniyelik filmi izle</a>
     <dl class="tus">
-      <div><dt>W A S D / oklar</dt><dd>sür, dön, frenle</dd></div>
-      <div><dt>Shift</dt><dd>hızlan</dd></div>
-      <div><dt>Boşluk</dt><dd>fren</dd></div>
+      <div><dt>W A S D / oklar</dt><dd>sür, dön, frenle; yürü</dd></div>
+      <div><dt>Shift</dt><dd>hızlan, koş</dd></div>
+      <div><dt>F</dt><dd>bisiklete ya da arabaya bin / in</dd></div>
+      <div><dt>Boşluk</dt><dd>fren, arabada el freni</dd></div>
+      <div><dt>B</dt><dd>zil, arabada korna</dd></div>
       <div><dt>C</dt><dd>kamera</dd></div>
       <div><dt>M</dt><dd>harita ve ışınlanma</dd></div>
       <div><dt>Enter</dt><dd>sohbete yaz</dd></div>
@@ -47,14 +49,15 @@
   </div>
   <div id="gosterge"><div class="h"><b id="hiz">0</b><span>km/sa</span></div><dl><div><dt>Yol</dt><dd id="yol"></dd></div><div><dt>Rakım</dt><dd id="rakim"></dd></div><div><dt>Eğim</dt><dd id="egim"></dd></div><div><dt>Durak</dt><dd id="say"></dd></div></dl></div>
   <section id="sohbet" aria-label="Sohbet" hidden><button id="sbas" aria-expanded="true" aria-controls="sic"><b>Sohbet</b><span></span></button><div id="sic"><div id="sliste" role="log" aria-live="polite"></div><form id="sform"><input id="syaz" type="text" maxlength="120" autocomplete="off" placeholder="Yaz ve Enter'a bas" aria-label="İleti" enterkeyhint="send"><button>Gönder</button></form></div></section>
-  <div id="dokun"><div><button data-k="sol" aria-label="Sola dön">◀</button><button data-k="sag" aria-label="Sağa dön">▶</button></div><div><button data-k="fren">Fren</button><button data-k="git" class="b">Pedal</button></div></div>
+  <button id="ipucu" hidden><kbd>F</kbd><span id="ipucuy"></span></button>
+  <div id="dokun"><div><button data-k="sol" aria-label="Sola dön">◀</button><button data-k="sag" aria-label="Sağa dön">▶</button></div><div><button data-k="hiz" class="hz"><i class="yy">Koş</i><i class="aa">Hızlı</i></button><button data-k="fren"><i class="bb">Fren</i><i class="yy">Geri</i><i class="aa">Fren</i></button><button data-k="git" class="b"><i class="bb">Pedal</i><i class="yy">Yürü</i><i class="aa">Gaz</i></button></div></div>
 </div>
 
 <div id="etiketler" aria-hidden="true"></div>
 <div id="film" hidden><button id="foyna">Oynat</button><input id="fsur" type="range" min="0" max="10" step="0.01" value="0" aria-label="Film zamanı"><span id="fsay">0,00 sn</span><a class="dug" href="./">Oyuna dön</a></div>
 <div id="bildirim" role="status"><b id="bb"></b><span id="ba"></span></div>
 
-<section id="harita" class="pano" hidden><header><h2>Abana haritası</h2><p>Gitmek istediğin yere dokun, bisiklet en yakın yola konsun.</p><button data-kapat>Kapat</button></header><canvas id="buyuk"></canvas></section>
+<section id="harita" class="pano" hidden><header><h2>Abana haritası</h2><p>Gitmek istediğin yere dokun, seni bindiğin araçla en yakın yola koyalım.</p><button data-kapat>Kapat</button></header><canvas id="buyuk"></canvas></section>
 
 <section id="menu" class="pano" hidden>
   <header><h2>Duraklar ve ayarlar</h2><button data-kapat>Kapat</button></header>
@@ -63,7 +66,7 @@
     <div>
       <div id="eskid" hidden><h3>Eski düzenlemelerin</h3><p>Sitede düzenleme kapandı. Bu tarayıcıda daha önce yaptığın değişiklikleri dosya olarak alabilirsin.</p><button id="eskib">Dosya olarak indir</button></div>
       <h3>Görüntü kalitesi</h3>
-      <div class="sec" id="kalite"><button data-q="0">Düşük</button><button data-q="1">Orta</button><button data-q="2">Yüksek</button></div>
+      <div class="sec" id="kalite"><button data-q="oto">Otomatik</button><button data-q="0">Düşük</button><button data-q="1">Orta</button><button data-q="2">Yüksek</button></div><p id="kart"></p>
       <div id="gk" hidden>
         <h3>Google anahtarı (isteğe bağlı)</h3>
         <p>Kendi Google Maps Platform anahtarını girersen <b>G</b> tuşu Google'ın 3D karolarını dener. Anahtar yalnızca bu tarayıcıda saklanır. 3D karolar ücretli bir Google hizmetidir, ücretsiz kota aşılırsa Google senden ücret alır.</p>

@@ -3,6 +3,8 @@
 const HEDEF = 50, ALT = .7, COK_YAVAS = 27, EN_ALT = .55;
 export class Cozunurluk {
   pr = 1; private once = 0; private oncePr = 1; private kilit = false; private rahat = 0; private deneme = 0; private yukseltti = false;
+  /** Çözünürlük artık düşürülemiyor ya da düşürmek işe yaramadı */
+  get dar() { return this.kilit || this.pr <= ALT + .001; }
   sifirla() { this.pr = 1; this.once = 0; this.kilit = false; this.rahat = this.deneme = 0; this.yukseltti = false; }
   // f: son birkaç saniyenin ortalama kare hızı. Çözünürlük değiştiyse true döner
   olc(f: number): boolean {

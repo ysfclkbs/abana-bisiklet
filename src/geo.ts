@@ -1,4 +1,5 @@
 // Ortak geometri yardımcıları (hem hazırlık aracı hem oyun kullanır).
+import * as T from 'three';
 // Yerel eksenler: x = doğu (m), z = güney (m), y = yükseklik (m).
 export const LAT0 = 41.9785, LON0 = 34.0075;
 const rad = LAT0 * Math.PI / 180, e2 = 0.00669438, a = 6378137;
@@ -49,6 +50,8 @@ export class SegIndex {
     for (let i = 0; i + 3 < p.length; i += 2) this.add(p[i], p[i + 1], p[i + 2], p[i + 3], ref);
     if (closed) this.add(p[p.length - 2], p[p.length - 1], p[0], p[1], ref);
   }
+  /** Bu ref ile eklenmiş parçaları kaldırır */
+  cikar(ref: any) { const k = new Set<number>(); this.s.forEach((q, i) => { if (q[4] === ref) k.add(i); }); if (k.size) for (const l of this.m.values()) for (let i = l.length; i--;) if (k.has(l[i])) l.splice(i, 1); }
   // R yarıçapındaki en yakın parça: {d,x,z,ref,dx,dz} ya da null. test(ref) false ise atlanır.
   near(x: number, z: number, R: number, test?: (ref: any) => boolean): { d: number; x: number; z: number; ref: any; dx: number; dz: number } | null {
     const c = this.c; let best = R * R, out = null;
@@ -96,5 +99,17 @@ export class Grid {
     const i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * this.nx + i, D = this.data;
     const a = D[k], b = D[k + 1], c = D[k + this.nx], d = D[k + this.nx + 1];
     return f + g <= 1 ? a + (b - a) * f + (c - a) * g : d + (c - d) * (1 - f) + (b - d) * (1 - g);
+  }
+}
+
+// Üçgen biriktirici
+export class Geo {
+  p: number[]; n: number[]; u: number[]; c: number[]; i: number[]; dik?: boolean; // dik: damarı dokuda dikey olan malzeme
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
+  v(x, y, z, nx, ny, nz, u, v, r = 1, g = r, b = r) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.c.push(r, g, b); return this.p.length / 3 - 1; }
+  q(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
+  build() {
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); return g;
   }
 }

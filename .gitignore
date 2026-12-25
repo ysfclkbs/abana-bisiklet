@@ -1,4 +1,6 @@
 araclar/ham/
+araclar/blender/kaynak/
+__pycache__/
 node_modules/
 frames/
 *.mp4

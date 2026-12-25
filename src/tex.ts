@@ -31,21 +31,6 @@ export function groundTextures() {
   const rock = canvas(S, S, c => pix(c, S, S, (u, v) => { const a = n1(u, v * .6, 10, 5), b = n2(u, v, 5), k = Math.abs(a - .5) < .02 ? -34 : 0, l = 92 + a * 80 + b * 26 + k; return [l + 6, l + 2, l - 6]; }));
   return { grass: tex(grass), pebble: tex(pebble), soil: tex(soil), forest: tex(forest), rock: tex(rock) };
 }
-export function roadTextures() {
-  const S = 512, n1 = noiser(11), n2 = noiser(12), r = rng(9);
-  const asphalt = canvas(S, S, c => {
-    pix(c, S, S, (u, v) => { const a = n1(u, v, 4), b = r(), l = 104 + a * 24 + (b - .5) * 24 + (b > .985 ? 34 : 0); return [l + 2, l, l - 2]; });
-    c.strokeStyle = 'rgba(50,48,46,.4)'; for (let i = 0; i < 5; i++) { let x = r() * S, y = r() * S; c.lineWidth = .8 + r(); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 16; k++) c.lineTo(x += (r() - .5) * 26, y += (r() - .3) * 20); c.stroke(); }
-    c.fillStyle = 'rgba(60,58,56,.16)'; for (let i = 0; i < 2; i++) c.fillRect(r() * 400, r() * 400, 40 + r() * 70, 50 + r() * 110);
-  });
-  const parke = canvas(S, S, c => { // kilit parke taşı
-    c.fillStyle = '#5e5a54'; c.fillRect(0, 0, S, S); const w = 32, h = 16;
-    for (let y = 0; y < S / h; y++) for (let x = -1; x < S / w; x++) { const l = 128 + r() * 34, q = r() < .12 ? 14 : 0; c.fillStyle = rgb(l + q, l - 3, l - 10); const X = x * w + (y % 2 ? w / 2 : 0); c.fillRect(X + 1, y * h + 1, w - 2, h - 2); if (X + w > S) c.fillRect(X - S + 1, y * h + 1, w - 2, h - 2); c.fillStyle = 'rgba(255,255,255,.1)'; c.fillRect(X + 1, y * h + 1, w - 2, 2); }
-  });
-  const pave = canvas(256, 256, c => { c.fillStyle = '#8b8378'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const l = 160 + r() * 26, red = (x + y) % 4 === 0; c.fillStyle = red ? rgb(l, l * .66, l * .56) : rgb(l, l - 6, l - 14); c.fillRect(x * 32 + 1, y * 32 + 1, 30, 30); } });
-  const dirt = canvas(S, S, c => pix(c, S, S, (u, v) => { const a = n1(u, v, 6), b = n2(u, v, 64, 2); return [128 + a * 40 + b * 26, 112 + a * 34 + b * 24, 84 + a * 26 + b * 20]; }));
-  return { asphalt: tex(asphalt), parke: tex(parke), pave: tex(pave), dirt: tex(dirt) };
-}
 
 // Cephe: 4 aks x 4 kat; renk + pürüz/metal + kabartma
 function facade(draw, seed, C = 256) {
@@ -67,24 +52,9 @@ function facade(draw, seed, C = 256) {
   });
   return { map: tex(col), mr: tex(mr, { srgb: false }), bump: tex(bp, { srgb: false }) };
 }
-export function facades() {
-  const line = o => { o.c.fillStyle = 'rgba(0,0,0,.09)'; o.c.fillRect(o.x, o.y + o.C - 5, o.C, 5); };
-  const apt = facade(o => { line(o); const { x, y, r, glass } = o, f = '#f4f2ec', q = (o.i + o.j * 0) % 4; if (q === 2) glass(x + 92, y + 78, 72, 74, f, 0); else if (q === 1) glass(x + 40, y + 58, 176, 116, f, 2); else glass(x + 62, y + 58, 132, 116, f, 1); if (r() < .16) { o.c.fillStyle = '#dcdcd8'; o.c.fillRect(x + 6, y + 180, 46, 32); o.c.fillStyle = '#888'; o.c.beginPath(); o.c.arc(x + 25, y + 196, 11, 0, 7); o.c.fill(); } }, 21);
-  const house = facade(o => { const { x, y, glass, r } = o; glass(x + 74, y + 60, 108, 122, r() < .5 ? '#f6f3ea' : '#7a5236', 1); }, 22);
-  const wood = (a, frame, seed) => facade(o => {
-    const { c, b, r, x, y, C, glass } = o; for (let k = 0; k < 14; k++) { const h = C / 14, t = .82 + r() * .3; c.fillStyle = rgb(a[0] * t, a[1] * t, a[2] * t); c.fillRect(x, y + k * h, C, h); c.fillStyle = 'rgba(0,0,0,.38)'; c.fillRect(x, y + k * h + h - 2, C, 2.4); b.fillStyle = '#707070'; b.fillRect(x, y + k * h + h - 2, C, 3); }
-    c.fillStyle = frame; if (o.i % 4 === 0) c.fillRect(x, y, 14, C); c.fillRect(x, y + C - 12, C, 12); glass(x + 44, y + 40, 66, 150, frame, 1); glass(x + 146, y + 40, 66, 150, frame, 1); c.fillStyle = frame; for (const q of [44, 146]) { c.fillRect(x + q, y + 112, 66, 6); c.fillRect(x + q - 14, y + 24, 94, 9); }
-  }, seed);
-  const shop = facade(o => { const { c, x, y, C, r, glass } = o, f = ['#3b3f44', '#e8e6e0', '#6b3a22', '#2d4a3a'][o.j]; c.fillStyle = '#cfcac0'; c.fillRect(x, y, C, C); if (o.i % 4 === 3) { c.fillStyle = f; c.fillRect(x + 60, y + 50, 120, C - 50); glass(x + 74, y + 66, 92, 150, f, 0); } else { glass(x + 16, y + 62, C - 32, 160, f, 1); c.globalAlpha = .55; for (let k = 0; k < 9; k++) { c.fillStyle = `hsl(${r() * 360},${40 + r() * 35}%,${45 + r() * 25}%)`; c.fillRect(x + 24 + r() * 190, y + 150 + r() * 40, 12 + r() * 20, 20 + r() * 26); } c.globalAlpha = 1; } }, 25);
-  const official = facade(o => { line(o); const { x, y, c, C, glass } = o; c.fillStyle = 'rgba(120,96,70,.14)'; c.fillRect(x, y, 22, C); glass(x + 48, y + 46, 168, 140, '#e9eef0', 2); }, 26);
-  const mosque = facade(o => { const { c, m, b, x, y, C } = o; if (o.j % 2) { for (const [e, k] of [[10, '#e9e4d8'], [0, '#2f4650']] as [number, string][]) { c.fillStyle = k; c.beginPath(); c.moveTo(x + 84 - e, y + 214 + e); c.lineTo(x + 84 - e, y + 108); c.arc(x + 128, y + 108, 44 + e, Math.PI, 0); c.lineTo(x + 172 + e, y + 214 + e); c.fill(); } m.fillStyle = 'rgb(0,30,130)'; m.fillRect(x + 84, y + 80, 88, 134); c.strokeStyle = '#d8d2c2'; c.lineWidth = 3; for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(x + 84 + k * 22, y + 66); c.lineTo(x + 84 + k * 22, y + 214); c.moveTo(x + 84, y + 80 + k * 34); c.lineTo(x + 172, y + 80 + k * 34); c.stroke(); } b.fillStyle = '#555'; b.fillRect(x + 84, y + 80, 88, 134); } else { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(x, y + C - 6, C, 6); } }, 27);
-  const hatil = facade(o => { const { c, x, y, C, glass } = o, k = '#3a2c26'; glass(x + 26, y + 34, 204, 112, k, 3); c.strokeStyle = k; c.lineWidth = 9; c.beginPath(); for (const [a, b, d, e] of [[8, 252, 64, 176], [64, 176, 120, 252], [136, 252, 192, 176], [192, 176, 248, 252]]) { c.moveTo(x + a, y + b); c.lineTo(x + d, y + e); } c.stroke(); c.fillStyle = k; c.fillRect(x, y, 11, C); c.fillRect(x + 124, y + 168, 9, 88); c.fillRect(x, y + 164, C, 9); c.fillRect(x, y + C - 11, C, 11); c.fillRect(x, y + 10, C, 8); }, 28);
-  return { hatil, apt, house, wood: wood([104, 86, 70], '#6d5a4a', 23), blue: wood([138, 176, 194], '#f3f1ea', 24), shop, official, mosque };
-}
-export function roofTexture() {
-  const S = 512, r = rng(31);
-  const c = canvas(S, S, c => { c.fillStyle = '#6e2f1f'; c.fillRect(0, 0, S, S); const w = 32, h = 42.67; for (let y = 11; y >= 0; y--) for (let x = 0; x < 16; x++) { const l = .8 + r() * .36, d = r() < .1 ? .72 : 1, g = c.createLinearGradient(x * w, 0, x * w + w, 0), k = (a) => rgb(196 * l * d * a, 98 * l * d * a, 66 * l * d * a); g.addColorStop(0, k(.55)); g.addColorStop(.4, k(1.12)); g.addColorStop(1, k(.62)); c.fillStyle = g; c.fillRect(x * w, y * h, w - 1, h); c.fillStyle = 'rgba(30,8,4,.5)'; c.fillRect(x * w, y * h + h - 4, w, 4); } });
-  return tex(c);
+/** Ahşap hatıllı tek binanın cephesi */
+export function hatilFacade() {
+  return facade(o => { const { c, x, y, C, glass } = o, k = '#3a2c26'; glass(x + 26, y + 34, 204, 112, k, 3); c.strokeStyle = k; c.lineWidth = 9; c.beginPath(); for (const [a, b, d, e] of [[8, 252, 64, 176], [64, 176, 120, 252], [136, 252, 192, 176], [192, 176, 248, 252]]) { c.moveTo(x + a, y + b); c.lineTo(x + d, y + e); } c.stroke(); c.fillStyle = k; c.fillRect(x, y, 11, C); c.fillRect(x + 124, y + 168, 9, 88); c.fillRect(x, y + 164, C, 9); c.fillRect(x, y + C - 11, C, 11); c.fillRect(x, y + 10, C, 8); }, 28);
 }
 export function woodTexture() { const n = noiser(33); return tex(canvas(256, 256, c => pix(c, 256, 256, (u, v) => { const a = n(u * 1, v * .12, 32, 3), k = Math.floor(u * 8) / 8, l = .75 + a * .45 + ((k * 7.3) % 1) * .12, e = (u * 8) % 1 < .04 ? .5 : 1; return [150 * l * e, 112 * l * e, 76 * l * e]; }))); }
 

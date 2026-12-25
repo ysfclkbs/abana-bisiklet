@@ -1,6 +1,6 @@
 // Kullanıcı düzenlemeleri: özgün harita verisinin üstüne uygulanan katman (veri/duzen.json).
 // { v:1, b:{ anahtar:{sil|p,f,k,d,c,n,h,ds,oz,ct,zy,ak,dv} }, y:{ anahtar:{sil|kp,n,w,c,t} }, c:{ anahtar:{kp,t,h,r} }, a:{ i_j: metre } }   "n…" ile başlayan anahtarlar yeni eklenenlerdir.
-import type { Bina, Dunya, Duzen, Yol } from './tipler';
+import type { Bina, Dunya, Duzen, Yol, Cizgi } from './tipler';
 import { araziUygula, araziDuzlu, type Fark } from './arazi';
 import { SegIndex, PolyIndex, polyArea, clamp, rng } from './geo';
 export const bosDuzen = (): Duzen => ({ v: 1, b: {}, y: {}, c: {}, a: {} });
@@ -74,6 +74,13 @@ function zeminler(D: Dunya, dz, de) {
   for (const [k, a] of D.asil.b) { if (!a.var) continue; const b = a.c, q = kutu(b.p, 8), yakin = q[0] < x1 && q[2] > x0 && q[1] < z1 && q[3] > z0; if (!yakin && !var_.has(k)) continue;
     if (a.o && !dz.b[k]?.p) { b.lo = a.o.lo; b.b = a.o.b; let d = false; for (let i = 0; i < b.p.length; i += 2) d ||= araziDuzlu(D, b.p[i], b.p[i + 1]); if (d) zemineOtur(D, b); } else zemineOtur(D, b);
     if (!var_.has(k)) de.b.push({ eski: b.p, yeni: b.p, k }); }
+}
+/** Elle çizilmiş yolların başka bir yolun ucuna 1,8 m'den yakın kalmış uçlarını o uca getirir (kaçık çizilmiş eski yollar için) */
+export function uclariBagla(D: Dunya, dz: Duzen, pay = 1.8) {
+  const U: { k: string; p: Cizgi; i: number; elle: boolean }[] = [], al = (k: string, p: Cizgi, elle: boolean) => U.push({ k, p, i: 0, elle }, { k, p, i: p.length - 2, elle });
+  D.roads.forEach((r, i) => { const k = yAn(r), e = dz.y[k]; if (!e?.sil && !e?.kp) al(k + '#' + i, r.p, false); }); for (const [k, e] of Object.entries(dz.y)) if (e.kp && !e.sil) al(k, e.kp, k[0] === 'n');
+  let say = 0; for (const u of U) { if (!u.elle) continue; let en = pay, s: typeof u | null = null; for (const v of U) { if (v.k === u.k) continue; const d = Math.hypot(v.p[v.i] - u.p[u.i], v.p[v.i + 1] - u.p[u.i + 1]); if (d < 1e-6) { s = null; break; } if (d < en) { en = d; s = v; } } if (s && Math.hypot(u.p[u.i] - u.p[u.i ? 0 : u.p.length - 2], u.p[u.i + 1] - u.p[u.i ? 1 : u.p.length - 1]) > pay * 2) { u.p[u.i] = +s.p[s.i].toFixed(2); u.p[u.i + 1] = +s.p[s.i + 1].toFixed(2); say++; } }
+  return say;
 }
 // Lamba, araç ve tabelaları değişen yol ve binalara göre ayıklar
 function cevre(D: Dunya) {

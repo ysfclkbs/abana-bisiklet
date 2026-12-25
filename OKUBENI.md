@@ -11,7 +11,8 @@ Kastamonu'nun Abana ilçesinde geçen, three.js ile yapılmış 3D bisiklet oyun
 | Tuş | İş |
 | --- | --- |
 | W A S D / oklar | Sür, dön, frenle, geri git |
-| Shift / Boşluk | Hızlan / fren |
+| Shift / Boşluk | Hızlan, koş / fren, arabada el freni |
+| F | Bisikletten ya da Toros'tan in, yürü, yeniden bin |
 | C | Kamera: arkadan, yandan, gözünden, kuşbakışı |
 | Fare | Etrafa bak, tekerlekle yaklaş |
 | Enter | Sohbete yaz |
@@ -20,7 +21,15 @@ Kastamonu'nun Abana ilçesinde geçen, three.js ile yapılmış 3D bisiklet oyun
 | M | Harita, dokunduğun yere ışınlan |
 | T | Sabah, öğle, gün batımı |
 | G | Google 3D karoları (kendi API anahtarın gerekir) |
-| R / B / N | Yola dön / zil / ses |
+| R / B / N | Yola dön / zil, arabada korna / ses |
+
+## Görüntü kalitesi
+
+Varsayılan ayar Otomatik'tir: oyun cihaza göre bir düzeyden başlar, kare hızını ölçer, çözünürlüğü ve kaliteyi buna göre indirir ya da çıkarır. Menüden elle de seçilir. `Baslat.bat` oyunu güçlü ekran kartıyla, kendi Chrome/Edge profilinde açar.
+
+## Modeller
+
+Bisiklet, Toros, ev parçaları, yol parçaları ve ağaçlar `araclar/blender` içindeki betiklerle üretilir, çıktıları `public/model` ve `public/doku` klasöründedir. Betiklerin kaynak dokuları (`araclar/blender/kaynak`) büyük olduğu için depoya konmaz. Karakter Microsoft Rocketbox'tandır (MIT, `public/lisans`), fotoğraf dokuları Poly Haven'dandır (CC0).
 
 ## Düzenleme modu
 

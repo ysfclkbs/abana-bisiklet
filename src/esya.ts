@@ -2,10 +2,12 @@
 import type { Dunya } from './tipler';
 import * as T from 'three';
 import { Geo } from './dunya';
-import { rng, lerp, clamp } from './geo';
+import { rng, lerp, clamp, smooth } from './geo';
 import { canvas, tex, woodTexture } from './tex';
 import { dukkanlari } from './tabela';
 import { vitrin, onunde, dolas, type Bolge } from './ozel';
+import { parkYeri, torosKur } from './toros';
+import { Arac } from './arac';
 const V = (x, y, z) => new T.Vector3(x, y, z);
 // köşe renkli basit örgüleri birleştir
 export type Parca = [T.BufferGeometry, T.ColorRepresentation, T.Matrix4?];
@@ -56,7 +58,7 @@ export function buildProps(scene, D: Dunya, U, bld) {
   const lgm = std({ metalness: .3 }), lambalar = () => split(lg, lgm, D.lamps.filter(l => !onunde(bolge, l[0], l[1], .5)).map(l => at(l[0], G.at(l[0], l[1]), l[1], 0, l[2], 0)));
   // park etmiş araçlar
   const cg = [carGeo(false), carGeo(true)], CC = ['#f4f4f2', '#eeeeec', '#9aa0a4', '#c9cccd', '#3a3f45', '#a3202a', '#23518c', '#e8e4da'].map(c => new T.Color(c)), bm = new T.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .35 }), rm = std({ roughness: .3, metalness: .25 });
-  const araclar = () => { const cars = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4)); for (const v of [0, 1]) { const l = cars.filter((c, i) => (i % 4 === 0) === !!v), a = l.map(c => { const e = 1.3, y0 = G.at(c[0] - Math.sin(c[2]) * e, c[1] - Math.cos(c[2]) * e), y1 = G.at(c[0] + Math.sin(c[2]) * e, c[1] + Math.cos(c[2]) * e); return at(c[0], (y0 + y1) / 2 + .13, c[1], -Math.atan2(y1 - y0, 2 * e), c[2], 0); }); split(cg[v].body, bm, a, l.map(c => CC[c[3]])); split(cg[v].rest, rm, a); }
+  const araclar = () => { const cars = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)); for (const v of [0, 1]) { const l = cars.filter((c, i) => (i % 4 === 0) === !!v), a = l.map(c => { const e = 1.3, y0 = G.at(c[0] - Math.sin(c[2]) * e, c[1] - Math.cos(c[2]) * e), y1 = G.at(c[0] + Math.sin(c[2]) * e, c[1] + Math.cos(c[2]) * e); return at(c[0], (y0 + y1) / 2 + .13, c[1], -Math.atan2(y1 - y0, 2 * e), c[2], 0); }); split(cg[v].body, bm, a, l.map(c => CC[c[3]])); split(cg[v].rest, rm, a); }
   cars.forEach(c => { const s = Math.sin(c[2]), k = Math.cos(c[2]), p = []; for (const [a, b] of [[-.85, -2], [.85, -2], [.85, 2], [-.85, 2]]) p.push(c[0] + k * a + s * b, c[1] - s * a + k * b); const o = { solid: 1, arac: 1, top: G.at(c[0], c[1]) + 1.4 }; D.bSeg.addLine(p, o, true); }); };
   // sokak tabelaları + bina adları (tek atlas)
   const plm = new T.MeshStandardMaterial({ roughness: .45, side: T.DoubleSide }), dirG = Cy(.035, .035, 2.9, 8), dirM = new T.MeshStandardMaterial({ color: 0xa8adb0, metalness: .6, roughness: .4 }); let atK = null, pos = {};
@@ -86,9 +88,10 @@ export function buildProps(scene, D: Dunya, U, bld) {
   // fotoğrafa göre çizilen vitrinler
   const ozg = new T.Group(); grp.add(ozg); let bolge: Bolge[] = [], ozz: T.Mesh[] = [];
   const ozeller = () => { ozg.clear(); for (const m of ozz) m.geometry.dispose(); ozz = []; bolge = []; for (const s of bld.shops) if (s.oz) { const v = vitrin(D, s); ozg.add(v.grp, v.zemin); ozz.push(v.zemin); bolge.push(v.bolge); } };
+  const toros = torosKur(scene), arac = new Arac(D, toros);
   const ortak = new Set([lg, dirG, ...cg.flatMap(c => [c.body, c.rest])]);
   let gx = 1e9, gz = 1e9;
-  const yenile = () => { gx = 1e9; for (const m of deg.children as any[]) { if (!ortak.has(m.geometry)) m.geometry.dispose(); m.dispose?.(); } deg.clear(); hedef = deg; ozeller(); lambalar(); araclar(); dukkanlar(tabelalar()); hedef = grp; for (const a of [mv, ppl]) for (const m of a) if (!D.roads.includes(m.q)) { const l = (a === mv ? main : walkR).filter(q => D.roads.includes(q)); if (l.length) { m.q = l[(a as any[]).indexOf(m) * 7 % l.length]; m.s = 0; } } };
+  const yenile = () => { gx = 1e9; for (const m of deg.children as any[]) { if (!ortak.has(m.geometry)) m.geometry.dispose(); m.dispose?.(); } deg.clear(); hedef = deg; ozeller(); arac.yerles(parkYeri(D, bolge)); lambalar(); araclar(); dukkanlar(tabelalar()); hedef = grp; for (const a of [mv, ppl]) for (const m of a) if (!D.roads.includes(m.q)) { const l = (a === mv ? main : walkR).filter(q => D.roads.includes(q)); if (l.length) { m.q = l[(a as any[]).indexOf(m) * 7 % l.length]; m.s = 0; } } };
   // banklar
   const bw = '#8a5b34', bg = merge([...[-.17, 0, .17].map(z => [B(1.7, .045, .14), bw, at(0, .46, z)]), ...[.62, .8].map((y, i) => [B(1.7, .12, .04), bw, at(0, y, -.27 - i * .05, -.2)]), ...[-.7, .7].flatMap(x => [[B(.06, .46, .42), '#2b2f31', at(x, .23, 0)], [B(.06, .5, .05), '#2b2f31', at(x, .68, -.3, -.2)]])]);
   inst(bg, std(), D.benches.map(b => at(b[0], G.at(b[0], b[1]) + .02, b[1], 0, b[2], 0)));
@@ -123,10 +126,12 @@ export function buildProps(scene, D: Dunya, U, bld) {
   const along = (q, s) => { const p = q.p; let i = 0; for (; i + 3 < p.length; i += 2) { const L = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); if (s <= L) return [lerp(p[i], p[i + 2], s / L), lerp(p[i + 1], p[i + 3], s / L), (p[i + 2] - p[i]) / L, (p[i + 3] - p[i + 1]) / L]; s -= L; } return null; }, len = q => q.L ||= (() => { let s = 0; for (let i = 0; i + 3 < q.p.length; i += 2) s += Math.hypot(q.p[i + 2] - q.p[i], q.p[i + 3] - q.p[i + 1]); return s; })();
   // yolun iki ucu arasında gidip gelme: t → [yol üstündeki yer, yön]
   const gidis = (m, t: number, L: number) => { const u = (((m.dir < 0 ? 2 * L - m.s : m.s) + m.v * t) % (2 * L) + 2 * L) % (2 * L); return u < L ? [u, 1] : [2 * L - u, -1]; };
+  // insan arabanın yolundan yana çekilir: yalnızca arabanın o anki yerine ve hızına bağlıdır, taraf ilk yaklaşmada seçilir
+  const cekil = (p, x: number, z: number): [number, number] => { const d = toros.durus, dx = x - d.x, dz = z - d.z; if (Math.abs(dx) + Math.abs(dz) > 45 || !arac.oynadi) return [x, z]; const s = Math.sin(d.h), c = Math.cos(d.h), a = dx * c - dz * s, b = dx * s + dz * c, on = 2.6 + Math.max(0, arac.v) * 1.1, ar = -2.8 + Math.min(0, arac.v) * 1.1, w = smooth(on + 1.5, 2.4, b) * smooth(ar - 1.2, -2.6, b), en = 1.35; if (!w || Math.abs(a) > en) { if (!w) p.taraf = 0; return [x, z]; } p.taraf ||= a < 0 ? -1 : 1; const e = (p.taraf * en - a) * w; return [x + c * e, z - s * e]; };
   // martılar
   const gl = [], gm = new T.MeshStandardMaterial({ color: 0xf6f6f4, side: T.DoubleSide, roughness: .8 }), wing = new T.BufferGeometry(); wing.setAttribute('position', new T.Float32BufferAttribute([0, 0, .12, 0, 0, -.1, .38, .06, .1, .38, .06, -.08, .8, 0, -.1], 3)); wing.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]); wing.computeVertexNormals(); for (let i = 0; i < 12; i++) { const g = new T.Group(), b = new T.Mesh(Sp(.1, 8, 6).scale(.8, .8, 2.6), gm), a = new T.Mesh(wing, gm), c = new T.Mesh(wing, gm); c.scale.x = -1; g.add(b, a, c); g.scale.setScalar(1.25); grp.add(g); gl.push({ g, a, c, x: -200 + r() * 1300, z: -230 - r() * 160, y: 9 + r() * 16, R: 14 + r() * 30, w: (.18 + r() * .16) * (r() < .5 ? -1 : 1), t: r() * 9 }); }
 
-  yenile();
+  arac.trafik = mv; yenile();
   // uzaktaki araba, lamba ve benzerleri gölge haritasına çizilmez: yakındakiler listenin başına alınır, gölgede yalnızca onlar sayılır
   const kendi = new Set<T.Object3D>([mb, mr, fH, fR, ...Object.values(I)]); 
   const ayir = (px: number, pz: number) => { gx = px; gz = pz; grp.traverse((m: any) => {
@@ -137,18 +142,18 @@ export function buildProps(scene, D: Dunya, U, bld) {
   let sira = '';
   const Q = new T.Quaternion, E = new T.Euler, S1 = V(1, 1, 1), P0 = V(0, 0, 0), M2 = new T.Matrix4, M3 = new T.Matrix4; const spin = (p, rx) => M2.compose(p, Q.setFromEuler(E.set(rx, 0, 0)), S1);
   return {
-    grp, movers: mv, ppl, yenile, gecici: [deg, ozg],
-    // yalnızca oyunda: önüne bisiklet çıkan araç bekler, bekleme süresi m.g'de birikir (filmde hep 0)
-    beklet(dt: number, px: number, pz: number) { for (const m of mv) { if (m.x == null) continue; const dx = px - m.x, dz = pz - m.z, f = dx * m.fx + dz * m.fz, sd = Math.abs(dx * m.fz - dz * m.fx), d = f > 0 && f < 14 && sd < 2.2 ? 1 - clamp((f - 5) / m.v, 0, 1) : 0; m.r = lerp(m.r, d, Math.min(1, dt * 4)); m.g += m.r * dt; } },
+    grp, movers: mv, ppl, toros, arac, yenile, gecici: [deg, ozg],
+    // yalnızca oyunda: önüne oyuncu ya da Toros çıkan araç bekler, bekleme süresi m.g'de birikir (filmde hep 0). engel: [x, z, boyunun yarısı]
+    beklet(dt: number, engel: [number, number, number][]) { for (const m of mv) { if (m.x == null) continue; let d = 0; for (const [px, pz, pay] of engel) { const dx = px - m.x, dz = pz - m.z, f = dx * m.fx + dz * m.fz, sd = Math.abs(dx * m.fz - dz * m.fx); if (f > 0 && f < 14 + pay && sd < 2.2) d = Math.max(d, 1 - clamp((f - 5 - pay) / m.v, 0, 1)); } m.r = lerp(m.r, d, Math.min(1, dt * 4)); m.g += m.r * dt; } },
     // bütün konumlar yalnızca t'ye bağlıdır
     update(t: number, px: number, pz: number) {
-      if (Math.hypot(px - gx, pz - gz) > 25) ayir(px, pz);
+      if (Math.hypot(px - gx, pz - gz) > 25) ayir(px, pz); toros.bak(px, pz);
       mv.forEach((m, i) => { const L = len(m.q), [s, dir] = gidis(m, t - m.g, L), a = along(m.q, s); if (!a) return; const fx = a[2] * dir, fz = a[3] * dir, x = a[0] - fz * m.q.w * .24, z = a[1] + fx * m.q.w * .24;
         // baş doğrultusu: 1,2 m geri ve ilerideki noktalardan; yolun ucunda ,4 saniyede döner
         const p0 = along(m.q, clamp(s - 1.2, 0, L)), p1 = along(m.q, clamp(s + 1.2, 0, L)); let h = p0 && p1 ? Math.atan2((p1[0] - p0[0]) * dir, (p1[1] - p0[1]) * dir) : Math.atan2(fx, fz); const son = (dir > 0 ? L - s : s) / m.v, bas = (dir > 0 ? s : L - s) / m.v; if (son < .4) h += (1 - son / .4) * Math.PI / 2; else if (bas < .4) h -= (1 - bas / .4) * Math.PI / 2;
         const y0 = D.surface(x - fx * 1.3, z - fz * 1.3), y1 = D.surface(x + fx * 1.3, z + fz * 1.3); m.x = x; m.z = z; m.fx = fx; m.fz = fz; M.compose(V(x, (y0 + y1) / 2, z), Q.setFromEuler(E.set(-Math.atan2(y1 - y0, 2.6), h, 0, 'YXZ')), S1); E.order = 'XYZ'; mb.setMatrixAt(i, M); mr.setMatrixAt(i, M); }); mb.instanceMatrix.needsUpdate = mr.instanceMatrix.needsUpdate = true;
       // yalnızca yakındaki insanlar çizilir
-      let j = 0, sy = ''; ppl.forEach((p, no) => { const L = len(p.q), [s0, dir] = gidis(p, t, L), a = along(p.q, s0); if (!a) return; const fx = a[2] * dir, fz = a[3] * dir, x0 = a[0] - a[3] * p.o, z0 = a[1] + a[2] * p.o, dl = dolas(bolge, x0, z0), x = dl ? dl[0] : x0, z = dl ? dl[1] : z0, y = dl ? D.surface(x, z) : D.G.at(x, z) + (p.q.w >= 5 ? .16 : .07), far = Math.abs(x - px) + Math.abs(z - pz) > 260; p.x = x; p.z = z; if (far) return; const i = j++; sy += no + ','; M.compose(V(x, y, z), Q.setFromEuler(E.set(0, Math.atan2(fx, fz), 0)), V(p.h, p.h, p.h)); I.torso.setMatrixAt(i, M); I.head.setMatrixAt(i, M); I.hair.setMatrixAt(i, M); const w = Math.sin(t * 5.2 * p.v + p.t) * .5; for (const e of [0, 1]) { const s = e ? 1 : -1; M3.multiplyMatrices(M, spin(P0.set(s * .215, 1.4, 0), w * s * .8)); I.arm.setMatrixAt(i * 2 + e, M3); I.hand.setMatrixAt(i * 2 + e, M3); M3.multiplyMatrices(M, spin(P0.set(s * .085, .87, 0), -w * s)); I.leg.setMatrixAt(i * 2 + e, M3); I.shoe.setMatrixAt(i * 2 + e, M3); } }); for (const k in I) { I[k].count = /arm|hand|leg|shoe/.test(k) ? j * 2 : j; I[k].instanceMatrix.needsUpdate = true; } if (sy !== sira) { sira = sy; sy.split(',').slice(0, -1).forEach((no, i) => boya(ppl[+no], i)); for (const k in I) I[k].instanceColor!.needsUpdate = true; }
+      let j = 0, sy = ''; ppl.forEach((p, no) => { const L = len(p.q), [s0, dir] = gidis(p, t, L), a = along(p.q, s0); if (!a) return; const fx = a[2] * dir, fz = a[3] * dir, x0 = a[0] - a[3] * p.o, z0 = a[1] + a[2] * p.o, dl = dolas(bolge, x0, z0), [x, z] = cekil(p, dl ? dl[0] : x0, dl ? dl[1] : z0), y = dl ? D.surface(x, z) : D.G.at(x, z) + (p.q.w >= 5 ? .16 : .07), far = Math.abs(x - px) + Math.abs(z - pz) > 260; p.x = x; p.z = z; if (far) return; const i = j++; sy += no + ','; M.compose(V(x, y, z), Q.setFromEuler(E.set(0, Math.atan2(fx, fz), 0)), V(p.h, p.h, p.h)); I.torso.setMatrixAt(i, M); I.head.setMatrixAt(i, M); I.hair.setMatrixAt(i, M); const w = Math.sin(t * 5.2 * p.v + p.t) * .5; for (const e of [0, 1]) { const s = e ? 1 : -1; M3.multiplyMatrices(M, spin(P0.set(s * .215, 1.4, 0), w * s * .8)); I.arm.setMatrixAt(i * 2 + e, M3); I.hand.setMatrixAt(i * 2 + e, M3); M3.multiplyMatrices(M, spin(P0.set(s * .085, .87, 0), -w * s)); I.leg.setMatrixAt(i * 2 + e, M3); I.shoe.setMatrixAt(i * 2 + e, M3); } }); for (const k in I) { I[k].count = /arm|hand|leg|shoe/.test(k) ? j * 2 : j; I[k].instanceMatrix.needsUpdate = true; } if (sy !== sira) { sira = sy; sy.split(',').slice(0, -1).forEach((no, i) => boya(ppl[+no], i)); for (const k in I) I[k].instanceColor!.needsUpdate = true; }
       for (const g of gl) { const a = t * g.w + g.t; g.g.position.set(g.x + Math.cos(a) * g.R, g.y + Math.sin(a * 2.3) * 1.5, g.z + Math.sin(a) * g.R); g.g.rotation.set(0, -a + (g.w > 0 ? 0 : Math.PI), g.w > 0 ? .35 : -.35); const f = Math.sin(t * 7 + g.t) * .45 * (Math.sin(t * .7 + g.t) > -.2 ? 1 : .1) + .12; g.a.rotation.z = f; g.c.rotation.z = -f; }
       afloat.forEach((a, i) => { M.copy(at(a[0], .1 + Math.sin(t * 1.1 + i) * .05, a[1], Math.sin(t * .9 + i * 2) * .025, a[2], Math.sin(t * 1.2 + i) * .04)); fH.setMatrixAt(i, M); fR.setMatrixAt(i, M); }); fH.instanceMatrix.needsUpdate = fR.instanceMatrix.needsUpdate = true;
     }

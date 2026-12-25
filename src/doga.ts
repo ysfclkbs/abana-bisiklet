@@ -2,32 +2,21 @@
 import type { Dunya } from './tipler';
 import * as T from 'three';
 import { rng } from './geo';
-import { leafTexture } from './tex';
-const NEAR = 105;
-function treeGeo(kind) {
-  const r = rng(70 + kind), P = [], N = [], U = [], C = [], I = [], tP = [], tN = [], tI = [];
-  const card = (x, y, z, s, cx, cy, cz, ao) => { // merkezden dışa bakan normal = yumuşak hacim
-    const a = r() * 6.28, b = (r() - .5) * 1.9, ux = Math.cos(a), uz = Math.sin(a), vx = -uz * Math.sin(b), vy = Math.cos(b), vz = ux * Math.sin(b), k = P.length / 3;
-    let nx = x - cx, ny = (y - cy) * 1.1 + s * .35, nz = z - cz; const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L;
-    for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x + (ux * p + vx * q) * s, y + vy * q * s, z + (uz * p + vz * q) * s); N.push(nx, ny, nz); U.push((p + 1) / 2, (q + 1) / 2); C.push(ao, ao, ao); } I.push(k, k + 1, k + 2, k, k + 2, k + 3);
-  };
-  const tube = (x0, y0, z0, r0, x1, y1, z1, r1, n = 6) => { const k = tP.length / 3; for (const [x, y, z, q] of [[x0, y0, z0, r0], [x1, y1, z1, r1]]) for (let i = 0; i < n; i++) { const a = i / n * 6.283; tP.push(x + Math.cos(a) * q, y, z + Math.sin(a) * q); tN.push(Math.cos(a), .1, Math.sin(a)); } for (let i = 0; i < n; i++) { const a = k + i, b = k + (i + 1) % n; tI.push(a, a + n, b, b, a + n, b + n); } };
-  const H = [9, 14, 15, 4.6][kind], cy = [5.9, 10.4, 8, 3][kind];
-  if (kind === 1) { tube(0, -.5, 0, .27, .15, 13, 0, .07); for (let i = 0; i < 58; i++) { const t = i / 58, y = 6 + t * 7.6, q = (1 - Math.pow(t, 2.2)) * 3 * (.5 + r() * .5) + .2, a = i * 2.4 + r(); card(Math.cos(a) * q, y + (r() - .5) * .7, Math.sin(a) * q, 1.35 + r() * .5, 0, cy - 2, 0, .55 + .5 * t); if (i % 5 === 0) tube(0, y - .5, 0, .06, Math.cos(a) * q, y, Math.sin(a) * q, .02, 4); } }
-  else if (kind === 2) { tube(0, -.5, 0, .22, 0, 13, 0, .05); for (let i = 0; i < 52; i++) { const t = i / 52, y = 1.8 + t * 12.8, q = Math.sin(Math.min(1, t * 1.25 + .22) * Math.PI) * 1.05 * (.5 + r() * .5), a = i * 2.4; card(Math.cos(a) * q, y, Math.sin(a) * q, .95 + r() * .35, 0, y - .8, 0, .6 + .4 * t); } }
-  else { const k = kind === 3 ? .48 : 1; tube(0, -.5, 0, .3 * k, .1 * k, 3.4 * k, 0, .2 * k); const bl = [[0, 6.8, 0, 2.5], [1.8, 5.5, .6, 2], [-1.6, 5.7, 1, 2.05], [.2, 5.2, -1.9, 2.05], [-.6, 4.9, 1.9, 1.8]]; for (const b of bl) { tube(.1 * k, 2.9 * k, 0, .13 * k, b[0] * k, (b[1] - .4) * k, b[2] * k, .04 * k, 5); for (let i = 0; i < 22; i++) { const u = r() * 2 - 1, a = r() * 6.283, s = Math.sqrt(1 - u * u), q = b[3] * (.72 + r() * .3); card((b[0] + Math.cos(a) * s * q) * k, (b[1] + u * q * .8) * k, (b[2] + Math.sin(a) * s * q) * k, (.86 + r() * .5) * k * 1.12, b[0] * k * .4, (b[1] - .4) * k, b[2] * k * .4, .58 + .42 * (u * .5 + .5)); } } }
-  const mk = (p, n, i, u?: any, c?: any) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); if (u) { g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); } g.setIndex(i); return g; };
-  return { leaf: mk(P, N, I, U, C), trunk: mk(tP, tN, tI), H, W: [9.6, 9, 4.6, 4.8][kind] };
-}
+import { YAPRAK, KABUK, agacOrgu, yaprakMat } from './yaprak';
+import { dokuMat } from './cephe';
+import { gorus } from './gorus';
+const NEAR = 105, YAKIN = 34; // YAKIN: ayrıntılı örgünün sınırı
+// türlerin boyu ve eni (resim kartı bu kutuya çekilir) ve kabuk rengi
+const BOY = [10.4, 15, 15.6, 5.9], EN = [11, 9.4, 5, 6], GOVDE = [[1.35, 1.25, 1.12], [1.5, 1.12, .9], [1.9, 1.95, 1.85], [1.25, 1.15, 1.05]].map(c => new T.Color(...c as [number, number, number]));
 
 export function buildTrees(scene, D: Dunya, ren, U, cap = 1500) {
-  const tr = D.trees, n = tr.length / 3, CH = 240, chunks = new Map(), r = rng(3), kinds = [0, 1, 2, 3].map(treeGeo), leafT = [0, 1, 2, 3].map(leafTexture);
+  const tr = D.trees, n = tr.length / 3, CH = 240, chunks = new Map(), r = rng(3), kinds = [0, 1, 2, 3].map(k => ({ leaf: agacOrgu('yaprak_' + k), trunk: agacOrgu('dal_' + k), leafU: agacOrgu(`yaprak_${k}_u`), trunkU: agacOrgu(`dal_${k}_u`), H: BOY[k], W: EN[k] }));
   const X = new Float32Array(n), Y = new Float32Array(n), Zz = new Float32Array(n), S = new Float32Array(n), Q = new Float32Array(n), K = new Uint8Array(n);
   for (let i = 0; i < n; i++) { X[i] = tr[i * 3] / 10; Zz[i] = tr[i * 3 + 1] / 10; K[i] = tr[i * 3 + 2]; Y[i] = D.G.at(X[i], Zz[i]) - .1; S[i] = .72 + r() * .55; Q[i] = r(); const k = Math.floor(X[i] / CH) * 1000 + Math.floor(Zz[i] / CH); let c = chunks.get(k); if (!c) chunks.set(k, c = []); c.push(i); }
   // resim kartı atlası
-  const A = 256, rt = new T.WebGLRenderTarget(A * 4, A * 2, { samples: 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, type: T.HalfFloatType }), sc = new T.Scene(), cam = new T.OrthographicCamera(); const old = ren.getClearColor(new T.Color), oa = ren.getClearAlpha(), tm = ren.toneMapping; ren.toneMapping = T.NoToneMapping;
+  const A = 384, rt = new T.WebGLRenderTarget(A * 4, A * 2, { samples: 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, type: T.HalfFloatType }), sc = new T.Scene(), cam = new T.OrthographicCamera(); const old = ren.getClearColor(new T.Color), oa = ren.getClearAlpha(), tm = ren.toneMapping; ren.toneMapping = T.NoToneMapping;
   ren.setClearColor(0x28401a, 0); ren.setRenderTarget(rt); ren.clear(); ren.autoClear = false;
-  kinds.forEach((k, i) => { sc.clear(); const m = new T.Mesh(k.leaf, new T.MeshBasicMaterial({ map: leafT[i], alphaTest: .4, side: T.DoubleSide, vertexColors: true })), t = new T.Mesh(k.trunk, new T.MeshBasicMaterial({ color: 0x4a3c2e })); sc.add(m, t); cam.left = -k.W / 2; cam.right = k.W / 2; cam.bottom = 0; cam.top = k.H * 1.06; cam.near = -20; cam.far = 20; cam.updateProjectionMatrix(); for (const v of [0, 1]) { m.rotation.y = t.rotation.y = v * 1.7; rt.viewport.set(i * A, v * A, A, A); rt.scissor.copy(rt.viewport); rt.scissorTest = true; ren.setRenderTarget(rt); ren.render(sc, cam); } });
+  kinds.forEach((k, i) => { sc.clear(); const m = new T.Mesh(k.leaf, new T.MeshBasicMaterial({ map: YAPRAK, alphaTest: .4, side: T.DoubleSide, vertexColors: true })), t = new T.Mesh(k.trunk, new T.MeshBasicMaterial({ map: KABUK[+(i === 1)].map, color: GOVDE[i] })); sc.add(m, t); cam.left = -k.W / 2; cam.right = k.W / 2; cam.bottom = 0; cam.top = k.H * 1.06; cam.near = -20; cam.far = 20; cam.updateProjectionMatrix(); for (const v of [0, 1]) { m.rotation.y = t.rotation.y = v * 1.7; rt.viewport.set(i * A, v * A, A, A); rt.scissor.copy(rt.viewport); rt.scissorTest = true; ren.setRenderTarget(rt); ren.render(sc, cam); } });
   rt.scissorTest = false; rt.viewport.set(0, 0, A * 4, A * 2); ren.setRenderTarget(null); ren.autoClear = true; ren.setClearColor(old, oa); ren.toneMapping = tm;
 
   const uP = { value: new T.Vector3 }, light = { uAmb: { value: new T.Color }, uDir: { value: new T.Color }, uFogC: { value: new T.Color }, uFogD: { value: 0 } };
@@ -48,13 +37,10 @@ export function buildTrees(scene, D: Dunya, ren, U, cap = 1500) {
     l.sort((p, q) => Q[p] - Q[q]); l.forEach((i, k) => { a.set([X[i], Y[i], Zz[i], S[i]], k * 4); b.set([K[i], Q[i]], k * 2); cx += X[i]; cy += Y[i]; cz += Zz[i]; }); g.setAttribute('a', new T.InstancedBufferAttribute(a, 4)); g.setAttribute('b', new T.InstancedBufferAttribute(b, 2)); g.instanceCount = l.length;
     const c = new T.Vector3(cx / l.length, cy / l.length, cz / l.length); let R = 0; for (const i of l) R = Math.max(R, Math.hypot(X[i] - c.x, Y[i] - c.y, Zz[i] - c.z)); g.boundingSphere = new T.Sphere(c, R + 16); const m = new T.Mesh(g, im); m.matrixAutoUpdate = false; grp.add(m); cards.push({ m, c, n: l.length });
   }
-  // yakın ağaçlar
-  const wind = { value: 0 }, near = kinds.map((k, i) => {
-    const lm = new T.MeshLambertMaterial({ map: leafT[i], alphaTest: .38, side: T.DoubleSide, vertexColors: true, alphaToCoverage: true });
-    lm.onBeforeCompile = s => { s.uniforms.uT = U.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat wq=uT*1.7+instanceMatrix[3].x*.3+instanceMatrix[3].z*.2;transformed.x+=sin(wq+position.y)*.018*position.y;transformed.z+=cos(wq*.8+position.x*2.)*.012*position.y;'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);'); };
-    const L = new T.InstancedMesh(k.leaf, lm, cap), B = new T.InstancedMesh(k.trunk, new T.MeshLambertMaterial({ color: [0x9c8569, 0xa87c5a, 0xb0a792, 0x9c8569][i] }), cap); L.instanceMatrix.setUsage(T.DynamicDrawUsage); for (const m of [L, B]) { m.castShadow = true; m.frustumCulled = false; m.count = 0; grp.add(m); } L.receiveShadow = false; L.setColorAt(0, new T.Color(1, 1, 1)); return { L, B };
-  });
-  const m4 = new T.Matrix4, q4 = new T.Quaternion, up = new T.Vector3(0, 1, 0), v = new T.Vector3, s3 = new T.Vector3, col = new T.Color; let lx = 1e9, lz = 1e9;
+  // yakın ağaçlar: önde ayrıntılı, arkada sade örgü
+  const lm = yaprakMat({ uSun: U.uSun, uDir: light.uDir }, U.uT), ork = (g: T.BufferGeometry, m: T.Material, n: number) => { const o = new T.InstancedMesh(g, m, n); o.instanceMatrix.setUsage(T.DynamicDrawUsage); o.castShadow = true; o.frustumCulled = false; o.count = 0; grp.add(o); return o; };
+  const near = kinds.map((k, i) => { const bm = dokuMat(KABUK[+(i === 1)], { color: GOVDE[i], vertexColors: true }, 1); return [[k.leaf, k.trunk, 420], [k.leafU, k.trunkU, cap]].map(([a, b, n]: any) => { const L = ork(a, lm, n), B = ork(b, bm, n); L.setColorAt(0, new T.Color(1, 1, 1)); B.receiveShadow = true; const o = { L, B, n, c: 0, s: 0 }; for (const m of [L, B]) { m.onBeforeShadow = () => { m.count = o.s; }; m.onAfterShadow = () => { m.count = o.c; }; } return o; }); });
+  const m4 = new T.Matrix4, q4 = new T.Quaternion, up = new T.Vector3(0, 1, 0), v = new T.Vector3, s3 = new T.Vector3, col = new T.Color; let lx = 1e9, lz = 1e9, yon = '', gn = -1;
   // gövde çarpışması için küçük sorgu
   const giz = new Uint8Array(n), kart = new Map([...chunks.keys()].map((k, i) => [k, cards[i]])); let eski = new Set;
   // düzenlenen yol ve binaların üstündeki ağaçları gizler
@@ -63,12 +49,17 @@ export function buildTrees(scene, D: Dunya, ren, U, cap = 1500) {
   const arazi = f => { const [x0, z0, x1, z1] = f.kutu; for (const [k, l] of chunks) { const kr = kart.get(k), at = kr.m.geometry.attributes.a; let en = 0; l.forEach((i, q) => { if (X[i] < x0 || X[i] > x1 || Zz[i] < z0 || Zz[i] > z1) return; const d = f.at(X[i], Zz[i]); if (!d) return; Y[i] += d; at.setY(q, Y[i]); en = Math.max(en, Math.abs(d)); }); if (en) { at.needsUpdate = true; kr.m.geometry.boundingSphere.radius += en; } } lx = 1e9; };
   const hit = (x, z) => { const l = chunks.get(Math.floor(x / CH) * 1000 + Math.floor(z / CH)); if (l) for (const i of l) if (!giz[i] && Math.abs(X[i] - x) < .7 && Math.abs(Zz[i] - z) < .7) return i; return -1; };
   return {
-    grp, light, X, Zz, hit, maske, arazi, density: 1,
+    grp, light, X, Zz, hit, maske, arazi, density: 1, ayrinti: YAKIN, // ayrinti: ayrıntılı örgünün sınırı (kaliteye göre)
+    tazele() { lx = 1e9; },
     update(x: number, y: number, z: number, vis: number, zorla = false) {
       uP.value.set(x, y, z); for (const c of cards) { const d = Math.hypot(c.c.x - x, c.c.z - z); c.m.visible = d < vis; c.m.geometry.instanceCount = Math.ceil(c.n * this.density * (d > 1500 ? .7 : 1)); }
-      if (!zorla && Math.hypot(x - lx, z - lz) < 6) return; lx = x; lz = z; const ct = [0, 0, 0, 0], R = NEAR + 4;
-      for (let a = Math.floor((x - R) / CH); a <= Math.floor((x + R) / CH); a++) for (let b = Math.floor((z - R) / CH); b <= Math.floor((z + R) / CH); b++) { const l = chunks.get(a * 1000 + b); if (!l) continue; for (const i of l) { const dx = X[i] - x, dz = Zz[i] - z; if (giz[i] || dx * dx + dz * dz > R * R) continue; const k = K[i], o = near[k]; if (ct[k] >= cap || (this.density < 1 && Q[i] > this.density && Math.hypot(dx, dz) > 45)) continue; m4.compose(v.set(X[i], Y[i], Zz[i]), q4.setFromAxisAngle(up, Q[i] * 40), s3.setScalar(S[i])); o.L.setMatrixAt(ct[k], m4); o.B.setMatrixAt(ct[k], m4); const g = Q[i]; o.L.setColorAt(ct[k], col.setRGB(.86 + g * .42, .92 + g * .22, .84 + g * .06)); ct[k]++; } }
-      near.forEach((o, k) => { o.L.count = o.B.count = ct[k]; o.L.instanceMatrix.needsUpdate = o.B.instanceMatrix.needsUpdate = true; o.L.instanceColor.needsUpdate = true; });
+      // görüş açısının dışındakiler, gölgesi önümüze düşebilecek kadar yakın değilse çizilmez
+      const gol = Math.round(Math.min(70, 14 + 9 / Math.max(.12, U.uSun.value.y))); if (!zorla && Math.hypot(x - lx, z - lz) < 6 && yon === gorus.anahtar && gn === gol) return; lx = x; lz = z; yon = gorus.anahtar; gn = gol; for (const o of near.flat()) o.c = 0; const R = NEAR + 4, GY = 62, uzak: number[] = [];
+      const ekle = (i: number, dx: number, dz: number) => { const u2 = dx * dx + dz * dz, ik = near[K[i]], o = u2 < this.ayrinti * this.ayrinti && ik[0].c < ik[0].n ? ik[0] : ik[1], c = o.c; if (c >= o.n || (this.density < 1 && Q[i] > this.density && Math.hypot(dx, dz) > 45)) return; m4.compose(v.set(X[i], Y[i], Zz[i]), q4.setFromAxisAngle(up, Q[i] * 40), s3.setScalar(S[i])); o.L.setMatrixAt(c, m4); o.B.setMatrixAt(c, m4); const g = Q[i]; o.L.setColorAt(c, col.setRGB(.76 + g * .26, .78 + g * .16, .84 + g * .08)); o.c++; };
+      // önce gölge haritasına giren yakınlar, sonra ötekiler: gölgede yalnızca baştakiler çizilir
+      for (let a = Math.floor((x - R) / CH); a <= Math.floor((x + R) / CH); a++) for (let b = Math.floor((z - R) / CH); b <= Math.floor((z + R) / CH); b++) { const l = chunks.get(a * 1000 + b); if (!l) continue; for (const i of l) { const dx = X[i] - x, dz = Zz[i] - z; if (giz[i] || dx * dx + dz * dz > R * R || !gorus.gor(X[i], Zz[i], gol)) continue; if (dx * dx + dz * dz > GY * GY) uzak.push(i); else ekle(i, dx, dz); } }
+      for (const o of near.flat()) o.s = o.c; for (const i of uzak) ekle(i, X[i] - x, Zz[i] - z);
+      near.flat().forEach(o => { o.L.count = o.B.count = o.c; o.L.instanceMatrix.needsUpdate = o.B.instanceMatrix.needsUpdate = true; o.L.instanceColor.needsUpdate = true; });
     }
   };
 }

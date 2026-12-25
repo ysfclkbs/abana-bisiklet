@@ -1,71 +1,84 @@
 import type { Dunya } from './tipler';
 // Bisiklet + sürücü modeli ve sürüş fiziği
+// Bisiklet araclar/blender/bisiklet.py ile üretilir (public/model); buradaki ölçüler o dosyayla aynıdır. Sürücü: insan.ts
 import * as T from 'three';
-import { clamp, lerp } from './geo';
-import { merge, at, B, Cy, Sp, loft } from './esya';
-const V = (x, y, z) => new T.Vector3(x, y, z), UP = V(0, 1, 0);
-const between = (a, b, r0, r1 = r0, n = 10) => { const d = b.clone().sub(a), g = Cy(r1, r0, d.length(), n); g.applyMatrix4(new T.Matrix4().compose(a.clone().add(b).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(UP, d.normalize()), V(1, 1, 1))); return g; };
-const WR = .35, ZR = -.46, ZF = .62, BB = V(0, .29, -.02), CR = .17, TILT = -.32;
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { insanKur, insanYukle, YAN, type Surus } from './insan';
+import { YANI } from './yaya';
+import { izle, type Yol } from './iz';
+import { clamp, lerp, smooth } from './geo';
+const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
+const WR = .35, ZR = -.46, ZF = .62, BB = V(0, .29, -.02), CR = .17, TILT = -.32, GIDON = V(0, .9, .35);
+// oturma: kalça eklemlerinin ortası; durunca selenin önüne iner, bir ayak yerde
+const OTUR = V(0, 1.035, -.215), DUR = V(.05, .86, .03);
+// gidon düzken el: bilek yeri, parmak yönü, avuç içi yönü (x>0 eli; öbürü aynalanır)
+const EL = [V(.311, 1.151, .172), V(-.42, -.52, .62), V(-.5, -.75, -.3)];
 
-export function buildBike(scene) {
-  const root = new T.Group(), lean = new T.Group(); root.add(lean); scene.add(root); root.rotation.order = 'YXZ';
-  const vc = o => new T.MeshStandardMaterial({ vertexColors: true, ...o }), paint = vc({ roughness: .25, metalness: .35 }), chrome = vc({ roughness: .22, metalness: .9 }), matte = vc({ roughness: .8, side: T.DoubleSide }), RED = '#c9242c', STEEL = '#c8ccd0', BLK = '#17181a', LEA = '#7b4526';
-  const add = (p, g, m) => { const q = new T.Mesh(g, m); q.castShadow = true; p.add(q); return q; };
-  // kadro
-  const seatT = V(0, .84, -.2), headB = V(0, .74, .4), headT = V(0, .9, .35), rear = V(0, WR, ZR);
-  add(lean, merge([[between(BB, seatT, .017), RED], [between(BB, headB, .021), RED], [between(V(0, .78, -.17), headT, .017), RED], [between(headB, headT, .024), RED], ...[-1, 1].flatMap(s => [[between(V(s * .03, .29, -.04), V(s * .06, WR, ZR), .011), RED], [between(V(s * .02, .8, -.185), V(s * .06, WR, ZR), .009), RED]])]), paint);
-  // çamurluklar
-  const fender = (z, a0, a1) => { const g = new T.TorusGeometry(WR + .035, .03, 5, 26, a1 - a0); g.scale(1, 1, .9); g.rotateZ(a0); g.rotateY(-Math.PI / 2); g.translate(0, WR, z); return g; };
-  add(lean, merge([[fender(ZR, .75, 3.25), RED]]), paint);
-  add(lean, merge([[between(seatT, V(0, .95, -.235), .013), STEEL], ...[-1, 1].flatMap(s => [[between(V(s * .075, .76, -.72), V(s * .075, .76, -.24), .007, .007, 6), STEEL], [between(V(s * .065, WR, ZR), V(s * .075, .76, -.62), .005, .005, 6), STEEL]]), ...[-.7, -.58, -.46, -.34].map(z => [between(V(-.075, .76, z), V(.075, .76, z), .005, .005, 6), STEEL])]), chrome);
-  add(lean, merge([[loft([{ z: -.36, y: .975, w: .085, h: .03 }, { z: -.29, y: .98, w: .1, h: .035 }, { z: -.2, y: .975, w: .06, h: .03 }, { z: -.07, y: .97, w: .022, h: .022 }], 12), LEA], [B(.07, .05, .03), '#e01818', at(0, .7, -.76)], [B(.34, .0, .0), BLK]]), matte);
-  // tekerlek
-  const wheel = () => { const g = new T.Group(), sp = []; for (let i = 0; i < 28; i++) { const a = i / 28 * 6.2832, b = a + (i % 2 ? .5 : -.5), s = i % 4 < 2 ? .028 : -.028; sp.push([between(V(s, Math.sin(b) * .022, Math.cos(b) * .022), V(0, Math.sin(a) * .315, Math.cos(a) * .315), .0016, .0016, 4), STEEL]); } const t = (R, q, c, s = 40) => [new T.TorusGeometry(R, q, 10, s).rotateY(Math.PI / 2), c]; const w = add(g, merge([t(WR - .02, .021, '#1a1a1b'), [new T.TorusGeometry(WR - .02, .0145, 6, 40).rotateY(Math.PI / 2).scale(1.55, 1, 1), '#c9a679']]), matte); add(g, merge([t(.314, .011, STEEL), [Cy(.018, .018, .09, 12), STEEL, at(0, 0, 0, 0, 0, Math.PI / 2)], [Cy(.03, .03, .008, 12), STEEL, at(.03, 0, 0, 0, 0, Math.PI / 2)], [Cy(.03, .03, .008, 12), STEEL, at(-.03, 0, 0, 0, 0, Math.PI / 2)], ...sp]), chrome); add(g, merge([[B(.012, .045, .02), '#ff8a00', at(0, .2, 0)], [B(.012, .045, .02), '#ff8a00', at(0, -.2, 0)]]), matte); return g; };
-  const rw = wheel(); rw.position.set(0, WR, ZR); lean.add(rw);
-  // aynakol
-  const crank = new T.Group(); crank.position.copy(BB); lean.add(crank); const spokes5 = [0, 1, 2, 3, 4].map(i => [B(.006, .1, .016), STEEL, new T.Matrix4().makeRotationX(i * 1.2566).multiply(at(-.052, .05, 0))]);
-  add(crank, merge([[new T.TorusGeometry(.092, .006, 6, 36).rotateY(Math.PI / 2).translate(-.052, 0, 0), STEEL], ...spokes5, [B(.014, CR, .024), STEEL, at(-.085, CR / 2, 0)], [B(.014, CR, .024), STEEL, at(.085, -CR / 2, 0)], [Cy(.016, .016, .18, 10), STEEL, at(0, 0, 0, 0, 0, Math.PI / 2)]]), chrome);
-  const pedals = [-1, 1].map(s => { const g = new T.Group(); add(g, merge([[B(.09, .022, .085), BLK], [B(.02, .024, .012), '#ff8a00', at(0, 0, -.043)]]), matte); lean.add(g); return g; });
-  add(lean, merge([[between(V(-.052, .29 + .09, -.02), V(-.052, WR + .036, ZR), .0045, .0045, 5), '#55585c'], [between(V(-.052, .29 - .09, -.02), V(-.052, WR - .036, ZR), .0045, .0045, 5), '#55585c'], [new T.TorusGeometry(.036, .006, 6, 18).rotateY(Math.PI / 2).translate(-.052, WR, ZR), STEEL]]), chrome);
-  // gidon grubu
-  const piv = headT.clone(), outer = new T.Group(), fork = new T.Group(); outer.position.copy(piv); outer.rotation.x = TILT; outer.add(fork); lean.add(outer);
-  const inv = new T.Matrix4().makeRotationX(-TILT).multiply(new T.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z)), L = (x, y, z) => V(x, y, z).applyMatrix4(inv), GR = s => V(s * .29, 1.09, .2);
-  const F = g => g.applyMatrix4(inv);
-  add(fork, merge([...[-1, 1].flatMap(s => [[between(L(s * .035, .73, .405), L(s * .052, WR, ZF), .013, .009), RED]]), [between(L(-.05, .735, .405), L(.05, .735, .405), .014), RED], [F(fender(ZF, .55, 2.5)), RED]]), paint);
-  add(fork, merge([[between(L(0, .88, .355), L(0, 1.06, .3), .012), STEEL], ...[-1, 1].flatMap(s => [[between(L(0, 1.05, .32), L(s * .17, 1.085, .36), .0115), STEEL], [between(L(s * .17, 1.085, .36), L(s * .25, 1.09, .27), .0115), STEEL], [between(L(s * .25, 1.09, .27), L(s * .3, 1.09, .17), .0115), STEEL], [between(L(s * .2, 1.07, .36), L(s * .27, 1.06, .25), .004, .004, 5), STEEL]]), [Sp(.028, 12, 8).scale(1, .7, 1), STEEL, at(...L(.12, 1.1, .33).toArray())], [Sp(.045, 14, 10).scale(1, 1, .8), STEEL, at(...L(0, .92, .47).toArray())]]), chrome);
-  add(fork, merge([...[-1, 1].map(s => [between(L(s * .262, 1.09, .25), L(s * .305, 1.09, .16), .0165), LEA]), [Cy(.036, .036, .01, 14), '#fffbe0', new T.Matrix4().makeTranslation(...L(0, .918, .508).toArray()).multiply(at(0, 0, 0, Math.PI / 2 - TILT))]]), matte);
-  // hasır sepet + simit
-  const bk = [], by = .84, bz = .62; for (let j = 0; j < 7; j++) { const y = by + j * .032, k = 1 + j * .035, p = [[-.15 * k, -.1 * k], [.15 * k, -.1 * k], [.15 * k, .1 * k], [-.15 * k, .1 * k]]; for (let i = 0; i < 4; i++) { const a = p[i], b = p[(i + 1) % 4]; bk.push([between(L(a[0], y, bz + a[1]), L(b[0], y, bz + b[1]), j === 6 ? .012 : .0105, undefined, 6), j % 2 ? '#a9773f' : '#bf8d50']); } } bk.push([F(B(.29, .012, .19).translate(0, by, bz)), '#a9773f']); for (const [x, z, y] of [[-.05, 0, .19], [.07, .02, .2], [.01, -.03, .225]]) bk.push([F(new T.TorusGeometry(.055, .02, 8, 18).rotateX(1.3 + x * 4).translate(x, by + y, bz + z)), '#b06a24']); add(fork, merge(bk), matte);
-  const fw = wheel(); fw.position.copy(L(0, WR, ZF)); const fwT = new T.Group(); fwT.rotation.x = -TILT; fwT.position.copy(fw.position); fw.position.set(0, 0, 0); fwT.add(fw); fork.add(fwT);
+// inerken izlenen yol: [an, x, y, z]. Sol ayak yere basar; kalça sağa açılır, bükülü sağ bacak yana kalkıp selenin arkasından dolanır,
+// kalça geri dönerken ayak bisikletin yanına iner. K_BILEK ve K_DIZ: havadaki sağ bacağın bileği ve dizi; K_DON: kalçanın dönüşü (sağa, yana, öne)
+const K_KALCA: Yol = [[0, .05, .86, .03], [.24, .09, .92, .02], [.37, .15, .965, -.04], [.5, .27, .97, -.13], [.62, .36, .935, -.19], [.75, .42, .885, -.19], [.88, .45, .88, -.16], [1, .45, .895, -.15]];
+const K_SOL: Yol = [[0, .3, .004, .16], [.08, .38, .05, .1], [.17, .46, .004, .02], [.66, .46, .004, .02], [.84, .584, .004, -.03], [1, .584, .004, -.036]];
+const K_BILEK: Yol = [[.1, -.2, .42, -.12], [.25, -.35, .52, -.36], [.37, -.3, .93, -.62], [.5, .13, .97, -.79], [.62, .37, .72, -.85], [.74, .35, .36, -.66], [.86, .3, .11, -.18], [1, .31, .1, -.11]];
+const K_DIZ: Yol = [[.1, -.2, .8, .25], [.25, -.37, .82, -.02], [.37, -.27, 1.0, -.27], [.5, .0, 1.05, -.52], [.62, .2, .9, -.62], [.74, .3, .55, -.34], [.86, .3, .5, .1], [1, .33, .5, .1]];
+const K_DON: Yol = [[0, 0, 0, 0], [.1, -.08, 0, 0], [.25, -.42, -.18, .1], [.37, -.85, -.36, .2], [.5, -1.05, -.36, .3], [.62, -.85, -.2, .28], [.75, -.4, -.05, .12], [.9, -.08, 0, 0], [1, 0, 0, 0]];
+
+let bis: T.Object3D | null = null;
+/** Modelleri yükler; buildBike'tan önce bir kez beklenir. */
+export async function bisikletYukle() {
+  if (bis) return; const [g] = await Promise.all([new GLTFLoader().loadAsync('model/bisiklet.glb'), insanYukle()]);
+  g.scene.traverse(o => { if (o instanceof T.Mesh) o.castShadow = true; }); bis = g.scene;
+}
+
+export function buildBike(scene: T.Object3D) {
+  if (!bis) throw Error('bisikletYukle beklenmeden buildBike çağrıldı'); const model = bis;
+  const root = new T.Group(), lean = new T.Group(), man = new T.Group(); root.rotation.order = 'YXZ'; scene.add(root); root.add(lean); lean.add(man);
+  const yakin: T.Object3D[] = [], uzak: T.Object3D[] = [];
+  // parçanın yakın ve uzak örgüsünü gruba koyar
+  const koy = (hedef: T.Object3D, ad: string) => { for (const [ek, l] of [['', yakin], ['_u', uzak]] as const) { const o = model.getObjectByName(ad + ek)!.clone(); l.push(o); hedef.add(o); } return hedef; };
+  const grup = (ust: T.Object3D, p: T.Vector3) => { const g = new T.Group(); g.position.copy(p); ust.add(g); return g; };
+
+  koy(lean, 'govde');
+  const rw = koy(grup(lean, V(0, WR, ZR)), 'teker'), crank = koy(grup(lean, BB), 'aynakol'), pedals = YAN.map(s => { const g = koy(grup(lean, V(0, 0, 0)), 'pedal'); g.scale.x = s; return g; });
+  // gidon grubu eğik direksiyon ekseninde döner; model bisiklet eksenlerinde çizildiği için ters dönüşümle konur
+  const outer = grup(lean, GIDON), fork = new T.Group(), duz = new T.Group(); outer.rotation.x = TILT; outer.add(fork); fork.add(duz); outer.updateMatrix();
+  const st0 = outer.matrix.clone().invert(); st0.decompose(duz.position, duz.quaternion, duz.scale); koy(duz, 'gidon'); const fw = koy(grup(duz, V(0, WR, ZF)), 'teker');
 
   /* ---- sürücü ---- */
-  const man = new T.Group(); lean.add(man); const skin = new T.MeshStandardMaterial({ color: '#d9a27c', roughness: .6 }), shirt = new T.MeshStandardMaterial({ color: '#f1ede2', roughness: .85 }), shorts = new T.MeshStandardMaterial({ color: '#27405e', roughness: .9 }), sock = new T.MeshStandardMaterial({ color: '#f4f4f2', roughness: .9 });
-  const HIP = V(0, 1.035, -.24), CH = V(0, 1.44, .0), NK = V(0, 1.56, .055), HD = V(0, 1.695, .1);
-  const ring = (c, w, d, tl) => ({ z: c.z, y: c.y, w, h: d, c: -Math.sin(tl), t: Math.cos(tl) }); const tl = .5;
-  const torso = loft([ring(V(0, .985, -.26), .13, .1, .3), ring(V(0, 1.06, -.235), .16, .118, .4), ring(V(0, 1.17, -.18), .148, .105, tl), ring(V(0, 1.3, -.105), .172, .115, tl), ring(V(0, 1.42, -.035), .188, .115, tl), ring(V(0, 1.5, .015), .15, .085, tl), ring(V(0, 1.545, .04), .066, .062, tl)].reverse(), 20); add(man, torso, shirt).material.side = T.DoubleSide;
-  add(man, loft([ring(V(0, .95, -.26), .1, .09, .2), ring(V(0, 1.0, -.262), .165, .125, .25), ring(V(0, 1.075, -.232), .166, .124, .4)].reverse(), 18), shorts).material.side = T.DoubleSide;
-  // sırt çantası
-  add(man, merge([[loft([{ z: -.36, y: 1.16, w: .1, h: .02, c: 1, t: .5 }, { z: -.345, y: 1.16, w: .125, h: .05, c: 1, t: .5 }, { z: -.29, y: 1.32, w: .145, h: .16, c: 1, t: .5 }, { z: -.23, y: 1.36, w: .145, h: .17, c: 1, t: .5 }, { z: -.14, y: 1.38, w: .12, h: .15, c: 1, t: .5 }], 18, .7), '#e0952b'], [loft([{ z: -.385, y: 1.215, w: .07, h: .03, c: 1, t: .5 }, { z: -.36, y: 1.22, w: .1, h: .065, c: 1, t: .5 }, { z: -.28, y: 1.26, w: .1, h: .07, c: 1, t: .5 }], 16, .7), '#b87218'], ...[-1, 1].map(s => [between(V(s * .1, 1.19, -.13), V(s * .12, 1.5, .03), .014, .014, 6), '#7a4a10']), [new T.TorusGeometry(.03, .007, 6, 12), '#7a4a10', at(0, 1.53, -.16)]]), matte);
-  const head = new T.Group(); head.position.copy(HD); man.add(head); add(man, between(V(0, 1.51, .02), V(0, 1.63, .075), .056, .05, 12), skin);
-  add(head, merge([[Sp(.1, 24, 18), '#fff', at(0, 0, 0, 0, 0, 0, [.8, 1.16, .98])], [Sp(.07, 16, 12), '#fff', at(0, -.055, .03, 0, 0, 0, [.82, .8, .9])], [Sp(.016, 10, 8), '#fff', at(0, -.012, .1, 0, 0, 0, [.9, 1.3, 1.1])], ...[-1, 1].map(s => [Sp(.024, 10, 8), '#fff', at(s * .08, -.005, -.005, 0, 0, 0, [.4, 1.1, .8])])]), skin);
-  add(head, merge([...[-1, 1].flatMap(s => [[Sp(.013, 10, 8), '#fff', at(s * .032, .015, .083)], [Sp(.0075, 8, 6), '#2b1c10', at(s * .032, .015, .0925)], [B(.034, .007, .01), '#2a1b10', at(s * .032, .04, .09, 0, 0, s * -.12)], [B(.006, .075, .012), BLK, at(s * .078, -.04, .02, .25)]]), [B(.04, .006, .006), '#8d4a3c', at(0, -.062, .089)], [new T.SphereGeometry(.1, 20, 12, 0, 6.29, 0, 1.9), '#2a1b10', at(0, .005, -.012, -.5, 0, 0, [.84, 1.16, 1])]]), matte);
-  add(head, merge([[new T.SphereGeometry(.122, 28, 14, 0, 6.29, 0, 1.5), '#f3f3f0', at(0, .032, -.01, -.1, 0, 0, [.88, .98, 1.18])], [new T.TorusGeometry(.12, .008, 6, 30).rotateX(Math.PI / 2), RED, at(0, .038, -.01, -.1, 0, 0, [.88, 1, 1.18])], ...[-.055, 0, .055].map(x => [B(.016, .012, .17), '#2a2d31', at(x, .15 - Math.abs(x) * .55, -.02, -.1 + 0, 0, -x * 5)]), [B(.12, .01, .05), '#2a2d31', at(0, .055, .135, .25)]]), vc({ roughness: .35 }));
-  // uzuvlar: birim silindirler her karede gerilir
-  const unit = (a, b) => new T.CylinderGeometry(b, a, 1, 12).translate(0, .5, 0), limb = (r0, r1, m) => { const g = add(man, unit(r0, r1), m), j = add(man, Sp(r1 * 1.03, 12, 10), m); g.frustumCulled = j.frustumCulled = false; return { g, j }; }, dv = V(0, 0, 0), put = (l, a, b) => { dv.subVectors(b, a); const n = dv.length(); l.g.position.copy(a); l.g.scale.set(1, n, 1); l.g.quaternion.setFromUnitVectors(UP, dv.multiplyScalar(1 / n)); l.j.position.copy(b); };
-  const legs = [-1, 1].map(s => ({ s, th: limb(.083, .062, shorts), tk: limb(.058, .049, skin), sh: limb(.052, .034, skin), so: limb(.038, .036, sock), shoe: (() => { const g = new T.Group(); add(g, merge([[loft([{ z: -.075, y: .035, w: .03, h: .035 }, { z: -.03, y: .045, w: .036, h: .045 }, { z: .06, y: .03, w: .043, h: .032 }, { z: .13, y: .02, w: .034, h: .02 }, { z: .155, y: .014, w: .012, h: .01 }], 12), '#d2302f'], [B(.074, .018, .225), '#f6f6f4', at(0, -.004, .035)]]), matte); man.add(g); return g; })() }));
-  const arms = [-1, 1].map(s => ({ s, sl: limb(.056, .05, shirt), up: limb(.041, .037, skin), lo: limb(.037, .027, skin), hand: add(man, merge([[Sp(.036, 12, 9), '#fff', at(0, 0, 0, 0, 0, 0, [.8, .72, 1.2])], [Cy(.011, .011, .05, 6), '#fff', at(s * -.02, -.014, .022, .5)]]), skin) }));
-  for (const s of [-1, 1]) add(man, Sp(.062, 14, 10).translate(s * .162, 1.465, -.005), shirt);
-  const ik = (a, b, l1, l2, pole) => { const d = V(0, 0, 0).subVectors(b, a), n = Math.min(d.length(), l1 + l2 - .002); d.normalize(); const c = (l1 * l1 + n * n - l2 * l2) / (2 * l1 * n), h = l1 * Math.sqrt(Math.max(0, 1 - c * c)), p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(); return a.clone().addScaledVector(d, c * l1).addScaledVector(p, h); };
-  const st = new T.Matrix4;
-  function pose(a, steer, wheelA, effort, t, stand) {
-    rw.rotation.x = fw.rotation.x = wheelA; crank.rotation.x = a; fork.rotation.y = steer; const bob = Math.sin(a * 2) * .008 * effort, sway = Math.sin(a) * .018 * effort; man.position.set(sway, bob, 0);
-    legs.forEach((l, i) => { const ph = a + (l.s < 0 ? 0 : Math.PI), P = V(l.s * .13, BB.y + Math.cos(ph) * CR, BB.z + Math.sin(ph) * CR); pedals[i].position.set(l.s * .135, P.y, P.z); const tip = .22 * Math.sin(ph - .6) - .05; if (stand && l.s > 0) P.set(.3, .02, .02); const ank = V(l.s * (stand && l.s > 0 ? .3 : .125) - sway, P.y + .1 - bob, P.z - .085), hip = V(l.s * .085, HIP.y - .03, HIP.z + .01), kn = ik(hip, ank, .455, .455, V(l.s * .12, .25, 1)); const mid = hip.clone().lerp(kn, .62); put(l.th, hip, mid); put(l.tk, mid, kn); const s2 = kn.clone().lerp(ank, .72); put(l.sh, kn, s2); put(l.so, s2, ank); l.shoe.position.set(ank.x, ank.y - .078, ank.z + .02); l.shoe.rotation.x = stand && l.s > 0 ? 0 : tip; });
-    outer.updateMatrix(); fork.updateMatrix(); st.multiplyMatrices(outer.matrix, fork.matrix);
-    arms.forEach(l => { const h = L(l.s * .283, 1.115, .205).applyMatrix4(st); h.x -= sway; h.y -= bob; const sh = V(l.s * .172, 1.462, -.004), el = ik(sh, h.clone().add(V(0, .01, -.03)), .285, .27, V(l.s * .32, -.8, -.35)); const m = sh.clone().lerp(el, .55); put(l.sl, sh, m); put(l.up, m, el); put(l.lo, el, h.clone().add(V(0, .008, -.03))); l.hand.position.copy(h); l.hand.rotation.set(.25, steer - l.s * .3, 0); });
-    head.rotation.set(.02 + Math.sin(t * .7) * .015, clamp(steer * 1.6, -.6, .6), 0);
+  const kisi = insanKur(), head = kisi.kafa, shirt = kisi.gomlek, ayakta = new T.Group(); man.add(kisi.kok); scene.add(ayakta);
+  const ayrinti = (y: boolean) => { for (const o of yakin) o.visible = y; for (const o of uzak) o.visible = !y; kisi.ayrinti(y); }; ayrinti(true);
+  const goster = (g: boolean) => { root.visible = ayakta.visible = g; };
+
+  const st = new T.Matrix4, yq = new T.Quaternion, zq = new T.Quaternion, mq = new T.Matrix4; let inis = 0, tOnce = 0; // inis: 0 selede, 1 ayağı yerde
+  /** u: 0 bisiklette … 1 bisikletin yanında ayakta (arası iniş hareketi); u<0 bisiklet boş. dy: yanındaki yerin bisiklete göre yüksekliği */
+  function pose(a: number, steer: number, wheelA: number, effort: number, t: number, stand: boolean, u = 0, dy = 0) {
+    { const d = t - tOnce, h = stand ? 1 : 0; inis = d < 0 || d > .5 ? h : clamp(inis + d / .35 * (h * 2 - 1), 0, 1); tOnce = t; } // zaman atlarsa doğrudan son duruma geçer
+    if (u > 0) inis = Math.max(inis, smooth(0, .3, u)); const k = inis * inis * (3 - 2 * inis);
+    // pedala basarken gövde hafifçe yana ve aşağı yukarı oynar
+    const bob = Math.sin(a * 2) * .004 * effort, sway = Math.sin(a) * .012 * effort;
+    rw.rotation.x = fw.rotation.x = wheelA; crank.rotation.x = a; fork.rotation.y = steer; fork.updateMatrix(); st.multiplyMatrices(outer.matrix, fork.matrix).multiply(st0);
+    const s: Surus = { kalca: OTUR.clone().lerp(DUR, k).add(V(sway, bob, 0)), egim: lerp(.3 + .05 * effort, .16, k), sag: -sway * 2.2 + .04 * k, bakis: clamp(steer * 1.1, -.55, .55) + Math.sin(t * .37) * .05, bas: .06 + Math.sin(t * .7) * .015, el: [], taban: [] };
+    YAN.forEach((y, i) => {
+      const ph = a + (y < 0 ? 0 : Math.PI), py = BB.y + Math.cos(ph) * CR, pz = BB.z + Math.sin(ph) * CR; pedals[i].position.set(y * .135, py, pz); const egim = .24 - .14 * Math.sin(ph), kk = y > 0 ? k : 0; pedals[i].rotation.x = egim * .8 * (u < 0 ? 0 : 1);
+      s.taban.push({ p: V(y * .138, py + .016, pz).lerp(V(.3, .004, .16), kk), egim: lerp(egim, 0, kk), acik: lerp(-.12, .1, kk) });
+      const [w, d, av] = EL.map(q => V(q.x * y, q.y, q.z)); s.el.push([w.applyMatrix4(st), d.transformDirection(st), av.transformDirection(st)]);
+    });
+    if (u < 0) return; if (kisi.kok.parent !== man) man.add(kisi.kok); const kok = kisi.kok; kok.scale.setScalar(1); kok.position.set(0, 0, 0); kok.quaternion.identity();
+    if (u > 0) {
+      // sürücü, yatık ve eğimli bisikletten dik duruşa geçer: bisikletin eğikliği kademeli geri alınır
+      const e = smooth(.1, .9, u), sagU = smooth(.12, .5, u) * (1 - smooth(.62, .95, u)); mq.makeRotationX(root.rotation.x).multiply(st.makeRotationZ(lean.rotation.z)).invert(); yq.setFromRotationMatrix(mq); kok.quaternion.slerp(yq, e); kok.position.set(0, dy, 0).applyQuaternion(yq).multiplyScalar(e); zq.copy(kok.quaternion).invert();
+      for (const el of s.el) { el[0].sub(kok.position).applyQuaternion(zq); el[1].applyQuaternion(zq); el[2].applyQuaternion(zq); }
+      s.kalca.lerp(izle(K_KALCA, u), smooth(0, .12, u)); s.egim = lerp(s.egim, .5, sagU); s.sag = lerp(s.sag, -.14, sagU); s.bas = lerp(s.bas, .3, sagU); s.bakis = lerp(s.bakis, .1, smooth(0, .3, u));
+      const sag = s.taban[0], sol = s.taban[1], kd = izle(K_DON, u); sol.p.lerp(izle(K_SOL, u), smooth(0, .08, u)); sol.acik = lerp(sol.acik, .12, smooth(.05, .3, u)); sol.egim = .4 * smooth(.2, .36, u) * (1 - smooth(.56, .72, u));
+      if (u > .5) { sag.p.set(.276, .004, .024); sag.egim = 0; sag.acik = .2; } // ayak havadayken basacağı yer değişir
+      s.kalcaDon = { don: kd.x, yat: kd.y, one: kd.z }; s.savur = { w: smooth(.1, .24, u) * (1 - smooth(.76, .9, u)), bilek: izle(K_BILEK, u), diz: izle(K_DIZ, u) };
+    }
+    kisi.surus(s);
+    if (u > 0) { const g = smooth(.72, 1, u), sagK = smooth(.4, .74, u), solK = smooth(.68, .97, u), ba = smooth(.84, 1, u), kol = /^(kopru|ustkol|onkol|el|p\d\d)_(\d)/, bac = /^(uyluk|baldir|ayak|uc)_/; kisi.karistir(t, ad => { const q = kol.exec(ad); return q ? (q[2] === '0' ? sagK : solK) : bac.test(ad) ? ba : g; }, V(YANI.x, 0, YANI.z)); }
   }
-  const blob = null; pose(0, 0, 0, 0, 0, false);
-  return { root, lean, man, head, pose, fork, WR, shirt };
+  /** Sürücüyü yaya olarak çizer; bisiklet ayrı durur (pose u<0) */
+  function yuru(x: number, y: number, z: number, h: number, v: number, faz: number, t: number) { const k = kisi.kok; if (k.parent !== ayakta) ayakta.add(k); k.scale.setScalar(1); k.quaternion.identity(); k.position.set(0, 0, 0); ayakta.position.set(x, y, z); ayakta.rotation.y = h; kisi.hareket(v, faz, t); }
+  pose(0, 0, 0, 0, 0, false);
+  return { root, lean, man, head, pose, yuru, goster, fork, WR, shirt, ayrinti, kisi };
 }
 
 export class Ride {
