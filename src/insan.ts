@@ -40,7 +40,7 @@ const taban = (d: T.Vector3, n: T.Vector3, q = new T.Quaternion) => { const y = 
 const ters = (q: T.Quaternion) => q.clone().invert(), carp = (...l: T.Quaternion[]) => l.reduce((a, b) => a.multiply(b), new T.Quaternion), eks = (e: T.Vector3, a: number) => new T.Quaternion().setFromAxisAngle(e, a);
 
 /** Bisiklet üstünde duruşun bir karelik girdisi (bisiklet eksenlerinde). El: [bilek yeri, parmak yönü, avuç içi yönü]. */
-export interface Surus { kalca: T.Vector3; egim: number; sag: number; bakis: number; bas: number; kalcaDon?: { don: number; yat: number; one: number }; savur?: { w: number; bilek: T.Vector3; diz: T.Vector3 }; el: [T.Vector3, T.Vector3, T.Vector3][]; taban: { p: T.Vector3; egim: number; acik: number }[]; }
+export interface Surus { kalca: T.Vector3; egim: number; sag: number; bakis: number; bas: number; kalcaDon?: { don: number; yat: number; one: number }; savur?: { w: number; bilek: T.Vector3; diz: T.Vector3 }; el: [T.Vector3, T.Vector3, T.Vector3][]; taban: { p: T.Vector3; egim: number; acik: number; /** dizin yukarı bakışı */ diz?: number }[]; }
 
 export function insanKur() {
   if (!hazir) throw Error('insanYukle beklenmeden insanKur çağrıldı'); const H = hazir, kok = iskeletliKopya(H.sahne), al = (ad: string) => kok.getObjectByName(ad)!;
@@ -85,7 +85,7 @@ export function insanKur() {
     koy('boyun', carp(eks(Y, s.bakis * .4), eks(X, e * .75 + s.bas * .3)).multiply(H.q.boyun)); koy('bas', carp(eks(Y, s.bakis), eks(X, s.bas)).multiply(H.q.bas));
     YAN.forEach((y, i) => {
       // bacak
-      koy('uyluk_' + i, H.q['uyluk_' + i]); const t = s.taban[i], qa = carp(eks(Y, t.acik * y), eks(X, t.egim)), dizY = V(y * (.1 + t.acik * .6), .25, 1);
+      koy('uyluk_' + i, H.q['uyluk_' + i]); const t = s.taban[i], qa = carp(eks(Y, t.acik * y), eks(X, t.egim)), dizY = V(y * (.1 + t.acik * .6), t.diz ?? .25, 1);
       const bilek = uc0[i].clone().applyQuaternion(qa).negate().add(t.p), kal = P['uyluk_' + i], B = bacak[i], sv = i ? 0 : s.savur?.w || 0;
       // havada dolanan sağ bacak: bilek ve dizin geçeceği yerler verilir, ayak baldırın devamı gibi durur
       if (sv) { bilek.lerp(s.savur!.bilek, sv); dizY.normalize().lerp(s.savur!.diz.clone().sub(kal.clone().add(bilek).multiplyScalar(.5)).normalize(), sv); }

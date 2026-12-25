@@ -3,20 +3,22 @@ import * as T from 'three';
 import { buildBike } from './bisiklet';
 import { turBoyu } from './insan';
 import { torosKur, type Toros } from './toros';
-import { Arac, aractaCiz, kapiAcik, sofor, BINME, INME, KAPI } from './arac';
+import { Arac, aractaCiz, kapiAcik, sofor, BINME, GOZ, INME, KAPI, YOLCU } from './arac';
 import { clamp, lerp } from './geo';
 import { AYAR } from './firebase-ayar';
 import { firebaseAc, sekmeAc, type Tasima } from './tasima';
 import type { Dunya } from './tipler';
-interface Kare { t: number; x: number; z: number; h: number; v: number; st: number; ln: number; pe: number; bis: { x: number; z: number; h: number } | null; ar: boolean; }
-interface Oyuncu { ad: string; k: Kare[]; x: number; z: number; y: number; h: number; yol: number; bis: any; et: HTMLElement | null; soz: string; sozT: number; dur: number; faz: number; gec: number; bi: { x: number; z: number; h: number }; ag: number; to: Arac | null; }
-interface Ben { x: number; y: number; z: number; h: number; v: number; steer: number; lean: number; pedaling: boolean; yaya?: boolean; arac?: boolean; ix?: number; iz?: number; bx?: number; bz?: number; bh?: number; }
+interface Kare { t: number; x: number; z: number; h: number; v: number; st: number; ln: number; pe: number; bis: { x: number; z: number; h: number } | null; /** Toros'u sürüyor */ ar: boolean; /** yolcuysa koltuğu (1–3), değilse 0 */ ko: number; }
+interface Oyuncu { ad: string; k: Kare[]; x: number; z: number; y: number; h: number; yol: number; bis: any; et: HTMLElement | null; soz: string; sozT: number; dur: number; faz: number; gec: number; bi: { x: number; z: number; h: number }; ag: number; /** sürdüğü araba */ to: Arac | null; /** yolcu olduğu araba ve koltuğu */ ic: Arac | null; kol: number; uid: string; /** ağdan gelen son yer */ px: number; pz: number; bek: number; }
+interface Ben { x: number; y: number; z: number; h: number; v: number; steer: number; lean: number; pedaling: boolean; yaya?: boolean; arac?: boolean; koltuk?: number; ix?: number; iz?: number; bx?: number; bz?: number; bh?: number; }
 const $ = (i: string): any => document.getElementById(i), RENK = ['#1f6fa8', '#e0952b', '#2f7f6a', '#8d3f8c', '#d8432f', '#3a3f45', '#6b8e23', '#c2557a'], YAKIN = 45, EN_COK = 14, GECIKME = .32, SURE = 5;
 const ozet = (s: string) => { let h = 7; for (const c of s) h = Math.imul(h, 31) + c.charCodeAt(0) >>> 0; return h; };
 export const adTemizle = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 
 export class Cevrimici {
-  private l = new Map<string, Oyuncu>(); private bos: any[] = []; private tas: Tasima | null = null; private t = 0; private sonP = ''; private sonT = 0; private benim = { soz: '', sozT: -99, et: null as HTMLElement | null }; private sessiz = new Set<string>(); private v = new T.Vector3(); private okunmadi = 0; private gonderT = -9;
+  private l = new Map<string, Oyuncu>(); private bos: any[] = []; private tas: Tasima | null = null; private t = 0; private sonP = ''; private sonT = 0; private benim = { soz: '', sozT: -99, et: null as HTMLElement | null }; private sessiz = new Set<string>(); private v = new T.Vector3(); private okunmadi = 0; private gonderT = -9; private enYakin = 1e9;
+  /** Oyuncunun hâli, her adımda ana döngüden gelir: Toros'u sürüyor (binip inerken de), Toros'un içinde */
+  sofor = false; icimde = false;
   readonly acik: boolean; readonly yerel: boolean; private emulator: boolean;
   constructor(private scene: T.Scene, private D: Dunya, private arac: Arac) {
     const ev = /^(localhost|127\.|\[::1\])/.test(location.hostname); this.emulator = ev && new URLSearchParams(location.search).has('emulator'); this.yerel = !AYAR && !this.emulator; this.acik = !this.yerel || (ev && 'BroadcastChannel' in window);
@@ -35,12 +37,12 @@ export class Cevrimici {
   }
 
   /* ---- ağ ---- */
-  // yedi sayı: x, z, yön, hız, direksiyon, yatış, pedal. Yayayken pedal 2, Toros'tayken 3 olur; ardından bırakılan bisikletin x, z ve yönü gelir
-  private paket(b: Ben) { const y2 = (h: number) => Math.atan2(Math.sin(h), Math.cos(h)).toFixed(2); if (b.arac) return [b.x.toFixed(2), b.z.toFixed(2), y2(b.h), b.v.toFixed(1), b.steer.toFixed(2), 0, 3, b.bx!.toFixed(1), b.bz!.toFixed(1), y2(b.bh!)].join(','); if (b.yaya) return [(b.ix ?? b.x).toFixed(2), (b.iz ?? b.z).toFixed(2), y2(b.h), Math.abs(b.v).toFixed(1), 0, 0, 2, b.bx!.toFixed(2), b.bz!.toFixed(2), y2(b.bh!)].join(','); return [b.x.toFixed(2), b.z.toFixed(2), (Math.atan2(Math.sin(b.h), Math.cos(b.h))).toFixed(2), b.v.toFixed(1), b.steer.toFixed(2), b.lean.toFixed(2), b.pedaling ? 1 : 0].join(','); }
+  // yedi sayı: x, z, yön, hız, direksiyon, yatış, pedal. Yayayken pedal 2, Toros'u sürerken 3 olur; ardından bırakılan bisikletin x, z ve yönü gelir. Toros'ta yolcuyken pedal 2'dir, direksiyonun yerinde koltuk numarası (1–3) durur: eski sürümler onu yaya görür
+  private paket(b: Ben) { const y2 = (h: number) => Math.atan2(Math.sin(h), Math.cos(h)).toFixed(2); if (b.arac) return [(b.ix ?? b.x).toFixed(2), (b.iz ?? b.z).toFixed(2), y2(b.h), b.v.toFixed(1), b.steer.toFixed(2), 0, 3, b.bx!.toFixed(1), b.bz!.toFixed(1), y2(b.bh!)].join(','); if (b.yaya) return [(b.ix ?? b.x).toFixed(2), (b.iz ?? b.z).toFixed(2), y2(b.h), b.koltuk ? 0 : Math.abs(b.v).toFixed(1), b.koltuk || 0, 0, 2, b.bx!.toFixed(2), b.bz!.toFixed(2), y2(b.bh!)].join(','); return [b.x.toFixed(2), b.z.toFixed(2), (Math.atan2(Math.sin(b.h), Math.cos(b.h))).toFixed(2), b.v.toFixed(1), b.steer.toFixed(2), b.lean.toFixed(2), b.pedaling ? 1 : 0].join(','); }
   private oyuncu(u: string, d: { ad: string; p: string } | null) {
     let o = this.l.get(u); if (!d) { if (o) { this.birak(o); o.et?.remove(); this.l.delete(u); this.sayi(); } return; }
-    const n = String(d.p || '').split(',').map(Number); if (n.length !== (n[6] === 2 || n[6] === 3 ? 10 : 7) || n.some(q => !Number.isFinite(q))) return; const k: Kare = { t: this.t, x: n[0], z: n[1], h: n[2], v: clamp(n[3], -6, 30), st: clamp(n[4], -1, 1), ln: clamp(n[5], -1, 1), pe: n[6] === 1 ? 1 : 0, bis: n[6] >= 2 ? { x: n[7], z: n[8], h: n[9] } : null, ar: n[6] === 3 };
-    if (!o) { this.l.set(u, o = { ad: String(d.ad).slice(0, 16), k: [], x: k.x, z: k.z, y: this.D.surface(k.x, k.z), h: k.h, yol: 0, bis: null, et: null, soz: '', sozT: -99, dur: 9, faz: 0, gec: k.bis ? 1 : 0, bi: k.bis || { x: k.x, z: k.z, h: k.h }, ag: k.ar ? 1 : 0, to: null }); this.sayi(); }
+    const n = String(d.p || '').split(',').map(Number); if (n.length !== (n[6] === 2 || n[6] === 3 ? 10 : 7) || n.some(q => !Number.isFinite(q))) return; const k: Kare = { t: this.t, x: n[0], z: n[1], h: n[2], v: clamp(n[3], -6, 30), st: clamp(n[4], -1, 1), ln: clamp(n[5], -1, 1), pe: n[6] === 1 ? 1 : 0, bis: n[6] >= 2 ? { x: n[7], z: n[8], h: n[9] } : null, ar: n[6] === 3, ko: n[6] === 2 && [1, 2, 3].includes(n[4]) ? n[4] : 0 };
+    if (!o) { this.l.set(u, o = { ad: String(d.ad).slice(0, 16), k: [], x: k.x, z: k.z, y: this.D.surface(k.x, k.z), h: k.h, yol: 0, bis: null, et: null, soz: '', sozT: -99, dur: 9, faz: 0, gec: k.bis ? 1 : 0, bi: k.bis || { x: k.x, z: k.z, h: k.h }, ag: k.ar || k.ko ? 1 : 0, to: null, ic: null, kol: k.ko, uid: u, px: k.x, pz: k.z, bek: 0 }); this.sayi(); }
     const s = o.k[o.k.length - 1]; if (s && Math.hypot(s.x - k.x, s.z - k.z) > 30) o.k = []; // ışınlanma
     else if (s && k.t - s.t > .6 && Math.abs(s.v) < .3) o.k.push({ ...s, t: k.t - .2 }); o.k.push(k); if (o.k.length > 12) o.k.shift();
   }
@@ -60,8 +62,20 @@ export class Cevrimici {
   /* ---- görüntü ---- */
   // Toros tektir: süren kişinin arabası buradaki Toros'tur. Aynı anda ben de sürüyorsam onunki için ayrı bir örnek çizilir
   private torosAl(o: Oyuncu) { if (o.to) return o.to; const a = this.arac; if (a.var && !a.kullanan && !a.uzakta) { a.kalk(); a.uzakta = o.ad; return o.to = a; } const b = new Arac(this.D, torosKur(this.scene)); return o.to = b; }
-  private torosBirak(o: Oyuncu) { const b = o.to; if (!b) return; o.to = null; b.kapi = 0; if (b === this.arac) { b.uzakta = ''; b.park(); b.toros.ciz(b.durus()); } else b.toros.kok.removeFromParent(); }
-  private birak(o: Oyuncu) { if (o.bis && o.to) o.bis.man.add(o.bis.kisi.kok); this.torosBirak(o); if (o.bis) { o.bis.goster(false); this.bos.push(o.bis); o.bis = null; } if (o.et) o.et.hidden = true; }
+  private torosBirak(o: Oyuncu) { const b = o.to; if (!b) return; o.to = null; b.kapi[0] = 0; if (b === this.arac) { b.uzakta = ''; b.park(); b.toros.ciz(b.durus()); } else b.toros.kok.removeFromParent(); }
+  // yolcunun arabası: sürücülü arabalardan bildirdiği yere en yakını, yoksa buradaki Toros
+  private yolcuAl(o: Oyuncu, x: number, z: number) {
+    const l = [this.arac]; for (const q of this.l.values()) if (q.to && q.to !== this.arac) l.push(q.to); if (o.ic && l.includes(o.ic)) return o.ic; if (o.ic) this.yolcuBirak(o);
+    const u = (a: Arac) => Math.hypot(a.x - x, a.z - z); return o.ic = l.reduce((a, b) => u(b) < u(a) ? b : a);
+  }
+  private yolcuBirak(o: Oyuncu) { if (!o.ic) return; o.ic.kapi[o.kol] = 0; o.ic = null; }
+  /** Buradaki Toros'un koltuğunda oturan (ya da binen, inen) öteki oyuncu */
+  dolu(k: number): Oyuncu | null { for (const o of this.l.values()) { const s = o.k[o.k.length - 1]; if (k ? o.ic ? o.ic === this.arac && o.kol === k : s.ko === k : o.to ? o.to === this.arac : s.ar) return o; } return null; }
+  /** İki kişi aynı anda aynı koltuğa bindiyse kimliği küçük olan kalır; ben çekileceksem ötekini döndürür */
+  onceki(k: number) { for (const o of this.l.values()) { const s = o.k[o.k.length - 1]; if ((k ? s.ko === k : s.ar) && o.uid < this.tas!.uid && (!o.ic || o.ic === this.arac)) return o; } return null; }
+  /** Buradaki Toros'a şu an binen ya da ondan inen yolcu: sürücü onu bekler */
+  kapida() { for (const o of this.l.values()) { const s = o.k[o.k.length - 1]; if (o.ic ? o.ic === this.arac && o.ag < 1 : s.ko) return o; } return null; }
+  private birak(o: Oyuncu) { if (o.bis && (o.to || o.ic)) o.bis.man.add(o.bis.kisi.kok); this.torosBirak(o); this.yolcuBirak(o); if (o.bis) { o.bis.goster(false); this.bos.push(o.bis); o.bis = null; } if (o.et) o.et.hidden = true; }
   private etiket(e: HTMLElement | null, ad: string, soz: string, x: number, y: number, z: number, cam: T.PerspectiveCamera): HTMLElement {
     if (!e) { e = document.createElement('div'); e.className = 'kisi'; e.append(document.createElement('q'), document.createElement('b')); $('etiketler').append(e); }
     const v = this.v.set(x, y, z).project(cam), [q, b] = e.children as any; let gor = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.2; const c = cam.position;
@@ -70,25 +84,46 @@ export class Cevrimici {
   }
   // harita için
   get noktalar() { return [...this.l.values()]; }
-  // t: oyunun sabit adımlardan gelen saati; ağdan gelen konumlar arasında ara değer bulunur
-  ciz(t: number, dt: number, ben: Ben, cam: T.PerspectiveCamera, etiketli: boolean, kendim: boolean) {
-    this.t = t; if (!this.tas) return; const kisi = [...this.l.values()]; let enYakin = 1e9;
-    for (const o of kisi) {
+  // t: oyunun sabit adımlardan gelen saati; ağdan gelen konumlar arasında ara değer bulunur.
+  // Kameradan önce çağrılır: yolcunun kamerası arabanın bu karedeki yerini izler. Önce sürücüler, sonra onların arabasındaki yolcular
+  ilerle(t: number, dt: number, ben: Ben) {
+    this.t = t; if (!this.tas) return; this.enYakin = 1e9; const surer = (o: Oyuncu) => o.to || o.k[o.k.length - 1].ar ? 0 : 1;
+    for (const o of [...this.l.values()].sort((a, b) => surer(a) - surer(b))) {
       const K = o.k, h = t - GECIKME; while (K.length > 2 && K[1].t <= h) K.shift(); const a = K[0], b = K[1]; let x = a.x, z = a.z, H = a.h, v = a.v, st = a.st, ln = a.ln;
       if (b && h > a.t) { const k = clamp((h - a.t) / Math.max(.001, b.t - a.t), 0, 1); x = lerp(a.x, b.x, k); z = lerp(a.z, b.z, k); H = a.h + Math.atan2(Math.sin(b.h - a.h), Math.cos(b.h - a.h)) * k; v = lerp(a.v, b.v, k); st = lerp(a.st, b.st, k); ln = lerp(a.ln, b.ln, k); }
       const s = b || a, ileri = clamp(h - s.t, 0, .4); if (ileri > 0) { x = s.x + Math.sin(s.h) * s.v * ileri; z = s.z + Math.cos(s.h) * s.v * ileri; H = s.h; v = s.v; st = s.st; ln = s.ln; }
-      const m = Math.hypot(x - o.x, z - o.z), yy = s.bis; if (yy) { o.bi = yy; if (m < 5 && !s.ar) o.faz += m / turBoyu(v); } else { o.bi = { x, z, h: H }; o.yol += m > 5 ? 0 : m * (v < 0 ? -1 : 1); } o.gec = s.ar ? 1 : clamp(o.gec + (yy ? dt / 1.35 : -dt / 1.15), 0, 1); { const a0 = o.ag; o.ag = clamp(o.ag + (s.ar ? dt / BINME : -dt / INME), 0, 1); if (m > 30 || (!yy && o.ag)) o.ag = s.ar ? 1 : 0; if (o.ag) { const c = this.torosAl(o); if (s.ar && (o.ag === 1 || a0 === 0)) c.uzaktan(dt, x, z, H, v, st); else { if (!s.ar && a0 === 1) { const S = Math.sin(s.h), C = Math.cos(s.h); c.koy(s.x - KAPI.x * C - KAPI.z * S, s.z + KAPI.x * S - KAPI.z * C, s.h); } /* inen, kapının yanındadır: arabanın son yeri oradan bulunur */ c.dinlen(dt); } c.kapi = kapiAcik(o.ag); } else this.torosBirak(o); } o.dur = m < .002 && Math.abs(v) < .15 ? o.dur + dt : 0; o.x = x; o.z = z; o.h = H; o.y = this.D.surface(x, z); (o as any).u = Math.hypot(x - ben.x, z - ben.z); (o as any).e = [v, st, ln, s.pe]; enYakin = Math.min(enYakin, (o as any).u);
+      const m = Math.hypot(x - o.px, z - o.pz), yy = s.bis, a0 = o.ag; o.px = x; o.pz = z; o.dur = m < .002 && Math.abs(v) < .15 ? o.dur + dt : 0;
+      // ikimiz birden direksiyona geçtiysek birimiz çekilene dek ikinci araba çizilmez
+      o.bek = s.ar && !o.to && this.sofor ? o.bek + dt : 0; const surer = s.ar && (!o.bek || o.bek > 1.5), icerde = surer || s.ko > 0;
+      if (surer && o.kol || s.ko && s.ko !== o.kol) { if (o.kol) this.yolcuBirak(o); else if (o.to) this.torosBirak(o); o.kol = s.ko; } // koltuk değiştirdi
+      if (yy) { o.bi = yy; if (m < 5 && !icerde) o.faz += m / turBoyu(v); } else { o.bi = { x, z, h: H }; o.yol += m > 5 ? 0 : m * (v < 0 ? -1 : 1); }
+      o.gec = icerde ? 1 : clamp(o.gec + (yy ? dt / 1.35 : -dt / 1.15), 0, 1); o.ag = clamp(o.ag + (icerde ? dt / BINME : -dt / INME), 0, 1); if (m > 30 || (!yy && o.ag)) o.ag = icerde ? 1 : 0;
+      o.x = x; o.z = z; o.h = H;
+      if (!o.ag) { this.torosBirak(o); this.yolcuBirak(o); o.kol = 0; }
+      else if (o.kol) {
+        const c = this.yolcuAl(o, x, z);
+        // sürücüsüz kalan arabanın yerini, sonradan gelenler içinde oturan yolcudan öğrenir
+        if (c === this.arac && s.ko && !c.kullanan && !c.uzakta && !this.icimde && o.dur > 1 && Math.hypot(x - c.x, z - c.z) > 3) { c.oynadi = true; c.koy(x, z, H); c.park(); }
+        c.kapi[o.kol] = kapiAcik(o.ag); if (o.ag > .5) { const q = c.nokta(GOZ[o.kol][0] * 1.6, GOZ[o.kol][2]); o.x = q.x; o.z = q.z; o.h = c.h; }
+      } else {
+        const c = this.torosAl(o); if (surer && o.ag === 1) c.uzaktan(dt, x, z, H, v, st); else if (surer && a0 === 0) c.uzaktan(dt, s.x, s.z, s.h, 0, 0); /* binmeye başladı: ara değer yürüdüğü yerden geldiği için arabanın bildirilen yeri alınır */
+        else { if (!s.ar && a0 === 1) { const S = Math.sin(s.h), C = Math.cos(s.h), q = KAPI[0]; c.koy(s.x - q.x * C - q.z * S, s.z + q.x * S - q.z * C, s.h); } /* inen, kapının yanındadır: arabanın son yeri oradan bulunur */ c.dinlen(dt); } c.kapi[0] = kapiAcik(o.ag);
+      }
+      o.y = this.D.surface(o.x, o.z); (o as any).u = Math.hypot(o.x - ben.x, o.z - ben.z); (o as any).e = [v, st, ln, s.pe]; this.enYakin = Math.min(this.enYakin, (o as any).u);
     }
+  }
+  ciz(t: number, ben: Ben, cam: T.PerspectiveCamera, etiketli: boolean, kendim: boolean) {
+    if (!this.tas) return; const kisi = [...this.l.values()].filter((o: any) => o.e);
     kisi.sort((a: any, b: any) => a.u - b.u).forEach((o: any, i) => {
       if (i >= EN_COK || o.u > 320) return this.birak(o); const [v, st, ln, pe] = o.e;
       if (!o.bis) { o.bis = this.bos.pop() || buildBike(this.scene); o.bis.goster(true); let u = 0; for (const [q, w] of this.l) if (w === o) u = ozet(q); o.bis.shirt.color.set(RENK[u % RENK.length]); }
       const B = o.bi, sin = Math.sin(B.h), cos = Math.cos(B.h), eg = Math.atan2(this.D.surface(B.x + sin * .54, B.z + cos * .54) - this.D.surface(B.x - sin * .54, B.z - cos * .54), 1.08), yu = o.gec >= 1, dik = o.gec > 0 || o.dur > .4, by = this.D.surface(B.x, B.z);
       o.bis.root.position.set(B.x, by, B.z); o.bis.root.rotation.set(-eg, B.h, 0); o.bis.lean.rotation.z = -(o.gec ? 0 : ln) + (dik ? -.07 : 0); o.bis.ayrinti(o.u < 18);
-      if (o.u < 160 || yu) o.bis.pose(o.yol / .35 * .42, o.gec ? 0 : st, o.yol / .35, pe && v > .3 ? 1 : 0, t, dik, yu ? -1 : o.gec, o.y - by); if (o.to) { const d = o.to.durus(), q = o.to.nokta(KAPI.x, KAPI.z); o.to.toros.ciz(d); o.to.toros.bak(cam.position.x, cam.position.z); aractaCiz(o.bis.kisi, o.to.toros, o.ag, t, sofor(d, 9, .3), o.ag < 1 ? { x: q.x, y: this.D.surface(q.x, q.z), z: q.z } : null); } else if (yu) o.bis.yuru(o.x, o.y, o.z, o.h, v, o.faz, t);
-      const soz = t - o.sozT < SURE && o.u < YAKIN ? o.soz : ''; if (etiketli && (o.u < 90 || soz)) o.et = this.etiket(o.et, o.ad, soz, o.x, o.y + 2.0, o.z, cam); else if (o.et) o.et.hidden = true;
+      if (o.u < 160 || yu) o.bis.pose(o.yol / .35 * .42, o.gec ? 0 : st, o.yol / .35, pe && v > .3 ? 1 : 0, t, dik, yu ? -1 : o.gec, o.y - by); if (o.ic) { const q = o.ic.nokta(KAPI[o.kol].x, KAPI[o.kol].z); aractaCiz(o.bis.kisi, o.ic.toros, o.ag, t, YOLCU, o.ag < 1 ? { x: q.x, y: this.D.surface(q.x, q.z), z: q.z } : null, o.kol); } else if (o.to) { const d = o.to.durus(), q = o.to.nokta(KAPI[0].x, KAPI[0].z); o.to.toros.ciz(d); o.to.toros.bak(cam.position.x, cam.position.z); aractaCiz(o.bis.kisi, o.to.toros, o.ag, t, sofor(d, 9, .3), o.ag < 1 ? { x: q.x, y: this.D.surface(q.x, q.z), z: q.z } : null); } else if (yu) o.bis.yuru(o.x, o.y, o.z, o.h, v, o.faz, t);
+      const soz = t - o.sozT < SURE && o.u < YAKIN ? o.soz : ''; if (etiketli && (o.u < 90 || soz)) o.et = this.etiket(o.et, o.ad, soz, o.x, o.y + (o.kol > 1 ? 2.3 : 2), o.z, cam); else if (o.et) o.et.hidden = true;
     });
     const s = t - this.benim.sozT < SURE ? this.benim.soz : ''; if (etiketli && kendim && s) this.benim.et = this.etiket(this.benim.et, '', s, ben.x, ben.y + 2.0, ben.z, cam); else if (this.benim.et) this.benim.et.hidden = true;
     // yakında biri varsa saniyede 5, yoksa 1 kez; duran bisiklet hiç göndermez
-    if (t - this.sonT >= (enYakin < 150 ? .2 : 1)) { const p = this.paket(ben); if (p !== this.sonP) { this.sonP = p; this.sonT = t; this.tas.konum(p); } }
+    if (t - this.sonT >= (this.enYakin < 150 ? .2 : 1)) { const p = this.paket(ben); if (p !== this.sonP) { this.sonP = p; this.sonT = t; this.tas.konum(p); } }
   }
 }

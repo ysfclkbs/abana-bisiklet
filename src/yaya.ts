@@ -50,10 +50,11 @@ export class Yaya {
     if (ara === son && d < .3) { this.v = lerp(this.v, 0, 1 - Math.exp(-dt * 12)); const k = 1 - Math.exp(-dt * 9); this.x += ux * k; this.z += uz * k; this.h += fark(b.h, this.h) * k; this.y = lerp(this.y, this.D.surface(this.x, this.z), k); return d < .03 && Math.abs(fark(b.h, this.h)) < .06; }
     this.ilerle(dt, YURUME, Math.atan2(ux, uz), null); return false;
   }
-  /** Arabanın sürücü kapısına kendi yürür (gerekirse önünden ya da arkasından dolanır); vardığında true. k: kapının yeri, araba eksenlerinde */
-  yanas(dt: number, o: { x: number; z: number; h: number }, k: { x: number; z: number }) {
-    const s = Math.sin(o.h), c = Math.cos(o.h), dx = this.x - o.x, dz = this.z - o.z, a = dx * c - dz * s, b = dx * s + dz * c, P = 1.35, on = ONU + .55, ar = ARKASI - .55, yol = (u: number) => Math.hypot(a + P, b - u) + 2 * P + Math.hypot(P - k.x, u - k.z), uc = b > on - .15 ? on : b < ar + .15 ? ar : yol(on) < yol(ar) ? on : ar;
-    const son = a > .95, [ga, gb] = son ? [k.x, k.z] : b > on - .15 || b < ar + .15 ? [P, uc] : [-P, uc], ux = o.x + ga * c + gb * s - this.x, uz = o.z - ga * s + gb * c - this.z, d = Math.hypot(ux, uz);
+  /** Arabanın bir kapısına kendi yürür (gerekirse önünden ya da arkasından dolanır); vardığında true. k: kapının yeri, araba eksenlerinde */
+  yanas(dt: number, o: { x: number; z: number; h: number }, kp: { x: number; z: number }) {
+    const y = Math.sign(kp.x), k = { x: Math.abs(kp.x), z: kp.z }; // sağ kapılar için yanlar ters çevrilir
+    const s = Math.sin(o.h), c = Math.cos(o.h), dx = this.x - o.x, dz = this.z - o.z, a = y * (dx * c - dz * s), b = dx * s + dz * c, P = 1.35, on = ONU + .55, ar = ARKASI - .55, yol = (u: number) => Math.hypot(a + P, b - u) + 2 * P + Math.hypot(P - k.x, u - k.z), uc = b > on - .15 ? on : b < ar + .15 ? ar : yol(on) < yol(ar) ? on : ar;
+    const son = a > .95, [ga, gb] = son ? [k.x, k.z] : b > on - .15 || b < ar + .15 ? [P, uc] : [-P, uc], ux = o.x + y * ga * c + gb * s - this.x, uz = o.z - y * ga * s + gb * c - this.z, d = Math.hypot(ux, uz);
     if (son && d < .3) { this.v = lerp(this.v, 0, 1 - Math.exp(-dt * 12)); const q = 1 - Math.exp(-dt * 9); this.x += ux * q; this.z += uz * q; this.h += fark(o.h, this.h) * q; this.y = lerp(this.y, this.D.surface(this.x, this.z), q); return d < .03 && Math.abs(fark(o.h, this.h)) < .06; }
     this.ilerle(dt, YURUME, Math.atan2(ux, uz), null); return false;
   }

@@ -17,8 +17,8 @@ export async function torosYukle() {
   if (model) return; model = (await new GLTFLoader().loadAsync('model/toros.glb')).scene;
   model.traverse(o => { if (!(o instanceof T.Mesh)) return; const m = o.material as T.MeshStandardMaterial, cam = m.name === 'cam'; o.castShadow = m.name === 'boya' || /^teker/.test(o.name) || /^teker/.test(o.parent?.name || ''); /* iç mekân ve ince parçalar gövdenin gölgesinde kalır */ o.receiveShadow = !cam; if (cam) { m.depthWrite = false; o.renderOrder = 2; } });
 }
-/** Çizilen duruş. pitch: burun yukarı +, roll: sol yan yukarı +; burun, yat: gövdenin yaylar üstünde oynaması; kapi: sol ön kapı 0–1 */
-export interface Durus { x: number; y: number; z: number; h: number; pitch: number; roll: number; steer: number; teker: number; burun: number; yat: number; kapi: number; fren: boolean; }
+/** Çizilen duruş. pitch: burun yukarı +, roll: sol yan yukarı +; burun, yat: gövdenin yaylar üstünde oynaması; kapi: dört kapının açıklığı 0–1, koltuk sırasıyla (sol ön, sağ ön, sol arka, sağ arka) */
+export interface Durus { x: number; y: number; z: number; h: number; pitch: number; roll: number; steer: number; teker: number; burun: number; yat: number; kapi: number[]; fren: boolean; }
 /** Dört tekerin bastığı zemin */
 export function zemin(D: Dunya, x: number, z: number, h: number) {
   const s = Math.sin(h), c = Math.cos(h), y = (a: number, b: number) => D.surface(x + c * a + s * b, z - s * a + c * b), os = y(IZ, AKS), oa = y(-IZ, AKS), as = y(IZ, -AKS), aa = y(-IZ, -AKS);
@@ -32,17 +32,17 @@ export function torosKur(ust: T.Object3D): Toros {
   if (!model) throw Error('torosYukle beklenmeden torosKur çağrıldı');
   // kabin: tekerler dışındaki her şey, yaylar üstünde oynar; sürücü de buraya konur
   const kok = new T.Group(), yakin = new T.Group(), kabin = new T.Group(), m = model.clone(true), uzak = m.getObjectByName('toros_u')!, al = (a: string) => m.getObjectByName(a)!;
-  const teker = ['on_sol', 'on_sag', 'arka_sol', 'arka_sag'].map(a => al('teker_' + a)), dumen = al('direksiyon'), dumen0 = dumen.quaternion.clone(), kapi = al('kapi_on_sol'), ql = new T.Quaternion, Z = new T.Vector3(0, 0, 1);
+  const teker = ['on_sol', 'on_sag', 'arka_sol', 'arka_sag'].map(a => al('teker_' + a)), dumen = al('direksiyon'), dumen0 = dumen.quaternion.clone(), kapi = ['on_sol', 'on_sag', 'arka_sol', 'arka_sag'].map(a => al('kapi_' + a)), ql = new T.Quaternion, Z = new T.Vector3(0, 0, 1);
   for (const o of [...m.children]) if (o !== uzak) (teker.includes(o) ? yakin : kabin).add(o); yakin.add(kabin); uzak.visible = false;
   let stop!: T.MeshStandardMaterial; kabin.traverse(o => { if (o instanceof T.Mesh && (o.material as T.Material).name === 'kirmizi') { o.material = stop ||= (o.material as T.MeshStandardMaterial).clone(); stop.emissive.set('#ff1a0c'); stop.emissiveIntensity = 0; } });
   // altındaki temas gölgesi
   const ge = canvas(64, 128, c => { c.fillStyle = '#000'; c.fillRect(0, 0, 64, 128); c.filter = 'blur(7px)'; c.fillStyle = '#fff'; c.fillRect(13, 13, 38, 102); }), gm = new T.MeshBasicMaterial({ color: 0, alphaMap: tex(ge, { rep: false }), transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), golge = new T.Mesh(new T.PlaneGeometry(2.3, 5.2).rotateX(-Math.PI / 2).translate(0, .008, (ONU + ARKASI) / 2), gm);
   kok.add(yakin, uzak, golge); kok.rotation.order = 'YXZ'; for (const t of teker) t.rotation.order = 'YXZ'; ust.add(kok);
   const t: Toros = {
-    kok, kabin, durus: { x: 1e9, y: 0, z: 1e9, h: 0, pitch: 0, roll: 0, steer: 0, teker: 0, burun: 0, yat: 0, kapi: 0, fren: false },
+    kok, kabin, durus: { x: 1e9, y: 0, z: 1e9, h: 0, pitch: 0, roll: 0, steer: 0, teker: 0, burun: 0, yat: 0, kapi: [0, 0, 0, 0], fren: false },
     ciz(d = t.durus) {
       t.durus = d; kok.position.set(d.x, d.y, d.z); kok.rotation.set(-d.pitch, d.h, d.roll); kabin.rotation.set(d.burun, 0, d.yat);
-      teker.forEach((k, i) => { k.rotation.set(d.teker, i < 2 ? d.steer : 0, 0); }); dumen.quaternion.copy(dumen0).multiply(ql.setFromAxisAngle(Z, -d.steer * DUMEN)); kapi.rotation.y = -d.kapi * ACIKLIK; stop.emissiveIntensity = d.fren ? 1.6 : 0; kok.updateMatrixWorld(true);
+      teker.forEach((k, i) => { k.rotation.set(d.teker, i < 2 ? d.steer : 0, 0); }); dumen.quaternion.copy(dumen0).multiply(ql.setFromAxisAngle(Z, -d.steer * DUMEN)); kapi.forEach((k, i) => { k.rotation.y = (i % 2 ? 1 : -1) * d.kapi[i] * ACIKLIK; }); stop.emissiveIntensity = d.fren ? 1.6 : 0; kok.updateMatrixWorld(true);
     },
     bak(px, pz) { const k = Math.hypot(px - t.durus.x, pz - t.durus.z) < UZAK; yakin.visible = k; uzak.visible = !k; },
     goster(g) { kok.visible = g; },
