@@ -1,7 +1,8 @@
 import type { Dunya } from './tipler';
 // Araba sürme: fizik, çarpışma, arabaya binme ve inme duruşları. Durum yalnızca adım sayısına ve girdilere bağlıdır.
 import * as T from 'three';
-import { ACIKLIK, AKS, ARKASI, DUMEN, EN, ONU, TEKER, koseler, zemin, type Durus, type Toros } from './toros';
+import { ACIKLIK, AKS, ARKASI, DUMEN, EN, IZ, ONU, TEKER, koseler, zemin, type Durus, type Toros } from './toros';
+import { tekerPay, type DortTeker } from './zemin';
 import { izle, type Yol } from './iz';
 import type { Insan, Surus } from './insan';
 import { clamp, lerp, smooth } from './geo';
@@ -20,7 +21,7 @@ const DAIRE = [[0, ONU - .82, .82], [0, .36, .82], [0, -.6, .82], [0, ARKASI + .
 export interface Tekerlekli { x?: number; z?: number; fx?: number; fz?: number; }
 export interface Girdi { git: number; fren: number; el: number; steer: number; hizli: number; }
 export class Arac {
-  x = 1e9; y = 0; z = 1e9; h = 0; v = 0; steer = 0; pitch = 0; roll = 0; teker = 0; burun = 0; yat = 0; kapi = [0, 0, 0, 0]; frende = false; dist = 0; near: any = null; onRoad: any = null;
+  x = 1e9; y = 0; z = 1e9; h = 0; v = 0; steer = 0; pitch = 0; roll = 0; teker = 0; burun = 0; yat = 0; kapi = [0, 0, 0, 0]; tek = [0, 0, 0, 0]; frende = false; dist = 0; near: any = null; onRoad: any = null;
   devir = 0; vites = 0; vitT = 9; gaz = 0; kayma = 0; agac: any = null; trafik: Tekerlekli[] = [];
   /** ilk park yeri; oynadi: oyuncu yerinden oynattı, düzenleme sonrasında da olduğu yerde kalır */
   yer: { x: number; z: number } | null = null; oynadi = false; kullanan = false; uzakta = ''; // uzakta: süren öteki oyuncunun adı
@@ -29,11 +30,13 @@ export class Arac {
   get var() { return this.x < 1e8; }
   /** Bina ve yollar yeniden kurulunca: araba park yerine ya da bırakıldığı yere oturur */
   yerles(p: { x: number; z: number; h: number } | null) { if (this.iz) this.D.bSeg.cikar(this.iz); this.iz = null; this.yer = p; if (!this.oynadi) { if (p) this.koy(p.x, p.z, p.h); else this.x = this.z = 1e9; this.toros.goster(!!p); } else { this.koy(this.x, this.z, this.h); if (!this.kullanan && this.degiyor()) this.toRoad(this.x, this.z); } if (this.var && !this.kullanan) this.park(); this.toros.ciz(this.durus()); }
-  koy(x: number, z: number, h: number) { Object.assign(this, { x, z, h, v: 0, steer: 0, burun: 0, yat: 0, kayma: 0, bV: 0, yV: 0 }, zemin(this.D, x, z, h)); }
+  koy(x: number, z: number, h: number) { Object.assign(this, { x, z, h, v: 0, steer: 0, burun: 0, yat: 0, kayma: 0, bV: 0, yV: 0 }); const g = zemin(this.D, x, z, h); this.y = g.y; this.pitch = g.pitch; this.roll = g.roll; this.bas(g); }
+  // tekerler zemine tam basar; gövde yumuşak izler, aradaki farkı yaylar alır
+  private bas(g: DortTeker) { const p = tekerPay(g, this.y, this.pitch, this.roll, IZ, AKS, -AKS); this.y += p.kalk; this.tek = p.t; }
   /** Park edince çarpışma çizgileri konur, sürerken kalkar */
   park() { this.kalk(); this.v = 0; this.kullanan = false; this.frende = false; this.iz = { solid: 1, arac: 1, toros: 1, top: this.y + 1.45 }; this.D.bSeg.addLine(koseler(this.x, this.z, this.h), this.iz, true); }
   kalk() { if (this.iz) this.D.bSeg.cikar(this.iz); this.iz = null; this.kullanan = true; }
-  durus(): Durus { const { x, y, z, h, pitch, roll, steer, teker, burun, yat, kapi } = this; return { x, y, z, h, pitch, roll, steer, teker, burun, yat, kapi: [...kapi], fren: this.frende }; }
+  durus(): Durus { const { x, y, z, h, pitch, roll, steer, teker, burun, yat, kapi, tek } = this; return { x, y, z, h, pitch, roll, steer, teker, burun, yat, kapi: [...kapi], tek, fren: this.frende }; }
   /** Araba eksenlerindeki noktanın dünyadaki yeri */
   nokta(a: number, b: number) { const s = Math.sin(this.h), c = Math.cos(this.h); return { x: this.x + a * c + b * s, z: this.z - a * s + b * c }; }
   /** Noktanın arabanın kenarına uzaklığı */
@@ -73,7 +76,7 @@ export class Arac {
   /** Yayların, direksiyonun ve zemine oturmanın adımı; ivme: ileri, yan */
   private yay(dt: number, ivme: number, yan: number) {
     this.bV += (-(this.burun - clamp(-ivme * .0075, -.05, .06)) * 110 - this.bV * 12) * dt; this.burun += this.bV * dt; this.yV += (-(this.yat - clamp(yan * .0085, -.065, .065)) * 95 - this.yV * 11) * dt; this.yat += this.yV * dt;
-    const g = zemin(this.D, this.x, this.z, this.h), k = 1 - Math.exp(-dt * 20); this.y = Math.abs(this.y - g.y) > .6 ? g.y : lerp(this.y, g.y, k); this.pitch = lerp(this.pitch, g.pitch, k); this.roll = lerp(this.roll, g.roll, k);
+    const g = zemin(this.D, this.x, this.z, this.h), k = 1 - Math.exp(-dt * 20); this.y = Math.abs(this.y - g.y) > .6 ? g.y : lerp(this.y, g.y, k); this.pitch = lerp(this.pitch, g.pitch, k); this.roll = lerp(this.roll, g.roll, k); this.bas(g);
   }
   /** Sürücü yokken ya da kapıdayken */
   dinlen(dt: number) { this.v = 0; this.frende = false; this.gaz = 0; this.vitT += dt; this.steer = lerp(this.steer, 0, 1 - Math.exp(-dt * 2)); this.devir = lerp(this.devir, this.kullanan ? 850 : 0, 1 - Math.exp(-dt * 5)); this.yay(dt, 0, 0); }
@@ -106,7 +109,7 @@ export class Arac {
   }
 }
 /** İki adım arasındaki duruş */
-export function araDurus(a: Durus, b: Durus, k: number): Durus { const o = { ...b }; for (const n of ['x', 'y', 'z', 'pitch', 'roll', 'steer', 'teker', 'burun', 'yat'] as const) o[n] = lerp(a[n], b[n], k); o.kapi = b.kapi.map((q, i) => lerp(a.kapi[i], q, k)); o.h = a.h + fark(b.h, a.h) * k; return o; }
+export function araDurus(a: Durus, b: Durus, k: number): Durus { const o = { ...b }; for (const n of ['x', 'y', 'z', 'pitch', 'roll', 'steer', 'teker', 'burun', 'yat'] as const) o[n] = lerp(a[n], b[n], k); o.kapi = b.kapi.map((q, i) => lerp(a.kapi[i], q, k)); o.tek = b.tek.map((q, i) => lerp(a.tek[i], q, k)); o.h = a.h + fark(b.h, a.h) * k; return o; }
 
 /* ---- binme ve inme ----
    u: 0 kapının yanında ayakta … 1 koltukta, kapı kapalı. Bütün noktalar arabanın eksenlerindedir: x>0 sol (sürücü), z>0 ön.

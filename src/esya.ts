@@ -7,7 +7,7 @@ import { rng, lerp, clamp, smooth } from './geo';
 import { canvas, tex, woodTexture } from './tex';
 import { dukkanlari } from './tabela';
 import { vitrin, onunde, dolas, type Bolge } from './ozel';
-import { parkYeri, torosKur } from './toros';
+import { parkYeri, torosKur } from './toros'; import { dortZemin, type DortTeker } from './zemin';
 import { Arac } from './arac';
 import { Trafik } from './trafik';
 import { dizi, diziYerleri, orgu, parcaBak, ORTAK, ORTAK2 } from './parca';
@@ -48,7 +48,10 @@ export function buildProps(scene, D: Dunya, U, bld) {
   const lambalar = () => dizi(hedef, 'lamba', D.lamps.filter(l => !onunde(bolge, l[0], l[1], .5)).map(l => at(l[0], G.at(l[0], l[1]), l[1], 0, l[2], 0)), { R: 40, golgeUzak: 200 });
   // park etmiş araçlar
   const CC = ['#f4f4f2', '#eeeeec', '#9aa0a4', '#c9cccd', '#3a3f45', '#a3202a', '#23518c', '#e8e4da', '#1c2740', '#a8141d', '#25344f'].map(c => new T.Color(c));
-  const araclar = () => { const cars = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)).concat(bolge.flatMap(b => b.park)); for (const v of [0, 1]) { const l = cars.filter((c, i) => (c[4] === undefined ? i % 4 === 0 : !!c[4]) === !!v), a = l.map(c => { const e = 1.3, y0 = G.at(c[0] - Math.sin(c[2]) * e, c[1] - Math.cos(c[2]) * e), y1 = G.at(c[0] + Math.sin(c[2]) * e, c[1] + Math.cos(c[2]) * e); return at(c[0], (y0 + y1) / 2 + .13, c[1], -Math.atan2(y1 - y0, 2 * e), c[2], 0); }); dizi(hedef, v ? 'ticari' : 'otomobil', a, { renk: l.map(c => CC[c[3]]), R: 28, golgeUzak: 200 }); }
+  // park arabasının tekerleri gövdeye bağlıdır: biri basamağın üstünde kalıyorsa araba yana kaydırılıp düz bastığı yere alınır
+  const parkZemin = (c: number[], ticari: boolean) => ticari ? dortZemin(D, c[0], c[1], c[2], .765, 1.32, -1.3, .315) : dortZemin(D, c[0], c[1], c[2], .745, 1.27, -1.26, .31), burul = (g: DortTeker) => Math.abs(g.t[0] - g.t[1] - g.t[2] + g.t[3]) / 4;
+  const duzBas = (c: number[]) => { let en = c, p = 1e9; for (const s of [0, .15, -.15, .3, -.3, .45, -.45, .6, -.6, .8, -.8, 1, -1]) { const q = [c[0] + Math.cos(c[2]) * s, c[1] - Math.sin(c[2]) * s, ...c.slice(2)]; if (s && (D.bIdx.at(q[0], q[1]) || D.bSeg.near(q[0], q[1], 1))) continue; const g = parkZemin(q, false), u = burul(g) + Math.max(0, g.kenar - .025) + Math.max(0, Math.abs(g.roll) - .06) * .4 + Math.abs(s) * .008; if (u < p) { p = u; en = q; } if (!s && u < .012) break; } return en; };
+  const araclar = () => { const cars = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)).concat(bolge.flatMap(b => b.park)).map(duzBas); for (const v of [0, 1]) { const l = cars.filter((c, i) => (c[4] === undefined ? i % 4 === 0 : !!c[4]) === !!v), a = l.map(c => { const g = parkZemin(c, !!v); return at(c[0], g.y + burul(g) / 2, c[1], -g.pitch, c[2], g.roll); }); dizi(hedef, v ? 'ticari' : 'otomobil', a, { renk: l.map(c => CC[c[3]]), R: 28, golgeUzak: 200 }); }
   cars.forEach(c => { const s = Math.sin(c[2]), k = Math.cos(c[2]), p = []; for (const [a, b] of [[-.85, -2], [.85, -2], [.85, 2], [-.85, 2]]) p.push(c[0] + k * a + s * b, c[1] - s * a + k * b); const o = { solid: 1, arac: 1, top: G.at(c[0], c[1]) + 1.4 }; D.bSeg.addLine(p, o, true); }); };
   // sokak tabelaları + bina adları (tek atlas)
   const plm = new T.MeshStandardMaterial({ roughness: .45, side: T.DoubleSide }); let atK = null, pos = {};
@@ -138,8 +141,8 @@ export function buildProps(scene, D: Dunya, U, bld) {
     // bütün konumlar yalnızca t'ye bağlıdır; arabalar oyunda adım adım yürür (a: son iki adımın arasındaki yer), filmde (a: null) onlar da t'den hesaplanır
     update(t: number, px: number, pz: number, a: number | null) {
       if (Math.hypot(px - gx, pz - gz) > 25) ayir(px, pz); parcaBak(px, pz); toros.bak(px, pz); let tk = 0; mb.bas();
-      if (a === null) trafik.film(t); else trafik.yerles(a);
-      mv.forEach((m, i) => { M.compose(V(m.x, m.y, m.z), Q.setFromEuler(E.set(-m.pitch, m.h, m.roll, 'YXZ')), S1); E.order = 'XYZ'; if (mb.koy(i, M, px, pz)) for (const [u, b] of [[.745, 1.27], [-.745, 1.27], [.745, -1.26], [-.745, -1.26]]) { M3.multiplyMatrices(M, M2.compose(P0.set(u, .31, b), Q.setFromEuler(E.set((a === null ? m.s : m.tek) / .31 * (u > 0 ? 1 : -1), u > 0 ? 0 : Math.PI, 0, 'YXZ')), S1)); E.order = 'XYZ'; mw.setMatrixAt(tk++, M3); } }); mb.son(); mw.count = tk; mw.visible = tk > 0; mw.instanceMatrix.needsUpdate = true;
+      if (a === null) trafik.film(t); else trafik.yerles(a, px, pz);
+      mv.forEach((m, i) => { M.compose(V(m.x, m.y, m.z), Q.setFromEuler(E.set(-m.pitch, m.h, m.roll, 'YXZ')), S1); E.order = 'XYZ'; if (mb.koy(i, M, px, pz)) for (const [u, b] of [[.745, 1.27], [-.745, 1.27], [.745, -1.26], [-.745, -1.26]]) { M3.multiplyMatrices(M, M2.compose(P0.set(u, .31 + m.tk[(b > 0 ? 0 : 2) + (u > 0 ? 0 : 1)], b), Q.setFromEuler(E.set((a === null ? m.s : m.tek) / .31 * (u > 0 ? 1 : -1), u > 0 ? 0 : Math.PI, 0, 'YXZ')), S1)); E.order = 'XYZ'; mw.setMatrixAt(tk++, M3); } }); mb.son(); mw.count = tk; mw.visible = tk > 0; mw.instanceMatrix.needsUpdate = true;
       // yalnızca yakındaki insanlar çizilir
       const gor: YayaKare[] = []; ppl.forEach((p, no) => { const L = len(p.q), [s0, dir] = gidis(p, t, L), a = along(p.q, s0); if (!a) return; const fx = a[2] * dir, fz = a[3] * dir, x0 = a[0] - a[3] * p.o, z0 = a[1] + a[2] * p.o, dl = dolas(bolge, x0, z0), [x, z] = cekil(p, dl ? dl[0] : x0, dl ? dl[1] : z0), y = dl ? D.surface(x, z) : D.G.at(x, z) + (p.q.w >= 5 ? .16 : .07), far = Math.abs(x - px) + Math.abs(z - pz) > 260; p.x = x; p.z = z; if (far) return; gor.push({ no, x, y, z, h: Math.atan2(fx, fz), boy: p.h, faz: p.v * t / p.tur + p.t }); }); kalabalik.ciz(gor, px, pz, 24);
       for (const g of gl) { const a = t * g.w + g.t; g.g.position.set(g.x + Math.cos(a) * g.R, g.y + Math.sin(a * 2.3) * 1.5, g.z + Math.sin(a) * g.R); g.g.rotation.set(0, -a + (g.w > 0 ? 0 : Math.PI), g.w > 0 ? .35 : -.35); const f = Math.sin(t * 7 + g.t) * .45 * (Math.sin(t * .7 + g.t) > -.2 ? 1 : .1) + .12; g.a.rotation.z = f; g.c.rotation.z = -f; }

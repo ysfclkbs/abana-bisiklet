@@ -1,3 +1,4 @@
+import { ARKA_D, BIS_R, ON_D, bisZemin } from './zemin';
 import type { Dunya } from './tipler';
 // Bisiklet + sürücü modeli ve sürüş fiziği
 // Bisiklet araclar/blender/bisiklet.py ile üretilir (public/model); buradaki ölçüler o dosyayla aynıdır. Sürücü: insan.ts
@@ -8,7 +9,7 @@ import { YANI } from './yaya';
 import { izle, type Yol } from './iz';
 import { clamp, lerp, smooth } from './geo';
 const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
-const WR = .35, ZR = -.46, ZF = .62, BB = V(0, .29, -.02), CR = .17, TILT = -.32, GIDON = V(0, .9, .35);
+const WR = BIS_R, ZR = ARKA_D, ZF = ON_D, BB = V(0, .29, -.02), CR = .17, TILT = -.32, GIDON = V(0, .9, .35);
 // oturma: kalça eklemlerinin ortası; durunca selenin önüne iner, bir ayak yerde
 const OTUR = V(0, 1.035, -.215), DUR = V(.05, .86, .03);
 // gidon düzken el: bilek yeri, parmak yönü, avuç içi yönü (x>0 eli; öbürü aynalanır)
@@ -82,19 +83,18 @@ export function buildBike(scene: T.Object3D) {
 }
 
 export class Ride {
-  D: Dunya; trees: any; x = 0; z = 0; y = 0; h = 0; v = 0; steer = 0; lean = 0; pitch = 0; crank = 0; wheel = 0; dist = 0; effort = 0; vy = 0; bump = 0; hitT = 0; park = false; pedaling = false; onRoad: any = null; near: any = null;
+  D: Dunya; trees: any; x = 0; z = 0; y = 0; h = 0; v = 0; steer = 0; lean = 0; pitch = 0; egim = 0 /* hıza etki eden, yumuşatılmış eğim */; crank = 0; wheel = 0; dist = 0; effort = 0; vy = 0; bump = 0; hitT = 0; park = false; pedaling = false; onRoad: any = null; near: any = null;
   constructor(D: Dunya, trees: any) { this.D = D; this.trees = trees; }
-  place(x: number, z: number, h?: number) { this.x = x; this.z = z; if (h != null) this.h = h; this.v = 0; this.steer = 0; this.park = true; this.y = this.D.surface(x, z); this.pitch = this.slope(); }
-  slope() { const e = .54, fx = Math.sin(this.h), fz = Math.cos(this.h); return Math.atan2(this.D.surface(this.x + fx * e, this.z + fz * e) - this.D.surface(this.x - fx * e, this.z - fz * e), 2 * e); }
+  place(x: number, z: number, h?: number) { this.x = x; this.z = z; if (h != null) this.h = h; this.v = 0; this.steer = 0; this.park = true; const g = bisZemin(this.D, x, z, this.h); this.y = g.y; this.pitch = this.egim = g.pitch; }
   // en yakın araç yoluna oturt
   toRoad(x, z) { let q = null; for (const R of [15, 40, 90, 200, 500]) if (q = this.D.roadIdx.near(x, z, R, a => a.r.w >= 4.5)) break; if (!q) return false; const h = Math.atan2(q.dx, q.dz); this.place(q.x, q.z, Math.cos(h - this.h) < 0 ? h + Math.PI : h); return true; }
   blocked(x, z) { const { D } = this; if (D.bIdx.at(x, z)) return true; const q = D.bSeg.near(x, z, .42); return !!q && (q.ref.top ?? 99) > this.y; }
   step(dt, inp) {
     const D = this.D; const onRoad = D.surface(this.x, this.z) !== null && D.onRoad, dirt = onRoad && onRoad.k === 'dirt', ev: any = {};
-    const go = clamp(inp.go, 0, 1), br = clamp(inp.brake, 0, 1), sp = inp.sprint ? 1 : 0, top = (sp ? 12.5 : 8.3), sl = this.slope(); this.pitch = lerp(this.pitch, sl, 1 - Math.exp(-dt * 9));
+    const go = clamp(inp.go, 0, 1), br = clamp(inp.brake, 0, 1), sp = inp.sprint ? 1 : 0, top = (sp ? 12.5 : 8.3); this.egim = lerp(this.egim, this.pitch, 1 - Math.exp(-dt * 9));
     let a = 0; const eff = go * (sp ? 1.5 : 1); if (go) a += Math.min(3.2, (sp ? 26 : 16) / Math.max(1.8, this.v)) * go * clamp((top + 3 - this.v) / 3, 0, 1);
-    a -= 9.81 * Math.sin(this.pitch) * (go && this.pitch > 0 ? .5 : .85); a -= .08 + .0135 * this.v * this.v * .9 + (onRoad ? dirt ? .22 : 0 : .7 + this.v * .13); if (this.v < 0) a += .6; if (br && this.v > 0) a -= br * 7.5;
-    let v = this.v + a * dt; if (this.v >= 0 && v < 0 && !inp.back) v = 0; if (inp.back && this.v <= .3) v = lerp(this.v, -1.6, dt * 3); else if (this.v < 0) v = Math.min(0, this.v + 3 * dt); if (go && v < 1.6 && this.pitch > 0) v = lerp(this.v, 1.9, dt * 2); this.v = clamp(v, -1.8, 19);
+    a -= 9.81 * Math.sin(this.egim) * (go && this.egim > 0 ? .5 : .85); a -= .08 + .0135 * this.v * this.v * .9 + (onRoad ? dirt ? .22 : 0 : .7 + this.v * .13); if (this.v < 0) a += .6; if (br && this.v > 0) a -= br * 7.5;
+    let v = this.v + a * dt; if (this.v >= 0 && v < 0 && !inp.back) v = 0; if (inp.back && this.v <= .3) v = lerp(this.v, -1.6, dt * 3); else if (this.v < 0) v = Math.min(0, this.v + 3 * dt); if (go && v < 1.6 && this.egim > 0) v = lerp(this.v, 1.9, dt * 2); this.v = clamp(v, -1.8, 19);
     if (go || inp.back) this.park = false; else if (br && Math.abs(this.v) < .15) this.park = true; if (this.park) this.v = 0;
     const mx = .62 / (1 + Math.max(0, this.v) * .14), tgt = inp.steer * mx; this.steer = lerp(this.steer, tgt, 1 - Math.exp(-dt * (Math.abs(tgt) > Math.abs(this.steer) ? 6.5 : 9))); const yaw = this.v * Math.tan(this.steer) / 1.08; this.h += yaw * dt;
     const lt = clamp(Math.atan(this.v * yaw / 9.81) * 1.05, -.6, .6); this.lean = lerp(this.lean, lt, 1 - Math.exp(-dt * 7));
@@ -106,7 +106,9 @@ export class Ride {
       const w = D.bSeg.near(nx + px, nz + pz, 1.6), L = w ? Math.hypot(w.dx, w.dz) || 1 : 1; let ok = false; if (w && Math.abs(this.v) > .4) { const ux = w.dx / L, uz = w.dz / L, al = Math.sin(this.h) * ux + Math.cos(this.h) * uz; if (Math.abs(al) > .55) { const sg = Math.sign(al), tx = this.x + ux * sg * this.v * dt * .8, tz = this.z + uz * sg * this.v * dt * .8, qx = tx - w.x, qz = tz - w.z, ql = Math.hypot(qx, qz) || 1; nx = tx + qx / ql * .03; nz = tz + qz / ql * .03; if (!this.blocked(nx, nz)) { ok = true; const wd = Math.atan2(ux * sg, uz * sg); this.h += Math.atan2(Math.sin(wd - this.h), Math.cos(wd - this.h)) * Math.min(1, dt * 6); this.v *= 1 - dt * 1.5; } } }
       if (!ok) { if (this.v > 2) { ev.hit = this.v; this.hitT = .5; } this.v = this.v > 0 ? -Math.min(1.2, this.v * .25) : 0; nx = this.x; nz = this.z; if (go && w) { let ux = w.dx / L, uz = w.dz / L; const al = Math.sin(this.h) * ux + Math.cos(this.h) * uz; if (al < 0) { ux = -ux; uz = -uz; } const wd = Math.atan2(ux, uz); this.h += Math.sign(Math.atan2(Math.sin(wd - this.h), Math.cos(wd - this.h)) || 1) * dt * 1.8; } } } // sıkışınca engel boyunca döner
     else if (this.trees) { const i = this.trees.hit(nx + px, nz + pz); if (i >= 0 && !onRoad) { if (this.v > 2) ev.hit = this.v; this.v = -Math.min(1, Math.abs(this.v) * .25); nx = this.x; nz = this.z; } }
-    const m = Math.hypot(nx - this.x, nz - this.z); this.dist += m; this.x = nx; this.z = nz; const g = D.surface(nx, nz); this.onRoad = D.onRoad; this.near = D.lastRoad; this.y = lerp(this.y, g, 1 - Math.exp(-dt * 22)); if (Math.abs(this.y - g) > .5) this.y = g;
+    const m = Math.hypot(nx - this.x, nz - this.z); this.dist += m; this.x = nx; this.z = nz; D.surface(nx, nz); this.onRoad = D.onRoad; this.near = D.lastRoad;
+    // iki teker de yüzeyin üstünde kalır: yükselince hemen çıkar, alçalınca çabucak iner
+    const g = bisZemin(D, nx, nz, this.h); this.pitch = lerp(this.pitch, g.pitch, 1 - Math.exp(-dt * 45)); const t = Math.tan(this.pitch), y = Math.max(g.on - ON_D * t, g.arka - ARKA_D * t); this.y = Math.max(y, lerp(this.y, y, 1 - Math.exp(-dt * 60)));
     this.wheel += this.v * dt / .35; this.effort = lerp(this.effort, eff, 1 - Math.exp(-dt * 5)); this.pedaling = go > 0 && this.v >= 0; if (this.pedaling) this.crank += clamp(this.v / .35 / 2.5, 2.2, 9.5) * dt; ev.rough = onRoad ? (onRoad.k === 'parke' ? .5 : dirt ? .8 : .08) : 1; return ev;
   }
 }

@@ -1,5 +1,5 @@
 // Oyunun ortak veri tipleri
-import type { Grid, SegIndex, PolyIndex } from './geo';
+import type { Grid, SegIndex, PolyIndex } from './geo'; import type { Yuzey } from './zemin';
 export type Cizgi = number[]; // düz dizi: [x0, z0, x1, z1, ...] metre
 export interface Bina { key?: string; p: Cizgi; lo: number; b: number; f: number; k: string; a: number; s: number; n?: string; d?: number; c?: string; m?: string; h?: number; top?: number; taban?: number; ry?: number; ds?: Record<string, DukkanKaydi>; oz?: number; ct?: number; zy?: number; ak?: AltKat; dv?: Record<string, AltKat>; }
 export type AltKat = 'pencere' | 'kapi' | 'dukkan' | 'tas' | 'duz'; // en alt katın görünümü
@@ -15,7 +15,7 @@ export interface Duzen { v: number; b: Record<string, BinaKaydi>; y: Record<stri
 export interface Dunya {
   grid: any; far: any; G: Grid; F: Grid; cover: Uint8Array; trees: Int16Array; x1: number; z1: number;
   roads: Yol[]; blds: Bina[]; river: number[][]; lamps: number[][]; cars: number[][]; signs: [number, number, number, string][]; benches: number[][]; rocks: number[][]; pois: Yer[]; parks: Cizgi[]; coast: Cizgi; harbor: Cizgi;
-  roadIdx: SegIndex; bIdx: PolyIndex; bSeg: SegIndex; kaldirim?: SegIndex; kose?: PolyIndex; surface(x: number, z: number): number; onRoad: Yol | null; lastRoad: any;
+  roadIdx: SegIndex; bIdx: PolyIndex; bSeg: SegIndex; kaldirim?: SegIndex; kose?: PolyIndex; surface(x: number, z: number): number; onRoad: Yol | null; lastRoad: any; yuzey?: Yuzey;
   meydan?(x: number, z: number): number; meydancik?(x: number, z: number): number; meydanYol?: any; meydanP?: number[][][]; durakYer?: Record<string, number[]>; fener?: number[];
   araziAsil?: Float32Array; araziSon?: Map<number, number>; citler: Cit[]; citSon?: string; duzen: Duzen; asil?: any; sabit?: any[]; degisen?: any; yon?: number;
 }

@@ -7,7 +7,7 @@ import { duzenOku, uclariBagla, uygula, indeks, sabitEkle } from './duzen-veri';
 import { groundTextures } from './tex';
 import { Kaldirim, kaldirimY } from './kaldirim';
 import { doku, dokuMat } from './cephe';
-import { karele } from './gorus';
+import { karele } from './gorus'; import { Yuzey } from './zemin';
 import { glb } from './yukle';
 import { meydancikta } from './meydancik-yer';
 
@@ -31,7 +31,9 @@ export async function loadData(onp) {
   // Sürüş yüzeyi (köprü tabliyeleri dahil)
   D.surface = (x, z) => {
     let y = D.G.at(x, z), road = null; const q = D.roadIdx.near(x, z, 9);
-    if (q) { const { r, i } = q.ref; if (q.d < r.w / 2 + .2) { road = r; y += .06; if (r.y) { const a = r.y[i / 2], b = r.y[i / 2 + 1]; if (a != null || b != null) { const L = Math.hypot(q.dx, q.dz) || 1, t = Math.hypot(q.x - r.p[i], q.z - r.p[i + 1]) / L, A = a ?? D.G.at(r.p[i], r.p[i + 1]) + .06, B = b ?? D.G.at(r.p[i + 2], r.p[i + 3]) + .06; y = Math.max(y, lerp(A, B, t)); } } } else if (q.d < r.w / 2 + 4) { const k = kaldirimY(D, x, z); if (k != null) y = Math.max(y, k); else { const c = D.kose?.at(x, z); if (c) { road = c; y += .06; } } } }
+    if (q) { const { r, i } = q.ref; if (q.d < r.w / 2 + .2) { road = r; y += .06; if (r.y) { const a = r.y[i / 2], b = r.y[i / 2 + 1]; if (a != null || b != null) { const L = Math.hypot(q.dx, q.dz) || 1, t = Math.hypot(q.x - r.p[i], q.z - r.p[i + 1]) / L, A = a ?? D.G.at(r.p[i], r.p[i + 1]) + .06, B = b ?? D.G.at(r.p[i + 2], r.p[i + 3]) + .06; y = Math.max(y, lerp(A, B, t)); } } } else if (q.d < r.w / 2 + 4) { const k = kaldirimY(D, x, z); if (k != null) y = Math.max(y, k); else { const c = D.kose?.at(x, z); if (c) { road = c; y += .06; } } }
+      // yükseklik çizilen yoldan okunur; yukarıdaki hesap yol kurulana kadar ve köprüyü alttaki yoldan ayırmak için
+      if (D.yuzey) { const c = D.yuzey.at(x, z, y); y = q.ref.r.y ? c ?? y : Math.max(D.G.at(x, z), c ?? -1e9); } }
     D.lastRoad = q; const m = D.meydan?.(x, z); if (m) { road = D.meydanYol; y = Math.max(y, D.G.at(x, z) + m); } else { const c = D.meydancik?.(x, z); if (c) { road = CARSI; y = Math.max(y, D.G.at(x, z) + c); } } return D.onRoad = road, y;
   };
   return D;
@@ -142,11 +144,12 @@ function yolKur(grp, D: Dunya, M) {
   kal.bagla();
   // köşe dönüşlerinde kaldırımın geri çekildiği yeri yolun kendi yüzü doldurur
   for (const [l, [px, pz], r] of kal.kose) { const g = B[r.k!], sc = SC[r.k!], off = OFF.get(r)!, v = (x, z, y, c) => g.v(x, y - .006, z, 0, 1, 0, x * sc, z * sc, c), n = l.length - 1, h = l[n >> 1], cl = Math.hypot(px - h.x, pz - h.z) || 1, cx = px + (px - h.x) / cl * .5, cz = pz + (pz - h.z) / cl * .5, uc = (k, e) => v(k.x - k.nx * .5, k.z - k.nz * .5, Math.max(k.y - .01, D.G.at(k.x - k.nx * .5, k.z - k.nz * .5) + off), e), C = v(cx, cz, Math.max(D.G.at(cx, cz) + off, (l[0].y + l[n].y) / 2 - .03), .95), id = [uc(l[0], .9), ...l.map(k => v(k.x + k.nx * .02, k.z + k.nz * .02, k.y, .8)), uc(l[n], .9)]; for (let i = 0; i + 1 < id.length; i++) { const P = g.p, a = id[i] * 3, b = id[i + 1] * 3; (P[a] - cx) * (P[b + 2] - cz) - (P[a + 2] - cz) * (P[b] - cx) < 0 ? g.i.push(C, id[i], id[i + 1]) : g.i.push(C, id[i + 1], id[i]); } }
-  const add = (ad: string, g: Geo, mal: () => T.Material, golge = false) => { if (!g.i.length) return; for (const k of karele(g.build())) { const m = new T.Mesh(k, M[ad] ||= mal()); m.receiveShadow = true; m.castShadow = golge; m.matrixAutoUpdate = false; grp.add(m); } }, po = (k: number) => ({ polygonOffsetFactor: k, polygonOffsetUnits: k * 2 }), cy = { side: T.DoubleSide };
+  const yuz: Geo[] = [], add = (ad: string, g: Geo, mal: () => T.Material, golge = false) => { if (!g.i.length) return; if (/^(dirt|pave|parke|asfalt|bordur|kaldirim|oluk)$/.test(ad)) yuz.push(g); for (const k of karele(g.build())) { const m = new T.Mesh(k, M[ad] ||= mal()); m.receiveShadow = true; m.castShadow = golge; m.matrixAutoUpdate = false; grp.add(m); } }, po = (k: number) => ({ polygonOffsetFactor: k, polygonOffsetUnits: k * 2 }), cy = { side: T.DoubleSide };
   add('dirt', B.dirt, () => yolMat('toprak', { ...po(-2), ...cy })); add('pave', B.pave, () => yolMat('beton', { ...po(-2), ...cy })); add('parke', B.parke, () => yolMat('parke', { ...po(-3), ...cy })); add('asfalt', B.asphalt, () => yolMat('asfalt', { ...po(-4), ...cy }, .45));
   add('cizgi', mark, () => { const m = new T.MeshStandardMaterial({ color: 0xe9e8e0, roughness: .75, vertexColors: true, polygonOffset: true, ...po(-7), ...cy }); m.onBeforeCompile = s => { s.uniforms.tA = { value: YD.asfalt.map }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vYz;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvYz=position.xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vYz; uniform sampler2D tA;').replace('#include <map_fragment>', 'float as=texture2D(tA,vYz*.31).g, ag=texture2D(tA,vYz*.021).g; if(as+ag*.6>.36) discard; diffuseColor.rgb*=1.08-as*1.4;'); }; return m; });
   for (const [ad, [bo, ta, ol]] of kal.kur(r => r.k === 'asphalt')) { add('bordur', bo, () => yolMat('bordur', po(-5), .1)); add('kaldirim', ta, () => yolMat('kaldirim', po(-5), .15)); add('oluk', ol, () => yolMat('bordur', po(-6), .15)); }
   add('beton', conc, () => new T.MeshStandardMaterial({ vertexColors: true, color: 0xbfb9ad, roughness: .92, ...cy }), true); add('korkuluk', rail, () => new T.MeshStandardMaterial({ vertexColors: true, color: 0x2f6f9f, metalness: .4, roughness: .5, ...cy }), true);
+  (D.yuzey ||= new Yuzey).kur(yuz);
   // rögar kapakları yolun içinde, yağmur ızgaraları bordür dibinde
   const yer: Record<string, T.Matrix4[]> = { rogar: [], izgara: [] }, koy = (ad, x, y, z, nx, nz) => { const e = .6, up = new T.Vector3(D.G.at(x - e, z) - D.G.at(x + e, z), 2 * e, D.G.at(x, z - e) - D.G.at(x, z + e)).normalize(), f = new T.Vector3(nx, 0, nz).addScaledVector(up, -(nx * up.x + nz * up.z)).normalize(), s = up.clone().cross(f); yer[ad].push(new T.Matrix4().makeBasis(s, up, f).setPosition(x, y, z)); };
   kal.yerler((x, y, z, nx, nz, w, r, no) => { if (r.k === 'dirt') return; if (no % 2) koy('izgara', x - nx * .17, y + .02, z - nz * .17, nx, nz); else { const X = x - nx * w * .3, Z = z - nz * w * .3; koy('rogar', X, D.G.at(X, Z) + OFF.get(r)! + .008, Z, nx, nz); } });

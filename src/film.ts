@@ -1,4 +1,5 @@
 // 10 saniyelik tanıtım filmi. Her şey yalnızca t'nin (saniye) fonksiyonudur; önceki kareye bağlı hiçbir durum tutulmaz.
+import { bisZemin } from './zemin';
 import * as T from 'three';
 import { clamp, lerp, smooth } from './geo';
 import type { Dunya } from './tipler';
@@ -22,7 +23,7 @@ export function filmKur(D: Dunya) {
   // bisikletin t anındaki durumu
   const poz = (t: number): Poz => {
     const p = hangi(t), u = clamp((t - p.a) / (p.b - p.a), 0, 1), v = p.L / (p.b - p.a), e = .45 / p.L, k = p.c.getPointAt(u), h = yon(p.c, u), yaw = fark(yon(p.c, u + e), yon(p.c, u - e)) / (2 * e * p.L), s = u * p.L + p.a * 5;
-    const y = D.surface(k.x, k.z), q = .54, pitch = Math.atan2(D.surface(k.x + Math.sin(h) * q, k.z + Math.cos(h) * q) - D.surface(k.x - Math.sin(h) * q, k.z - Math.cos(h) * q), 2 * q);
+    const { y, pitch } = bisZemin(D, k.x, k.z, h);
     return { x: k.x, y, z: k.z, h, v, pitch, lean: clamp(Math.atan(v * v * yaw / 9.81), -.5, .5), steer: clamp(Math.atan(yaw * 1.08), -.5, .5), crank: s / .35 / 2.5, wheel: s / .35, effort: 1, pedaling: true, dur: 0 };
   };
   const kamera = (t: number, cam: T.PerspectiveCamera) => {

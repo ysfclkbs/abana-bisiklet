@@ -5,7 +5,7 @@
     "oyuncular": {
       ".read": "auth != null",
       "$u": {
-        ".write": "auth != null && auth.uid === $u",
+        ".write": "auth != null && ((auth.uid === $u && (!newData.exists() || !root.child('atilan').child($u).exists() || root.child('atilan').child($u).val() < now)) || (!newData.exists() && (root.child('gizli/yonetici').exists() && root.child('yonetici').child(auth.uid).val() === root.child('gizli/yonetici').val())))",
         ".validate": "newData.hasChildren(['ad', 'p'])",
         "ad": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16" },
         "p": { ".validate": "newData.isString() && newData.val().length <= 64 && newData.val().matches(/^[-0-9.,]+$/)" },
@@ -50,6 +50,18 @@
           }
         },
         "$baska": { ".validate": false }
+      }
+    },
+    "yonetici": {
+      "$u": {
+        ".write": "auth != null && auth.uid === $u && (!newData.exists() || (root.child('gizli/yonetici').exists() && newData.val() === root.child('gizli/yonetici').val()))"
+      }
+    },
+    "atilan": {
+      "$u": {
+        ".read": "auth != null && auth.uid === $u",
+        ".write": "auth != null && auth.uid !== $u && (root.child('gizli/yonetici').exists() && root.child('yonetici').child(auth.uid).val() === root.child('gizli/yonetici').val())",
+        ".validate": "newData.isNumber() && newData.val() > now && newData.val() <= now + 86400000"
       }
     },
     "son": {
