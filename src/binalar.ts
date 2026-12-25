@@ -6,7 +6,7 @@ import { rng } from './geo';
 import { catiKur, ucgenle } from './cati';
 import { hatilFacade } from './tex';
 import { CepheGeo, SadeGeo, YakinParca, cepheMat, cepheDerin, sadeMat, sadeDerin, doku, dokuMat, EN, KATMAN, TIP, type Parca } from './cephe';
-import { ozelBul, OZEL, type Duvar } from './tabela';
+import { ozelBul, bosluk, BINA_RENK, OZEL, type Duvar } from './tabela';
 import { dizi as esyaDizi } from './parca';
 const hex = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
 const WALLS = ['#f3efe4', '#efe6d0', '#f0dcc0', '#e9cfae', '#f2e3b8', '#e8ddd0', '#dfe5e3', '#eccdb8', '#f6f4ee', '#d9e2d2', '#f4e9d6', '#e6d3c4'].map(hex);
@@ -44,20 +44,20 @@ function hucreKur(D: Dunya, blds, F, roofT, mal, ozel) {
 
 
   for (const b of blds) {
-    const r = rng(b.s + 1), p = b.p, n = p.length, k = b.k, fh = b.h || (k === 'cami' ? 3.6 : k === 'resmi' ? 3.4 : k === 'hamam' ? 4.4 : 2.95), fr = [0, 0, 0, -1]; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, L = Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]), nx = (p[j + 1] - p[i + 1]) / (L || 1), nz = -(p[j] - p[i]) / (L || 1), mx = (p[i] + p[j]) / 2, mz = (p[i + 1] + p[j + 1]) / 2, q = L > 3 && D.roadIdx.near(mx + nx * 2, mz + nz * 2, 22, a => a.r.w >= 4.5); if (q && (q.x - mx) * nx + (q.z - mz) * nz > 0 && L / (q.d + 4) > fr[0]) { fr[0] = L / (q.d + 4); fr[1] = D.G.at(mx + nx * .4, mz + nz * .4); fr[2] = 1; fr[3] = i; } } const base = (fr[2] ? Math.min(Math.max(fr[1], b.lo), b.lo + 3.2) : b.b) + .18 + (b.zy || 0), top = base + b.f * fh, tint = b.c ? hex(b.c) : k === 'ahsap' ? WOODT[Math.floor(r() * 4)] : k === 'abanaevi' ? [1, 1, 1] : k === 'cami' ? hex('#f1ede2') : k === 'hamam' ? hex('#c9b899') : k === 'resmi' ? WALLS[[0, 1, 8][Math.floor(r() * 3)]] : WALLS[Math.floor(r() * WALLS.length)];
+    const r = rng(b.s + 1), p = b.p, n = p.length, k = b.k, fh = b.h || (k === 'cami' ? 3.6 : k === 'resmi' ? 3.4 : k === 'hamam' ? 4.4 : 2.95), fr = [0, 0, 0, -1]; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, L = Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]), nx = (p[j + 1] - p[i + 1]) / (L || 1), nz = -(p[j] - p[i]) / (L || 1), mx = (p[i] + p[j]) / 2, mz = (p[i + 1] + p[j + 1]) / 2, q = L > 3 && D.roadIdx.near(mx + nx * 2, mz + nz * 2, 22, a => a.r.w >= 4.5); if (q && (q.x - mx) * nx + (q.z - mz) * nz > 0 && L / (q.d + 4) > fr[0]) { fr[0] = L / (q.d + 4); fr[1] = D.G.at(mx + nx * .4, mz + nz * .4); fr[2] = 1; fr[3] = i; } } const base = (fr[2] ? Math.min(Math.max(fr[1], b.lo), b.lo + 3.2) : b.b) + .18 + (b.zy || 0), top = base + b.f * fh, renkli = b.c || BINA_RENK[b.key || ''], tint = renkli ? hex(renkli) : k === 'ahsap' ? WOODT[Math.floor(r() * 4)] : k === 'abanaevi' ? [1, 1, 1] : k === 'cami' ? hex('#f1ede2') : k === 'hamam' ? hex('#c9b899') : k === 'resmi' ? WALLS[[0, 1, 8][Math.floor(r() * 3)]] : WALLS[Math.floor(r() * WALLS.length)];
     const hatil = b.m === 'hatil', kat0 = k === 'ahsap' ? KATMAN.ahsap : k === 'abanaevi' ? KATMAN.boyali : k === 'hamam' ? KATMAN.tas : b.s % 3 ? KATMAN.siva : KATMAN.eskisiva, eskiEv = k === 'ahsap' || k === 'abanaevi', des = b.s % 4, cer = b.s % 20 < 8 ? TIP.ahsap : TIP.pvc2, balTur = ['demir', 'parapet', 'boru', 'demir', 'parapet'][b.s % 5];
     // sundurmalı giriş: kapı duvarının önü yola taşıyorsa önü boş en uzun duvara geçer
     if (k === 'abanaevi') { const bos = (i: number) => { const j = (i + 2) % n, L = Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]) || 1, x = (p[i] + p[j]) / 2 + (p[j + 1] - p[i + 1]) / L * 2, z = (p[i + 1] + p[j + 1]) / 2 - (p[j] - p[i]) / L * 2, q = D.roadIdx.near(x, z, 22, () => true); return L > 5 && !D.bIdx.at(x, z) && (!q || q.d > q.ref.r.w / 2 + 1) ? L : 0; }; if (fr[3] < 0 || !bos(fr[3])) for (let i = 0, e = 0; i < n; i += 2) if (bos(i) > e) { e = bos(i); fr[3] = i; } }
     // duvarın bir gözüne sığan pencere
     const pencere = (i: number, B: number, f: number) => { let t: number = eskiEv ? k === 'ahsap' ? TIP.eski : TIP.eskimavi : k === 'resmi' || k === 'ticari' ? TIP.resmi : k === 'hamam' ? 0 : k === 'cami' ? f ? 0 : TIP.kemer : b.f >= 3 ? [[1, 2, 1, 3], [2, 1, 1, 3], [1, 1, 3, 1], [2, 1, 2, 1]][des][i % 4] : cer; if (f === 0 && (t === TIP.pvc2 || t === TIP.pvc3) && b.s % 3 === 0) t = TIP.demirli; if (t === TIP.eski && B < EN[t]) t = TIP.ahsap; if (B < EN[t]) t = B < EN[TIP.pvc2] ? B < EN[TIP.banyo] ? 0 : TIP.banyo : TIP.pvc2; return t; }; b.top = top; b.taban = base;
-    const o = obb(p), rect = b.a / o.A > .8 && b.a < 700, eski = (rect || b.m === 'ahsap' || (b.f === 1 && b.d)) && (k !== 'cami' || b.m === 'ahsap') && k !== 'hamam' && (b.f < 5 || r() < .7), kirma = b.ct !== 0 && k !== 'hamam' && (k !== 'cami' || b.m === 'ahsap'), hip = kirma && (rect || eski), cok = kirma && !hip ? catiKur(p, .45) : null, par = hip || cok ? 0 : .7, tA = Math.floor(r() * 4), tB = Math.floor(r() * 4), accent = r() < .3 ? WALLS[Math.floor(r() * WALLS.length)] : tint;
+    const o = obb(p), rect = b.a / o.A > .8 && b.a < 700, eski = (rect || b.m === 'ahsap' || (b.f === 1 && b.d)) && (k !== 'cami' || b.m === 'ahsap') && k !== 'hamam' && (b.f < 5 || r() < .7), kirma = b.ct !== 0 && k !== 'hamam' && (k !== 'cami' || b.m === 'ahsap'), hip = kirma && (rect || eski), cok = kirma && !hip ? catiKur(p, .45) : null, par = hip || cok ? 0 : .7, tA = Math.floor(r() * 4), tB = Math.floor(r() * 4), accent = r() < .3 && !BINA_RENK[b.key || ''] ? WALLS[Math.floor(r() * WALLS.length)] : tint;
     let bestF = null, kapi: number[] | null = null;
     for (let i = 0; i < n; i += 2) {
       const j = (i + 2) % n, ax = p[i], az = p[i + 1], bx = p[j], bz = p[j + 1], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < .05) continue; const nx = dz / L, nz = -dx / L, N = [nx, 0, nz], mx = (ax + bx) / 2, mz = (az + bz) / 2;
       const rq = D.roadIdx.near(mx + nx * 2, mz + nz * 2, 22, a => a.r.w >= 4.5), face = rq && ((rq.x - mx) * nx + (rq.z - mz) * nz) > 0 && rq.d < 20; if (face && L > 3 && (!bestF || L > bestF.L)) bestF = { L, mx, mz, nx, nz, dx: dx / L, dz: dz / L, d: rq.d };
       const party = !!D.bIdx.at(mx + nx * .9, mz + nz * .9), bays = Math.max(1, Math.round(L / 3.1)), blank = L < 1.9 || party || (k === 'ev' && !face && L < 7 && r() < .3);
       // en alt kat: temel duvarı yüksekse kendiliğinden pencereli bodrum olur; tür elle de seçilir
-      const yer = D.G.at(mx + nx * .5, mz + nz * .5), acikta = base - yer, tip: AltKat | undefined = b.dv?.[i] || (party ? undefined : b.ak), oz = ozelBul(b, i, L), bod = acikta < 1.9 || L < 1.9 || oz ? 0 : tip ? Math.floor((acikta - 1.9) / fh) + 1 : acikta >= 2.1 && !party && k !== 'cami' && k !== 'hamam' ? 1 : 0;
+      const yer = D.G.at(mx + nx * .5, mz + nz * .5), acikta = base - yer, tip: AltKat | undefined = b.dv?.[i] || (party ? undefined : b.ak), ozl = ozelBul(b, i, L), oz = ozl[0] || null, bod = acikta < 1.9 || L < 1.9 || oz ? 0 : tip ? Math.floor((acikta - 1.9) / fh) + 1 : acikta >= 2.1 && !party && k !== 'cami' && k !== 'hamam' ? 1 : 0;
       const X = dx / L, Z = dz / L, yon = Math.atan2(nx, nz), Pu = (u, y) => [ax + X * u, y, az + Z * u];
       /** Duvarın [ua,ub] arasını örer. t: caddeden bakınca soldan sağa göz türleri; yo: parçaların bastığı yükseklik */
       const orgu = (ua: number, ub: number, y0: number, y1: number, t: number[], o: { kat?: number; c?: number[]; alt?: number; yo?: number; no?: number; sy?: number } = {}) => {
@@ -85,8 +85,13 @@ function hucreKur(D: Dunya, blds, F, roofT, mal, ozel) {
         const y0 = base + f * fh, y1 = y0 + fh, sh = b.d && f === 0 && face && L > 3.2, c = f === 0 && b.f > 2 && !sh ? accent : tint, alt = f === 0 ? .82 : .97;
         if (f === 0 && tip && !oz && L > .8) { altKat(bod ? 'pencere' : tip, y0, 0); continue; }
         // özel vitrinin yeri duvarda boş bırakılır (açıklık 2,95 m yüksek)
-        if (oz && f === 0) { for (const [u, w] of [[0, oz.u0], [oz.u1, L]]) if (w - u > .05) orgu(u, w, y0, y1, blank || w - u < 1.9 ? [0] : sh ? dukkan(w - u, false) : pen(w - u, 0), { c, alt }); if (fh > 2.96) orgu(oz.u0, oz.u1, y0 + 2.95, y1, [0], { c }); continue; }
-        if (oz && OZEL[oz.tur].ust) { orgu(0, L, y0, y1, [0]); continue; }
+        if (oz && f === 0) { for (const [u, w] of [...ozl.map((o, q) => [q ? ozl[q - 1].u1 : 0, o.u0]), [ozl[ozl.length - 1].u1, L]]) if (w - u > .05) orgu(u, w, y0, y1, blank || w - u < 1.9 ? [0] : sh ? dukkan(w - u, false) : pen(w - u, 0), { c, alt }); if (fh > 2.96) for (const o of ozl) orgu(o.u0, o.u1, y0 + 2.95, y1, [0], { c }); continue; }
+        // üst katlarını da vitrinin çizdiği parçalar: duvar, vitrinin pencere ve balkon boşlukları açık kalacak biçimde örülür
+        if (ozl.some(o => OZEL[o.tur].ust)) {
+          let u = 0; const ara = (w: number) => { if (w - u > .02) orgu(u, w, y0, y1, blank || w - u < 1.9 ? [0] : pen(w - u, f), { c, alt, no: f }); }, sy = fh / 2.95;
+          for (const o of ozl) { if (!OZEL[o.tur].ust) continue; ara(o.u0); u = o.u0; for (const [x0, x1, h0, h1] of bosluk(o.tur, f).slice().reverse()) { const a = o.u1 - x1, e = o.u1 - x0; orgu(u, a, y0, y1, [0], { c, alt }); orgu(a, e, y0, y0 + h0 * sy, [0], { c, alt, yo: y0, sy }); orgu(a, e, y0 + h1 * sy, y1, [0], { c, alt, yo: y0, sy }); u = e; } orgu(u, o.u1, y0, y1, [0], { c, alt }); u = o.u1; }
+          ara(L); continue;
+        }
         const giris = (uk: number) => { const x = ax + X * uk, z = az + Z * uk, yz = D.G.at(x + nx * .5, z + nz * .5); if (!D.bIdx.at(x + nx * 2.4, z + nz * 2.4)) kapi = [x, Math.min(Math.max(y0, yz + .02), y1 - 2.2), z, yon, yz]; };
         if (hatil) { hat(y0, y1, (tB + f) % 4); if (f === 0 && i === fr[3] && !party && L > 8) giris(L / 2); continue; }
         // caddeye bakan ana duvarda giriş kapısı
@@ -109,7 +114,7 @@ function hucreKur(D: Dunya, blds, F, roofT, mal, ozel) {
         }
       }
       if (par) { orgu(0, L, top, top + par, [0]); quad(G.plain, [bx, top, bz], [ax, top, az], [ax, top + par, az], [bx, top + par, bz], [-nx, 0, -nz], [0, 0, L / 4, .2], mulc(tint, .8)); }
-      const elle = tip === 'dukkan' && !oz && L > 1.9 && !hatil, genel = elle || !!b.d && !!face && !party && L > 3.2 && (!tip || !!oz), yt = elle ? tb : base; if (genel || oz) shops.push({ x: mx, z: mz, ax, az, nx, nz, dx: dx / L, dz: dz / L, L, y: yt + Math.min(2.3, fh - .62), taban: yt, s: b.s + i, i, key: b.key!, ds: b.ds || {}, genel, oz, kat: b.f, fh });
+      const elle = tip === 'dukkan' && !oz && L > 1.9 && !hatil, genel = elle || !!b.d && !!face && !party && L > 3.2 && (!tip || !!oz), yt = elle ? tb : base; if (genel || oz) { const d: Duvar = { x: mx, z: mz, ax, az, nx, nz, dx: dx / L, dz: dz / L, L, y: yt + Math.min(2.3, fh - .62), taban: yt, s: b.s + i, i, key: b.key!, ds: b.ds || {}, genel, oz, ozl, kat: b.f, fh }; shops.push(d); for (const o of ozl.slice(1)) shops.push({ ...d, genel: false, oz: o }); }
     }
     // çatı
     if (hip) {

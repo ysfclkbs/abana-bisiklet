@@ -6,14 +6,17 @@ import { clamp } from './geo';
 import { celikbas } from './celikbas';
 import { kahve, kahveyan } from './kahve';
 import { carsi, sira, yorganci } from './carsi';
+import { bufe, yufka, karsi } from './cadde';
 import type { Dunya, DukkanKaydi } from './tipler';
 import { ozelKaydi, yazisi, type Duvar, type OzelTur } from './tabela';
 // Yerel eksenler: x = caddeden bakınca sağ, y = yukarı (0 = dükkân zemini), z = caddeye doğru
-export interface Vitrin { g: T.Group; mallar: { g: T.Object3D; x: number; z: number }[]; kutular: number[][]; x0: number; x1: number; sag: number | null; derin: (yolaKadar: number) => number; yuk: number; yaya: number; yaz?: (d: DukkanKaydi, oku: (q: number) => string) => void; ust?: (kat: number, fh: number) => void; }
-const KUR: Record<OzelTur, () => Vitrin> = { celikbas, kahve, kahveyan, carsi, sira, yorganci }, hazir: Partial<Record<OzelTur, Vitrin>> = {}; let beton: T.Material | null = null;
+/** önünde duran araç: x'i, rengi (esya.ts renk sırası), ticari mi, ters yöne mi bakar */
+export interface Park { x: number; renk: number; ticari?: boolean; ters?: boolean; }
+export interface Vitrin { g: T.Group; mallar: { g: T.Object3D; x: number; z: number }[]; kutular: number[][]; x0: number; x1: number; sag: number | null; derin: (yolaKadar: number) => number; yuk: number; yaya: number; park?: Park[]; yaz?: (d: DukkanKaydi, oku: (q: number) => string) => void; ust?: (kat: number, fh: number) => void; }
+const KUR: Record<OzelTur, () => Vitrin> = { celikbas, kahve, kahveyan, carsi, sira, yorganci, bufe, yufka, karsi }, hazir: Partial<Record<OzelTur, Vitrin>> = {}; let beton: T.Material | null = null;
 const betonM = () => beton ||= new T.MeshStandardMaterial({ map: tex(canvas(256, 256, c => { c.fillStyle = '#b9b5ab'; c.fillRect(0, 0, 256, 256); let h = 9; const r = () => (h = Math.imul(h, 48271) & 0x7fffffff) / 0x7fffffff; for (let i = 0; i < 2600; i++) { const l = 150 + r() * 70; c.fillStyle = `rgba(${l},${l - 3},${l - 10},.35)`; const s = 1 + r() * 5; c.fillRect(r() * 256, r() * 256, s, s); } c.strokeStyle = 'rgba(80,76,68,.5)'; c.lineWidth = 2; c.strokeRect(0, 0, 256, 256); })), roughness: .93, side: T.DoubleSide });
 
-export interface Bolge { s: Duvar; boy: number; u0: number; yaya: number; on: number; }
+export interface Bolge { s: Duvar; boy: number; u0: number; yaya: number; on: number; park: number[][]; }
 export function vitrin(D: Dunya, s: Duvar): { grp: T.Group; zemin: T.Mesh; bolge: Bolge } {
   const v = hazir[s.oz!.tur] ||= KUR[s.oz!.tur](), X = [-s.dx, -s.dz], u = v.sag ?? s.L, ox = s.ax + s.dx * u, oz = s.az + s.dz * u, dun = (x: number, z: number): [number, number] => [ox + X[0] * x + s.nx * z, oz + X[1] * x + s.nz * z];
   v.yaz?.(ozelKaydi(s), q => yazisi(s, q)); v.ust?.(s.kat, s.fh); v.g.matrixAutoUpdate = false; v.g.matrix.makeBasis(new T.Vector3(X[0], 0, X[1]), new T.Vector3(0, 1, 0), new T.Vector3(s.nx, 0, s.nz)).setPosition(ox, s.taban, oz); v.g.matrixWorldNeedsUpdate = true;
@@ -22,7 +25,9 @@ export function vitrin(D: Dunya, s: Duvar): { grp: T.Group; zemin: T.Mesh; bolge
   const g = new Geo, nx = Math.ceil((v.x1 - v.x0) / .5), nz = Math.max(3, Math.ceil(der / .5)), en = v.x1 - v.x0; for (let j = 0; j <= nz + 1; j++) for (let i = 0; i <= nx; i++) { const x = v.x0 + en * i / nx, z = der * Math.min(j, nz) / nz, [a, b] = dun(x, z), dik = j > nz; g.v(a, yer(x, z) - (dik ? .3 : 0), b, 0, 1, 0, x / 1.6, (z + (dik ? .3 : 0)) / 1.6); } for (let j = 0; j <= nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; g.q(a, a + nx + 1, a + nx + 2, a + 1); }
   const zemin = new T.Mesh(g.build(), betonM()); zemin.receiveShadow = true;
   for (const [x0, x1, z0, z1, h] of v.kutular) D.bSeg.addLine([dun(x0, z0), dun(x1, z0), dun(x1, z1), dun(x0, z1)].flat(), { solid: 1, arac: 1, top: s.taban + h }, true);
-  return { grp: v.g, zemin, bolge: { s, u0: s.oz!.u0, boy: s.oz!.u1 - s.oz!.u0, on: Math.min(6.5, q ? (q.x - mx) * s.nx + (q.z - mz) * s.nz : 6.5), yaya: Math.max(v.yaya, der < v.yaya ? der + .4 : 0) } };
+  // araçlar kaldırıma hafifçe çıkar: geçen trafik değmez
+  const park = (v.park || []).flatMap(a => { const [x, z] = dun(a.x, 0), y = D.roadIdx.near(x + s.nx * 2, z + s.nz * 2, 22, q => q.r.w >= 4.5); if (!y) return []; const h = Math.atan2(y.dx, y.dz), e = y.ref.r.w / 2 - .28, d = Math.hypot(x - y.x, z - y.z) || 1; return [[y.x + (x - y.x) / d * e, y.z + (z - y.z) / d * e, h + (a.ters ? Math.PI : 0), a.renk, a.ticari ? 1 : 0]]; });
+  return { grp: v.g, zemin, bolge: { park, s, u0: s.oz!.u0, boy: s.oz!.u1 - s.oz!.u0, on: Math.min(6.5, q ? (q.x - mx) * s.nx + (q.z - mz) * s.nz : 6.5), yaya: Math.max(v.yaya, der < v.yaya ? der + .4 : 0) } };
 }
 const uv = (b: Bolge, x: number, z: number) => { const dx = x - b.s.ax, dz = z - b.s.az; return [dx * b.s.dx + dz * b.s.dz - b.u0, dx * b.s.nx + dz * b.s.nz]; };
 // vitrinin önünde park etmiş araba ya da lamba durmasın

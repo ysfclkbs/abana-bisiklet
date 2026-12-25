@@ -57,7 +57,7 @@ async function kur() {
   await adim(48, 'Yollar döşeniyor'); await yolYukle(); const yollar = buildRoads(scene, D);
   await adim(60, 'Binalar örülüyor'); await Promise.all([cepheYukle(), parcaYukle('yapi')]); const bina = await buildBuildings(scene, D);
   await adim(72, 'Ağaçlar dikiliyor'); await Promise.all([agacYukle(), citYukle(), parcaYukle('doga')]); const agac = buildTrees(scene, D, ren, U), ot = buildGrass(scene, D, U); if (D.degisen) agac.maske(D.degisen.kutu, agacTest(D));
-  await adim(86, 'Sahil hazırlanıyor'); await Promise.all([torosYukle(), kalabalikYukle(), parcaYukle('esya', 'araba', 'meydan', 'guvercin', 'dukkan')]); const meydan = buildMeydan(scene, D, U), esya = buildProps(scene, D, U, bina), citler = buildCitler(scene, D, { uSun: U.uSun, uDir: agac.light.uDir }), meydancik = buildMeydancik(scene, D);
+  await adim(86, 'Sahil hazırlanıyor'); await Promise.all([torosYukle(), kalabalikYukle(), parcaYukle('esya', 'araba', 'meydan', 'guvercin', 'dukkan', 'cadde')]); const meydan = buildMeydan(scene, D, U), esya = buildProps(scene, D, U, bina), citler = buildCitler(scene, D, { uSun: U.uSun, uDir: agac.light.uDir }), meydancik = buildMeydancik(scene, D);
   await bisikletYukle();
   const bis = buildBike(scene), sur = new Ride(D, agac), yaya = new Yaya(D, agac), arac = esya.arac, toros = esya.toros; arac.agac = agac;
   // oyuncunun hâli: bin: sürüyor, in: iniyor, yaya: yürüyor, yak: binmek için bisiklete gidiyor, cik: biniyor

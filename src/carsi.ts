@@ -12,7 +12,7 @@ const YUK = .172, YAZIT = '"Barlow Condensed","Arial Narrow",Arial';
 type Ciz = (c: CanvasRenderingContext2D, w: number, h: number, yazi: string) => void;
 
 // ortak kurucu: katı parçalar, içerisi, camlar, yazılı levhalar ve malların toplandığı tezgâh
-function tezgah() {
+export function tezgah() {
   const g = new T.Group(), mallar: Vitrin['mallar'] = [], ic: any[] = [], vm = std({ vertexColors: true, side: T.DoubleSide }), mt = std({ vertexColors: true, roughness: .45, metalness: .35 }), cam = camM(), yz: { q: number; yap: (s: string) => void; son: string }[] = [];
   const ek = (geo: T.BufferGeometry, m: T.Material | T.Material[], golge = true, hd: T.Object3D = g) => { const q = new T.Mesh(geo, m); q.castShadow = golge; q.receiveShadow = true; hd.add(q); return q; };
   const koy = (x: number, z: number, l: any[], m: T.Material = vm) => { const k = new T.Group(); ek(merge(l), m, true, k); g.add(k); mallar.push({ g: k, x, z }); };
@@ -33,7 +33,7 @@ function tezgah() {
   return { g, mallar, ic, vm, mt, ek, koy, pencere, oda, levha,
     bitir(): Pick<Vitrin, 'g' | 'mallar' | 'yaz'> { ek(merge(ic), new T.MeshBasicMaterial({ vertexColors: true, color: 0x8a8378 }), false); return { g, mallar, yaz(_, oku) { for (const y of yz) { const s = oku(y.q); if (s !== y.son) { y.son = s; y.yap(s); } } } }; } };
 }
-const ortala = (c: CanvasRenderingContext2D, s: string, x: number, y: number, px: number, en: number, renk: string, kal = 800) => { c.font = `${kal} ${px}px ${YAZIT}`; c.fillStyle = renk; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y, en); };
+export const ortala = (c: CanvasRenderingContext2D, s: string, x: number, y: number, px: number, en: number, renk: string, kal = 800) => { c.font = `${kal} ${px}px ${YAZIT}`; c.fillStyle = renk; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y, en); };
 
 /* ---- uzun bina: eczane, manav, kafe ve üst katlar ---- */
 export function carsi(): Vitrin {
