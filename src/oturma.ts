@@ -8,6 +8,8 @@ import type { Insan, Surus } from './insan';
 export interface Oturak { x: number; y: number; z: number; h: number; }
 /** Vitrinler kurulurken doldurulur (ozel.ts) */
 export const oturaklar: Oturak[] = [];
+/** kıraathanenin içindeki çay ocağı: çay sesi buradan gelir (ozel.ts doldurur) */
+export const ocak = { x: 0, z: 0 };
 /** oturma süresi (sn) ve ayakta durulan yerin sandalyeye uzaklığı (m) */
 export const OTURMA = 1.3, ONUNDE = .34;
 export const onu = (o: Oturak) => ({ x: o.x + Math.sin(o.h) * ONUNDE, z: o.z + Math.cos(o.h) * ONUNDE, h: o.h });

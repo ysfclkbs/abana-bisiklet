@@ -28,7 +28,7 @@ import { buildCitler, citYukle } from './cit';
 import { agacYukle } from './yaprak';
 import { Cevrimici, adTemizle } from './cevrimici';
 import { filmKur, SURE } from './film';
-import { ATMA, CAKIS, elDizde, onu, oturaklar, oturCiz, OTURMA, Sigara, SON } from './oturma';
+import { ATMA, CAKIS, elDizde, ocak, onu, oturaklar, oturCiz, OTURMA, Sigara, SON } from './oturma';
 import type { Poz } from './film';
 type N3 = [number, number, number];
 declare global { interface Window { DURATION: number; renderAt: (t: number) => void; __oyun: any; __kam: any; } }
@@ -175,10 +175,10 @@ async function kur() {
   const alY = () => ({ x: yaya.x, y: yaya.y, z: yaya.z, h: yaya.h, v: yaya.v, adimV: yaya.adimV, faz: yaya.faz, bak: yaya.bak, gec, ou, sg }); let onceY = alY(), gorY = alY();
   const alA = () => ({ ...arac.durus(), v: arac.v, gaz: arac.gaz, vitT: arac.vitT, ag }); let onceA = alA(), gorA = alA();
   // çizilen oyuncu: bisikletteyken bisiklet, yürürken yaya, inip binerken ikisinin arası
-  const ben = (): Poz & { yaya: boolean; arac: boolean; koltuk?: number; ix?: number; iz?: number; bx: number; bz: number; bh: number; otur?: number } => {
+  const ben = (): Poz & { yaya: boolean; arac: boolean; koltuk?: number; ix?: number; iz?: number; bx: number; bz: number; bh: number; otur?: number; cay?: boolean } => {
     if (arabada()) { const e = smooth(.2, .75, gorA.ag), a = gorA, y = gorY; return { ...gor, x: lerp(y.x, a.x, e), y: lerp(y.y, a.y, e), z: lerp(y.z, a.z, e), h: a.h, v: hal === 'toros' ? a.v : 0, pitch: a.pitch, lean: 0, steer: a.steer, pedaling: false, yaya: hal === 'tin' || koltuk > 0, arac: hal !== 'tin' && !koltuk, koltuk: hal === 'tin' ? 0 : koltuk, ...(hal === 'tin' ? { ix: yaya.x, iz: yaya.z } : { ix: a.x, iz: a.z }), bx: gor.x, bz: gor.z, bh: gor.h }; }
     const e = hal === 'bin' ? 0 : yayan() ? 1 : smooth(0, 1, gorY.gec), g = gor, y = gorY, o: ReturnType<typeof ben> = { ...g, yaya: hal === 'in' || yayan(), arac: false, bx: g.x, bz: g.z, bh: g.h }; if (!e) return o;
-    o.x = lerp(g.x, y.x, e); o.y = lerp(g.y, y.y, e); o.z = lerp(g.z, y.z, e); if (yayan()) { o.h = y.h; o.v = y.v; o.pitch = o.lean = o.steer = 0; } if (hal === 'otur' && !(kalkiyor && sg < 0)) o.otur = (sira + 1) / 10 + (sg >= 0 && sg < ATMA ? .5 : 0); return o;
+    o.x = lerp(g.x, y.x, e); o.y = lerp(g.y, y.y, e); o.z = lerp(g.z, y.z, e); if (yayan()) { o.h = y.h; o.v = y.v; o.pitch = o.lean = o.steer = 0; } if (hal === 'otur' && !(kalkiyor && sg < 0)) o.otur = (sira + 1) / 10 + (sg >= 0 && sg < ATMA ? .5 : 0); if (cayBek > 27) o.cay = true; return o;
   };
   const esitle = () => { once_ = al(); gor = al(); onceY = gorY = alY(); onceA = gorA = alA(); }, araDeger = (a: number) => { const s = al(), o = { ...s }; for (const k of ALAN) o[k] = lerp(once_[k], s[k], a); o.h = once_.h + Math.atan2(Math.sin(s.h - once_.h), Math.cos(s.h - once_.h)) * a; gor = o; const y = alY(), n = { ...y }; for (const k of ['x', 'y', 'z', 'v', 'adimV', 'gec'] as const) n[k] = lerp(onceY[k], y[k], a); for (const k of ['h', 'bak'] as const) n[k] = onceY[k] + Math.atan2(Math.sin(y[k] - onceY[k]), Math.cos(y[k] - onceY[k])) * a; n.ou = lerp(onceY.ou, y.ou, a); n.sg = Math.abs(y.sg - onceY.sg) > .1 || onceY.sg < 0 ? y.sg : lerp(onceY.sg, y.sg, a); n.faz = y.faz < onceY.faz ? y.faz : lerp(onceY.faz, y.faz, a); gorY = n; const c = alA(); gorA = { ...araDurus(onceA, c, a) as typeof c, v: lerp(onceA.v, c.v, a), gaz: lerp(onceA.gaz, c.gaz, a), vitT: c.vitT, ag: lerp(onceA.ag, c.ag, a) }; };
   // arabadayken: arkadan, yandan, sürücü gözünden, kuşbakışı. Binip inerken yaya kamerasından buna geçer
@@ -224,7 +224,9 @@ async function kur() {
     const a = hal === 'otur' && ou >= 1 && !kalkiyor, c = Math.ceil(cayBek), icer = sg >= 0 && sg < SON, m = a ? [icer, atilacak || sg >= ATMA, c].join() : '-'; document.body.classList.toggle('oturan', hal === 'otur'); if (m === oturM) return; oturM = m; $('otur').hidden = !a; if (!a) return;
     $('bsig').lastChild.textContent = icer ? 'Sigarayı at' : 'Sigara yak'; $('bsig').disabled = icer && (atilacak || sg >= ATMA); $('bcay').lastChild.textContent = c ? `Çay söyle (${c})` : 'Çay söyle'; $('bcay').disabled = c > 0;
   }
-  const sigaraTus = () => { if (hal !== 'otur' || ou < 1 || kalkiyor) return; if (sg < 0 || sg >= SON) { sg = yan = 0; atilacak = false; } else atilacak = true; }, cayTus = () => { if (hal !== 'otur' || ou < 1 || kalkiyor || cayBek > 0) return; cayBek = 30; ses.caySoyle(); };
+  const sigaraTus = () => { if (hal !== 'otur' || ou < 1 || kalkiyor) return; if (sg < 0 || sg >= SON) { sg = yan = 0; atilacak = false; } else atilacak = true; }, cayTus = () => { if (hal !== 'otur' || ou < 1 || kalkiyor || cayBek > 0) return; cayBek = 30; cayCal(); };
+  // çay sesi içerideki ocaktan gelir: uzaklığı ve yönü kameraya göredir; öteki oyuncular söyleyince de çalar. Biri söyleyince herkes 5 sn bekler; ikisi aynı anda bastıysa yalnız ilki çalar
+  let cayS = -1e9; const cayCal = () => { const n = performance.now(); if (!oturaklar.length || n - cayS < 3500) return; cayS = n; const e = cam.matrixWorld.elements, x = ocak.x - cam.position.x, z = ocak.z - cam.position.z, d = Math.hypot(x, z); ses.caySoyle(d, (x * e[0] + z * e[2]) / Math.max(4, d)); }; cev.cay = () => { cayBek = Math.max(cayBek, 5); cayCal(); };
   function ipucu() { const m = hal === 'bin' ? inecek ? 'Duruyor' : dur > .5 ? 'Bisikletten in' : '' : hal === 'toros' ? inecek ? koltuk ? 'Durunca ineceksin' : 'Duruyor' : dur > .4 ? 'Arabadan in' : '' : hal === 'yaya' ? torosYakin() ? cev.dolu(0) && gidiyor() || koltukSec() < 0 ? '' : 'Arabaya bin' : oturakYakin() >= 0 ? 'Otur' : uzaklik() < BIN_UZAK ? 'Bisiklete bin' : '' : hal === 'otur' ? kalkiyor || ou < 1 ? '' : 'Kalk' : ''; oturDugme(); document.body.classList.toggle('arac', arabada()); document.body.classList.toggle('yolcu', arabada() && koltuk > 0); if (m === ipM) return; ipM = m; $('ipucu').hidden = !m; if (m) $('ipucuy').textContent = m; document.body.classList.toggle('yaya', hal !== 'bin' && !arabada()); }
   function adimAt() {
     adimNo++; once_ = al(); onceY = alY(); onceA = alA(); if (!oyun || acik() || duz.acik) return; const dt = ADIM;

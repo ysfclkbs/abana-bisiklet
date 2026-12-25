@@ -11,7 +11,7 @@ import type { Dunya } from './tipler';
 import { ATMA, elDizde, oturaklar, oturCiz, OTURMA, Sigara, SON } from './oturma';
 interface Kare { t: number; x: number; z: number; h: number; v: number; st: number; ln: number; pe: number; bis: { x: number; z: number; h: number } | null; /** Toros'u sürüyor */ ar: boolean; /** yolcuysa koltuğu (1–3), değilse 0 */ ko: number; }
 interface Oyuncu { ad: string; k: Kare[]; x: number; z: number; y: number; h: number; yol: number; bis: any; et: HTMLElement | null; soz: string; sozT: number; dur: number; faz: number; gec: number; bi: { x: number; z: number; h: number }; ag: number; /** sürdüğü araba */ to: Arac | null; /** yolcu olduğu araba ve koltuğu */ ic: Arac | null; kol: number; uid: string; /** ağdan gelen son yer */ px: number; pz: number; bek: number; /** oturduğu sandalye, oturma payı, sigaranın ve yanmanın süresi */ sira: number; ou: number; sg: number; yan: number; icer: boolean; sig: Sigara | null; }
-interface Ben { x: number; y: number; z: number; h: number; v: number; steer: number; lean: number; pedaling: boolean; yaya?: boolean; arac?: boolean; koltuk?: number; /** sandalyedeyse (sıra + 1) / 10, sigara içiyorsa + 0,5 */ otur?: number; ix?: number; iz?: number; bx?: number; bz?: number; bh?: number; }
+interface Ben { x: number; y: number; z: number; h: number; v: number; steer: number; lean: number; pedaling: boolean; yaya?: boolean; arac?: boolean; koltuk?: number; /** sandalyedeyse (sıra + 1) / 10, sigara içiyorsa + 0,5 */ otur?: number; /** az önce çay söyledi */ cay?: boolean; ix?: number; iz?: number; bx?: number; bz?: number; bh?: number; }
 const $ = (i: string): any => document.getElementById(i), RENK = ['#1f6fa8', '#e0952b', '#2f7f6a', '#8d3f8c', '#d8432f', '#3a3f45', '#6b8e23', '#c2557a'], YAKIN = 45, EN_COK = 14, GECIKME = .32, SURE = 5;
 const ozet = (s: string) => { let h = 7; for (const c of s) h = Math.imul(h, 31) + c.charCodeAt(0) >>> 0; return h; };
 export const adTemizle = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
@@ -20,6 +20,8 @@ export class Cevrimici {
   private l = new Map<string, Oyuncu>(); private bos: any[] = []; private tas: Tasima | null = null; private t = 0; private sonP = ''; private sonT = 0; private benim = { soz: '', sozT: -99, et: null as HTMLElement | null }; private sessiz = new Set<string>(); private v = new T.Vector3(); private okunmadi = 0; private gonderT = -9; private enYakin = 1e9;
   /** Oyuncunun hâli, her adımda ana döngüden gelir: Toros'u sürüyor (binip inerken de), Toros'un içinde */
   sofor = false; icimde = false;
+  /** Öteki oyunculardan biri çay söyledi */
+  cay: () => void = () => 0; private cayT = new Map<string, number>();
   readonly acik: boolean; readonly yerel: boolean; private emulator: boolean;
   constructor(private scene: T.Scene, private D: Dunya, private arac: Arac) {
     const ev = /^(localhost|127\.|\[::1\])/.test(location.hostname); this.emulator = ev && new URLSearchParams(location.search).has('emulator'); this.yerel = !AYAR && !this.emulator; this.acik = !this.yerel || (ev && 'BroadcastChannel' in window);
@@ -38,13 +40,14 @@ export class Cevrimici {
   }
 
   /* ---- ağ ---- */
-  // yedi sayı: x, z, yön, hız, direksiyon, yatış, pedal. Yayayken pedal 2, Toros'u sürerken 3 olur; ardından bırakılan bisikletin x, z ve yönü gelir. Toros'ta yolcuyken pedal 2'dir, direksiyonun yerinde koltuk numarası (1–3) durur: eski sürümler onu yaya görür. Yayayken yatışın yerinde oturduğu sandalye durur (bkz. Ben.otur)
-  private paket(b: Ben) { const y2 = (h: number) => Math.atan2(Math.sin(h), Math.cos(h)).toFixed(2); if (b.arac) return [(b.ix ?? b.x).toFixed(2), (b.iz ?? b.z).toFixed(2), y2(b.h), b.v.toFixed(1), b.steer.toFixed(2), 0, 3, b.bx!.toFixed(1), b.bz!.toFixed(1), y2(b.bh!)].join(','); if (b.yaya) return [(b.ix ?? b.x).toFixed(2), (b.iz ?? b.z).toFixed(2), y2(b.h), b.koltuk ? 0 : Math.abs(b.v).toFixed(1), b.koltuk || 0, b.otur ? b.otur.toFixed(1) : 0, 2, b.bx!.toFixed(2), b.bz!.toFixed(2), y2(b.bh!)].join(','); return [b.x.toFixed(2), b.z.toFixed(2), (Math.atan2(Math.sin(b.h), Math.cos(b.h))).toFixed(2), b.v.toFixed(1), b.steer.toFixed(2), b.lean.toFixed(2), b.pedaling ? 1 : 0].join(','); }
+  // yedi sayı: x, z, yön, hız, direksiyon, yatış, pedal. Yayayken pedal 2, Toros'u sürerken 3 olur; ardından bırakılan bisikletin x, z ve yönü gelir. Toros'ta yolcuyken pedal 2'dir, direksiyonun yerinde koltuk numarası (1–3) durur: eski sürümler onu yaya görür. Yayayken yatışın yerinde oturduğu sandalye durur (bkz. Ben.otur); çay söyleyince birkaç saniye direksiyonun yerinde 0,5 durur
+  private paket(b: Ben) { const y2 = (h: number) => Math.atan2(Math.sin(h), Math.cos(h)).toFixed(2); if (b.arac) return [(b.ix ?? b.x).toFixed(2), (b.iz ?? b.z).toFixed(2), y2(b.h), b.v.toFixed(1), b.steer.toFixed(2), 0, 3, b.bx!.toFixed(1), b.bz!.toFixed(1), y2(b.bh!)].join(','); if (b.yaya) return [(b.ix ?? b.x).toFixed(2), (b.iz ?? b.z).toFixed(2), y2(b.h), b.koltuk ? 0 : Math.abs(b.v).toFixed(1), b.koltuk || (b.cay ? .5 : 0), b.otur ? b.otur.toFixed(1) : 0, 2, b.bx!.toFixed(2), b.bz!.toFixed(2), y2(b.bh!)].join(','); return [b.x.toFixed(2), b.z.toFixed(2), (Math.atan2(Math.sin(b.h), Math.cos(b.h))).toFixed(2), b.v.toFixed(1), b.steer.toFixed(2), b.lean.toFixed(2), b.pedaling ? 1 : 0].join(','); }
   private oyuncu(u: string, d: { ad: string; p: string } | null) {
     let o = this.l.get(u); if (!d) { if (o) { this.birak(o); o.et?.remove(); this.l.delete(u); this.sayi(); } return; }
     const n = String(d.p || '').split(',').map(Number); if (n.length !== (n[6] === 2 || n[6] === 3 ? 10 : 7) || n.some(q => !Number.isFinite(q))) return; const k: Kare = { t: this.t, x: n[0], z: n[1], h: n[2], v: clamp(n[3], -6, 30), st: clamp(n[4], -1, 1), ln: clamp(n[5], -1, 1), pe: n[6] === 1 ? 1 : 0, bis: n[6] >= 2 ? { x: n[7], z: n[8], h: n[9] } : null, ar: n[6] === 3, ko: n[6] === 2 && [1, 2, 3].includes(n[4]) ? n[4] : 0 };
     if (!o) { this.l.set(u, o = { ad: String(d.ad).slice(0, 16), k: [], x: k.x, z: k.z, y: this.D.surface(k.x, k.z), h: k.h, yol: 0, bis: null, et: null, soz: '', sozT: -99, dur: 9, faz: 0, gec: k.bis ? 1 : 0, bi: k.bis || { x: k.x, z: k.z, h: k.h }, ag: k.ar || k.ko ? 1 : 0, to: null, ic: null, kol: k.ko, uid: u, px: k.x, pz: k.z, bek: 0, sira: 0, ou: 0, sg: -1, yan: 0, icer: false, sig: null }); this.sayi(); }
-    const s = o.k[o.k.length - 1]; if (s && Math.hypot(s.x - k.x, s.z - k.z) > 30) o.k = []; // ışınlanma
+    const s = o.k[o.k.length - 1], cay = (q?: Kare) => !!q && !!q.bis && !q.ar && q.st === .5; if (s && cay(k) && !cay(s) && !this.sessiz.has(u) && performance.now() - (this.cayT.get(u) ?? -1e9) > 20000) { this.cayT.set(u, performance.now()); this.cay(); }
+    if (s && Math.hypot(s.x - k.x, s.z - k.z) > 30) o.k = []; // ışınlanma
     else if (s && k.t - s.t > .6 && Math.abs(s.v) < .3) o.k.push({ ...s, t: k.t - .2 }); o.k.push(k); if (o.k.length > 12) o.k.shift();
   }
 

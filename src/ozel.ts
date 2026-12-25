@@ -8,12 +8,12 @@ import { kahve, kahveyan } from './kahve';
 import { carsi, sira, yorganci } from './carsi';
 import { bufe, yufka, karsi } from './cadde';
 import type { Dunya, DukkanKaydi } from './tipler';
-import { oturaklar } from './oturma';
+import { ocak, oturaklar } from './oturma';
 import { ozelKaydi, yazisi, type Duvar, type OzelTur } from './tabela';
 // Yerel eksenler: x = caddeden bakınca sağ, y = yukarı (0 = dükkân zemini), z = caddeye doğru
 /** önünde duran araç: x'i, rengi (esya.ts renk sırası), ticari mi, ters yöne mi bakar */
 export interface Park { x: number; renk: number; ticari?: boolean; ters?: boolean; }
-export interface Vitrin { g: T.Group; mallar: { g: T.Object3D; x: number; z: number }[]; kutular: number[][]; x0: number; x1: number; sag: number | null; derin: (yolaKadar: number) => number; yuk: number; yaya: number; park?: Park[]; /** oturulabilen sandalyeler */ oturak?: [number, number][]; yaz?: (d: DukkanKaydi, oku: (q: number) => string) => void; ust?: (kat: number, fh: number) => void; }
+export interface Vitrin { g: T.Group; mallar: { g: T.Object3D; x: number; z: number }[]; kutular: number[][]; x0: number; x1: number; sag: number | null; derin: (yolaKadar: number) => number; yuk: number; yaya: number; park?: Park[]; /** oturulabilen sandalyeler */ oturak?: [number, number][]; /** içerideki çay ocağı */ ocak?: [number, number]; yaz?: (d: DukkanKaydi, oku: (q: number) => string) => void; ust?: (kat: number, fh: number) => void; }
 const KUR: Record<OzelTur, () => Vitrin> = { celikbas, kahve, kahveyan, carsi, sira, yorganci, bufe, yufka, karsi }, hazir: Partial<Record<OzelTur, Vitrin>> = {}; let beton: T.Material | null = null;
 const betonM = () => beton ||= new T.MeshStandardMaterial({ map: tex(canvas(256, 256, c => { c.fillStyle = '#b9b5ab'; c.fillRect(0, 0, 256, 256); let h = 9; const r = () => (h = Math.imul(h, 48271) & 0x7fffffff) / 0x7fffffff; for (let i = 0; i < 2600; i++) { const l = 150 + r() * 70; c.fillStyle = `rgba(${l},${l - 3},${l - 10},.35)`; const s = 1 + r() * 5; c.fillRect(r() * 256, r() * 256, s, s); } c.strokeStyle = 'rgba(80,76,68,.5)'; c.lineWidth = 2; c.strokeRect(0, 0, 256, 256); })), roughness: .93, side: T.DoubleSide });
 
@@ -23,6 +23,7 @@ export function vitrin(D: Dunya, s: Duvar): { grp: T.Group; zemin: T.Mesh; bolge
   v.yaz?.(ozelKaydi(s), q => yazisi(s, q)); v.ust?.(s.kat, s.fh); v.g.matrixAutoUpdate = false; v.g.matrix.makeBasis(new T.Vector3(X[0], 0, X[1]), new T.Vector3(0, 1, 0), new T.Vector3(s.nx, 0, s.nz)).setPosition(ox, s.taban, oz); v.g.matrixWorldNeedsUpdate = true;
   const [mx, mz] = dun((v.x0 + v.x1) / 2, 0), q = D.roadIdx.near(mx + s.nx * 2, mz + s.nz * 2, 22, a => a.r.w >= 4.5), der = v.derin(q ? (q.x - mx) * s.nx + (q.z - mz) * s.nz - q.ref.r.w / 2 : 4), yer = (x: number, z: number) => { const [a, b] = dun(x, z); return D.G.at(a, b) + v.yuk; };
   for (const k of v.mallar) k.g.position.set(k.x, yer(k.x, k.z) - s.taban, k.z);
+  if (v.ocak) { const [a, b] = dun(...v.ocak); ocak.x = a; ocak.z = b; }
   if (v.oturak) oturaklar.splice(0, 9, ...v.oturak.map(([x, z]) => { const [a, b] = dun(x, z); return { x: a, y: yer(x, z), z: b, h: Math.atan2(s.nx, s.nz) }; }));
   const g = new Geo, nx = Math.ceil((v.x1 - v.x0) / .5), nz = Math.max(3, Math.ceil(der / .5)), en = v.x1 - v.x0; for (let j = 0; j <= nz + 1; j++) for (let i = 0; i <= nx; i++) { const x = v.x0 + en * i / nx, z = der * Math.min(j, nz) / nz, [a, b] = dun(x, z), dik = j > nz; g.v(a, yer(x, z) - (dik ? .3 : 0), b, 0, 1, 0, x / 1.6, (z + (dik ? .3 : 0)) / 1.6); } for (let j = 0; j <= nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; g.q(a, a + nx + 1, a + nx + 2, a + 1); }
   const zemin = new T.Mesh(g.build(), betonM()); zemin.receiveShadow = true;
