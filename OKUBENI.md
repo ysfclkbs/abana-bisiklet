@@ -57,6 +57,7 @@ Firebase Realtime Database ve anonim giriş kullanır. Proje bilgisi `src/fireba
 - Güvenlik kuralları: `database.rules.json`. Yayınlamak için `firebase deploy --only database --project PROJE_KIMLIGI`.
 - Kuralları denemek: `firebase emulators:exec --project demo-abana --only auth,database "node araclar/kural-dene.mjs"`.
 - Oyunu yerel benzetimle açmak: emülatör çalışırken adresin sonuna `?emulator`.
+- Giriş kaydı: sitede oyuna her girişte ad, IP ve saat `girisler` altına yazılır. Oyuncular okuyamaz; `Girisler.bat` proje sahibinin Firebase oturumuyla listeler. 30 günü dolanlar silinir. Bilgisayardaki oyundan girişler kaydedilmez.
 - Bir iletiyi gönderenin adına dokunmak onu yalnızca sende sessize alır.
 
 ## Film

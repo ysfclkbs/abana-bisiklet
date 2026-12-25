@@ -25,17 +25,18 @@ export class Cevrimici {
   readonly acik: boolean; readonly yerel: boolean; private emulator: boolean;
   constructor(private scene: T.Scene, private D: Dunya, private arac: Arac) {
     const ev = /^(localhost|127\.|\[::1\])/.test(location.hostname); this.emulator = ev && new URLSearchParams(location.search).has('emulator'); this.yerel = !AYAR && !this.emulator; this.acik = !this.yerel || (ev && 'BroadcastChannel' in window);
-    $('sohbet').hidden = $('adkutu').hidden = !this.acik; if (!this.acik) return;
+    $('sohbet').hidden = $('kisiler').hidden = $('adkutu').hidden = !this.acik; $('kayit').hidden = !this.acik || ev; if (!this.acik) return; $('kbas').onclick = () => { const k = $('kisiler').classList.toggle('kapali'); $('kbas').setAttribute('aria-expanded', String(!k)); $('kbas').blur(); };
     $('sform').onsubmit = (e: Event) => { e.preventDefault(); this.yolla(); }; $('syaz').onkeydown = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); $('syaz').blur(); } }; $('sbas').onclick = () => this.panel($('sohbet').classList.contains('kapali'));
     $('sliste').onclick = (e: any) => { const u = e.target.dataset?.uid; if (!u || u === this.tas?.uid) return; const s = !this.sessiz.has(u); s ? this.sessiz.add(u) : this.sessiz.delete(u); for (const q of $('sliste').children) if (q.dataset.kim === u) q.classList.toggle('sessiz', s); this.satir('', e.target.textContent + (s ? ' sessize alındı.' : ' yeniden duyuluyor.'), 'bilgi'); };
-    if (matchMedia('(pointer:coarse),(max-width:760px)').matches) this.panel(false); this.sayi('Bağlanıyor');
+    if (matchMedia('(pointer:coarse),(max-width:760px)').matches) { this.panel(false); $('kisiler').classList.add('kapali'); $('kbas').setAttribute('aria-expanded', 'false'); } this.sayi('Bağlanıyor');
   }
   async baglan(ad: string, ben: Ben) {
-    if (!this.acik || this.tas) return; const p = this.paket(ben), d = {
+    if (!this.acik || this.tas) return; this.adim = ad; const p = this.paket(ben), d = {
       oyuncu: (u: string, o: any) => this.oyuncu(u, o), ileti: (i: any, yeni: boolean) => this.ileti(i, yeni), iletiSil: (id: string) => { for (const q of $('sliste').children) if (q.dataset.id === id) { q.remove(); break; } },
-      durum: (s: string) => { if (s === 'bagli') this.sayi(); else { this.sayi('Bağlantı koptu, yeniden deneniyor'); for (const u of [...this.l.keys()]) this.oyuncu(u, null); } },
+      rekor: (n: number) => { this.rekor = n; this.rekorBak(); },
+      durum: (s: string) => { if (s === 'bagli') this.sayi(); else { this.ping = null; this.yok = 0; this.sayi('Bağlantı koptu, yeniden deneniyor'); for (const u of [...this.l.keys()]) this.oyuncu(u, null); } },
     };
-    try { this.tas = this.yerel ? sekmeAc(ad, p, d) : await firebaseAc(AYAR || { apiKey: 'yerel', projectId: 'demo-abana', appId: 'yerel', databaseURL: 'http://127.0.0.1:9000/?ns=demo-abana-default-rtdb' }, this.emulator, ad, p, d); this.sonP = p; } catch (e) { console.warn('Çevrimiçi olunamadı', e); this.sayi('Çevrimiçi olunamadı'); }
+    try { this.tas = this.yerel ? sekmeAc(ad, p, d) : await firebaseAc(!this.emulator && AYAR || { apiKey: 'yerel', projectId: 'demo-abana', appId: 'yerel', databaseURL: 'http://127.0.0.1:9000/?ns=demo-abana-default-rtdb' }, this.emulator, ad, p, d); this.sonP = p; } catch (e) { console.warn('Çevrimiçi olunamadı', e); this.sayi('Çevrimiçi olunamadı'); }
     if (this.yerel) this.satir('', 'Deneme kipi: yalnızca bu bilgisayardaki sekmeler birbirini görür.', 'bilgi');
   }
 
@@ -52,13 +53,27 @@ export class Cevrimici {
   }
 
   /* ---- sohbet ---- */
-  private sayi(m?: string) { $('sbas').querySelector('span').textContent = m || `${this.l.size + 1} kişi çevrimiçi`; }
+  private adim = ''; private yok = 0; private rekor: number | null = null; private rekorT = 0;
+  // rekor: kalabalık birkaç saniye sürerse yazılır (sayfa yenileyen bir an iki kişi sayılmasın). Herkes aynı anda yazmasın diye kimlik sırasına göre beklenir
+  private rekorBak() {
+    if (this.rekor !== null) { $('krek').textContent = 'Rekor ' + Math.max(this.rekor, 1); $('krek').hidden = false; } const y = this.tas?.rekorYaz; if (!y || this.rekorT || this.rekor === null || this.l.size + 1 <= this.rekor) return;
+    this.rekorT = window.setTimeout(async () => { try { for (let n = this.rekor! + 1; n <= this.l.size + 1; n++) await y(n); } catch { /* başkası önce yazdı ya da bağlantı koptu */ } this.rekorT = 0; }, 5000 + 3000 * [...this.l.keys()].filter(u => u < this.tas!.uid).length);
+  }
+  /** Sunucuya gidiş dönüş süresi (ms); bağlı değilken null */
+  ping: number | null = null;
+  pingOlc() { if (this.yok || !this.tas?.yokla) return; const n = this.yok = performance.now(); this.tas.yokla().then(() => { if (this.yok === n) this.ping = Math.round(performance.now() - n); }, () => { if (this.yok === n) this.ping = null; }).finally(() => { if (this.yok === n) this.yok = 0; }); }
+  // solda çevrimiçi oyuncular: başta ben, sonra ada göre; nokta gömleğinin rengidir. m: bağlı değilken gösterilen durum
+  private sayi(m?: string) {
+    $('sbas').querySelector('span').textContent = m || `${this.l.size + 1} kişi çevrimiçi`; $('ksay').textContent = m ? '–' : this.l.size + 1; const L = $('kliste'); L.replaceChildren(); if (m) { const e = document.createElement('li'); e.textContent = m; L.append(e); return; }
+    const ek = (ad: string, renk: string) => { const e = document.createElement('li'), i = document.createElement('i'), s = document.createElement('span'); i.style.background = renk; s.textContent = ad; e.append(i, s); L.append(e); };
+    ek(this.adim + ' (sen)', '#ffffff'); for (const [u, o] of [...this.l].sort((a, b) => a[1].ad.localeCompare(b[1].ad, 'tr'))) ek(adTemizle(o.ad) || 'Bisikletli', RENK[ozet(u) % RENK.length]); this.rekorBak();
+  }
   panel(ac: boolean) { $('sohbet').classList.toggle('kapali', !ac); $('sbas').setAttribute('aria-expanded', String(ac)); if (ac) { this.okunmadi = 0; $('sbas').classList.remove('yeni'); $('sliste').scrollTop = 1e6; } }
   odak() { if (!this.acik) return false; this.panel(true); $('syaz').focus(); return true; }
   private satir(ad: string, m: string, sinif = '', id = '', uid = '') { const e = document.createElement('p'), L = $('sliste'), alt = L.scrollHeight - L.scrollTop - L.clientHeight < 40; if (sinif) e.className = sinif; if (id) e.dataset.id = id; if (uid) e.dataset.kim = uid; if (ad) { const b = document.createElement(uid === this.tas?.uid ? 'b' : 'button'); b.textContent = ad; b.dataset.uid = uid; if (uid !== this.tas?.uid) b.title = 'Sessize al / aç'; b.style.color = RENK[ozet(uid) % RENK.length]; e.append(b, ' '); } e.append(m); L.append(e); while (L.children.length > 80) L.firstChild.remove(); if (alt) L.scrollTop = 1e6; return e; }
   private ileti(i: { id: string; uid: string; ad: string; m: string }, yeni: boolean) {
     const m = adTemizle(String(i.m)).slice(0, 120), ad = adTemizle(String(i.ad)).slice(0, 16); if (!m || !ad) return; const s = this.sessiz.has(i.uid); this.satir(ad, m, s ? 'sessiz' : '', i.id, i.uid); if (!yeni || s) return;
-    if ($('sohbet').classList.contains('kapali')) { this.okunmadi++; $('sbas').classList.add('yeni'); }
+    if (i.uid !== this.tas?.uid && $('sohbet').classList.contains('kapali')) { this.okunmadi++; $('sbas').classList.add('yeni'); }
     const o: any = i.uid === this.tas?.uid ? this.benim : this.l.get(i.uid); if (o) { o.soz = m; o.sozT = this.t; }
   }
   private async yolla() { const e = $('syaz'), m = adTemizle(e.value).slice(0, 120); if (!m) { e.blur(); return; } if (!this.tas) return void this.satir('', 'Henüz bağlanılmadı.', 'bilgi'); if (this.t - this.gonderT < 1.2) return void this.satir('', 'Biraz yavaş, saniyede bir ileti gönderebilirsin.', 'bilgi'); this.gonderT = this.t; e.value = ''; e.blur(); try { await this.tas.yaz(m); } catch { if (!e.value) e.value = m; this.satir('', 'Gönderilemedi. Bağlantını kontrol edip yeniden dene.', 'bilgi'); } }

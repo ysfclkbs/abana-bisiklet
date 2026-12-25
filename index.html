@@ -20,6 +20,7 @@
   <div id="yuk"><div id="cubuk"><i></i></div><span id="yukm">Sokaklar yükleniyor</span></div>
   <div id="hazir" hidden>
     <label id="adkutu" hidden>Adın<input id="ad" type="text" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
+    <small id="kayit" hidden>Girişte adın, IP adresin ve saat kaydedilir; 30 gün sonra silinir.</small>
     <button id="basla" class="ana">Pedala bas</button><a class="dug" href="?film">10 saniyelik filmi izle</a>
     <dl class="tus">
       <div><dt>W A S D / oklar</dt><dd>sür, dön, frenle; yürü</dd></div>
@@ -49,6 +50,8 @@
     </nav>
   </div>
   <div id="gosterge"><div class="h"><b id="hiz">0</b><span>km/sa</span></div><dl><div><dt>Yol</dt><dd id="yol"></dd></div><div><dt>Rakım</dt><dd id="rakim"></dd></div><div><dt>Eğim</dt><dd id="egim"></dd></div><div><dt>Durak</dt><dd id="say"></dd></div></dl></div>
+  <div id="fps" aria-hidden="true"><span></span><span></span></div>
+  <section id="kisiler" aria-label="Çevrimiçi oyuncular" hidden><button id="kbas" aria-expanded="true" aria-controls="kliste" title="Listeyi aç / kapat"><b>Çevrimiçi</b><span id="ksay"></span><em id="krek" title="Aynı anda en çok bu kadar kişi oynadı" hidden></em></button><ul id="kliste"></ul></section>
   <section id="sohbet" aria-label="Sohbet" hidden><button id="sbas" aria-expanded="true" aria-controls="sic"><b>Sohbet</b><span></span></button><div id="sic"><div id="sliste" role="log" aria-live="polite"></div><form id="sform"><input id="syaz" type="text" maxlength="120" autocomplete="off" placeholder="Yaz ve Enter'a bas" aria-label="İleti" enterkeyhint="send"><button>Gönder</button></form></div></section>
   <div id="otur" hidden><button id="bsig"><kbd>1</kbd><span>Sigara yak</span></button><button id="bcay"><kbd>2</kbd><span>Çay söyle</span></button></div>
   <button id="ipucu" hidden><kbd>F</kbd><span id="ipucuy"></span></button>
@@ -85,6 +88,7 @@
       <div id="eskid" hidden><h3>Eski düzenlemelerin</h3><p>Sitede düzenleme kapandı. Bu tarayıcıda daha önce yaptığın değişiklikleri dosya olarak alabilirsin.</p><button id="eskib">Dosya olarak indir</button></div>
       <h3>Görüntü kalitesi</h3>
       <div class="sec" id="kalite"><button data-q="oto">Otomatik</button><button data-q="0">Düşük</button><button data-q="1">Orta</button><button data-q="2">Yüksek</button></div><p id="kart"></p>
+      <h3>Göstergeler</h3><label class="onay"><input type="checkbox" id="fpsac" checked> FPS ve ping göster</label>
       <div id="gk" hidden>
         <h3>Google anahtarı (isteğe bağlı)</h3>
         <p>Kendi Google Maps Platform anahtarını girersen <b>G</b> tuşu Google'ın 3D karolarını dener. Anahtar yalnızca bu tarayıcıda saklanır. 3D karolar ücretli bir Google hizmetidir, ücretsiz kota aşılırsa Google senden ücret alır.</p>

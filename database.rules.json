@@ -24,6 +24,34 @@
         "$baska": { ".validate": false }
       }
     },
+    "rekor": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('oyuncular').child(auth.uid).exists() && newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1 && newData.val() <= 1000"
+    },
+    "girisler": {
+      "$gun": {
+        ".write": "auth != null && !newData.exists() && (!data.exists() || data.child('s').val() < now - 2592000000)",
+        ".validate": "$gun.matches(/^[0-9]{5}$/)",
+        "s": { ".write": "auth != null && newData.val() === now", ".validate": "newData.val() === now" },
+        "k": {
+          "$u": {
+            "son": { ".write": "auth != null && auth.uid === $u && newData.val() === now && (!data.exists() || data.val() < now - 10000)" },
+            "g": {
+              "$id": {
+                ".write": "auth != null && auth.uid === $u && !data.exists() && newData.exists() && newData.parent().parent().child('son').val() === now",
+                ".validate": "newData.hasChildren(['ad', 'ip', 't'])",
+                "ad": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16" },
+                "ip": { ".validate": "newData.isString() && (newData.val() === 'bilinmiyor' || (newData.val().length <= 45 && newData.val().matches(/^[0-9a-fA-F:.]+$/)))" },
+                "t": { ".validate": "newData.val() === now" },
+                "$baska": { ".validate": false }
+              }
+            },
+            "$baska": { ".validate": false }
+          }
+        },
+        "$baska": { ".validate": false }
+      }
+    },
     "son": {
       "$u": {
         ".write": "auth != null && auth.uid === $u && newData.val() === now"

@@ -291,7 +291,11 @@ async function kur() {
     if (oyun) cev.ciz(t, ben(), cam, !duz.acik && !acik(), km !== 2); ciz(t, gor);
   }
   let agirKare = 0;
+  // sağ üstte kare hızı (yarım saniyelik ortalama) ve ping; menüden kapatılır
+  let gosN = 0, gosT = 0, pingT = 0, fpsAcik = kal('fps') !== '0'; const [fpsY, pingY] = $('fps').children; $('fps').hidden = !fpsAcik; $('fpsac').checked = fpsAcik; $('fpsac').onchange = () => { fpsAcik = $('fpsac').checked; kal('fps', fpsAcik ? '1' : '0'); $('fps').hidden = !fpsAcik; gosN = gosT = 0; };
+  const fpsSay = (ms: number) => { gosN++; const d = ms - gosT; if (d < 500) return; if (gosT && d < 2000) { fpsY.textContent = Math.round(gosN * 1000 / d) + ' fps'; pingY.textContent = (cev.ping ?? '–') + ' ms'; } gosN = 0; gosT = ms; if (ms - pingT > 2000) { pingT = ms; cev.pingOlc(); } };
   function kare(ms: number) {
+    if (oyun && fpsAcik) fpsSay(ms);
     if (boyBekle) { boyBekle = false; if (oto && otk.duzey !== q) { kaliteSec(otk.duzey, true); kal('otoduzey2', otk.duzey); } else boyut(); }
     const ham = Math.max(0, ms - son) / 1000; son = ms; birikim += Math.min(.1, ham); while (birikim >= ADIM) { adimAt(); birikim -= ADIM; } oyunKaresi();
     // kare hızı düşükse çözünürlüğü kademeli ayarla; takılma ve arka plan sayılmaz
