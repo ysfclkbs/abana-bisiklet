@@ -90,7 +90,7 @@ export class Arac {
     if (inp.el) { v -= Math.sign(v) * Math.min(Math.abs(v), 6.5 * dt); frende = true; }
     const s = Math.sign(v), bos = !git && !fr; v -= s * Math.min(Math.abs(v), ((bos ? .9 : .15) + .0016 * v * v + (yol ? dirt ? .4 : 0 : .8)) * dt); if (Math.abs(v) > .25 || git) v -= 9.81 * Math.sin(this.pitch) * (git ? .35 : .6) * dt; if (bos && Math.abs(v) < .25 || inp.el && Math.abs(v) < .1) v = 0; this.v = clamp(v, -GERI, HIZLI + 4);
     // direksiyon: hızlandıkça daralır (yanal ivme sınırı)
-    const a = Math.abs(this.v), en = Math.min(.6, Math.atan(DINGIL * 6.2 / Math.max(1, a * a))), hedef = inp.steer * en; this.steer = lerp(this.steer, hedef, 1 - Math.exp(-dt * (Math.abs(hedef) < Math.abs(this.steer) ? 7 : 4.5)));
+    const a = Math.abs(this.v), en = Math.min(.6, Math.atan(DINGIL * 7.2 / Math.max(1, a * a))), hedef = inp.steer * en; this.steer = lerp(this.steer, hedef, 1 - Math.exp(-dt * (Math.abs(hedef) < Math.abs(this.steer) ? 8 : 5.8)));
     // arka dingil gövde doğrultusunda gider; el freninde arka kayar
     const don = this.v * Math.tan(this.steer) / DINGIL * (inp.el && a > 4 ? 1.5 : 1), x0 = this.x, z0 = this.z, h0 = this.h; if (inp.el && a > 4) this.kayma += don * dt * .8; this.kayma = clamp(this.kayma * Math.exp(-dt * (inp.el ? 1.4 : 5)), -.55, .55);
     let ax = this.x - Math.sin(this.h) * AKS, az = this.z - Math.cos(this.h) * AKS; const yon = this.h - this.kayma; ax += Math.sin(yon) * this.v * dt; az += Math.cos(yon) * this.v * dt; this.h += don * dt; this.x = ax + Math.sin(this.h) * AKS; this.z = az + Math.cos(this.h) * AKS;

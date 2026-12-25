@@ -25,6 +25,16 @@ export class Ses {
     const c = this.c; if (!c) return; if (!this.mo) { if (!acik) return; const l = c.createBiquadFilter(), g = c.createGain(), os = [1, .5, 2.01].map((k, i) => { const o = c.createOscillator(), a = c.createGain(); o.type = i ? 'triangle' : 'sawtooth'; a.gain.value = [.5, .8, .16][i]; o.connect(a).connect(l); o.start(); return { o, k }; }); l.type = 'lowpass'; l.Q.value = .8; g.gain.value = 0; l.connect(g).connect(this.m); const s = c.createBufferSource(), f = c.createBiquadFilter(), sg = c.createGain(); s.buffer = this.n; s.loop = true; s.loopEnd = 4.5; f.type = 'bandpass'; f.frequency.value = 1150; f.Q.value = 5; sg.gain.value = 0; s.connect(f).connect(sg).connect(this.m); s.start(); this.mo = { l, g, os, sg }; }
     const T = c.currentTime, { l, g, os, sg } = this.mo, f = Math.max(18, devir / 30); for (const { o, k } of os) o.frequency.setTargetAtTime(f * k, T, .03); l.frequency.setTargetAtTime(170 + devir * .13 + gaz * 520, T, .06); g.gain.setTargetAtTime(acik && this.on ? (.07 + gaz * .09 + devir * .000012) * (ic ? .8 : 1) : 0, T, acik ? .06 : .12); sg.gain.setTargetAtTime(acik ? kayma * .5 : 0, T, .05);
   }
+  // çay siparişi: public/ses/cay.mp3 çalar, dosya açılamazsa bardakta dönen kaşık ve tabağa konan bardak
+  private cayK?: Promise<AudioBuffer | null>;
+  async caySoyle() {
+    const c = this.c; if (!c || !this.on) return; const b = await (this.cayK ||= fetch('ses/cay.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => c.decodeAudioData(a)).catch(() => null));
+    if (b) { const s = c.createBufferSource(); s.buffer = b; s.connect(this.m!); s.start(); return; }
+    const cin = (f: number, v: number, d: number) => { for (const [k, a, u] of [[1, 1, 1], [2.32, .45, .6], [4.1, .2, .35]]) this.ping(f * k, d * u, v * a); };
+    for (let i = 0; i < 7; i++) setTimeout(() => cin(i % 2 ? 2480 : 2790, .07 + (i % 3) * .015, .28), i * 150); setTimeout(() => cin(1720, .13, .5), 1250); setTimeout(() => cin(1980, .06, .3), 1330);
+  }
+  // çakmak: çarkın hışırtısı, ardından tık
+  cakmak() { for (const k of [0, 45, 90]) setTimeout(() => this.ping(3100 - k * 6, .02, .05, 'square', 1500), k); setTimeout(() => this.ping(620, .05, .07, 'triangle', 300), 120); }
   carp() { this.ping(150, .22, .5, 'triangle', 48); this.ping(820, .07, .12, 'square', 210); }
   marti() { const n = 2 + Math.random() * 3 | 0; for (let i = 0; i < n; i++) setTimeout(() => this.ping(1250 + Math.random() * 200, .3, .028, 'sawtooth', 760), i * 260); }
   update(dt, r, seaD, rough) {

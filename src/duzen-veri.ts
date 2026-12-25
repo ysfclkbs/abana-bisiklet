@@ -92,6 +92,9 @@ function cevre(D: Dunya) {
   D.lamps = var_ ? A.lamps.filter(l => kalir(l[0], l[1], .3)) : A.lamps; D.cars = var_ ? A.cars.filter(c => kalir(c[0], c[1], .1)) : A.cars;
   D.signs = A.signs.flatMap((s, i) => { const r = A.tab[i]; return !r ? [s] : !D.roads.includes(r) || !r.n ? [] : [[s[0], s[1], s[2], r.n]]; });
   for (const [k, a] of A.y) if (k[0] === 'n' && a.var && a.c.n) { const p = a.c.p, i = Math.min(4, p.length - 4) & ~1, dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], L = Math.hypot(dx, dz) || 1, o = a.c.w / 2 + 1.1; D.signs.push([p[i] - dz / L * o, p[i + 1] + dx / L * o, Math.atan2(dx, dz), a.c.n]); }
+  // yolun (ya da kavşakta öteki yolun) üstüne düşen sokak tabelası en yakın boş kaldırıma alınır
+  const EN = [...new Set(D.roads.map(r => r.w))], yolda = (x: number, z: number, m: number) => EN.some(w => yi.near(x, z, w / 2 + m, r => r.w === w));
+  D.signs = D.signs.map(s => { if (!yolda(s[0], s[1], .1)) return s; for (let R = .5; R < 13; R += .5) for (let i = 0; i < 24; i++) { const a = s[2] + i * Math.PI / 12, x = s[0] + Math.sin(a) * R, z = s[1] + Math.cos(a) * R; if (!yolda(x, z, .55) && !bi.at(x, z)) return [x, z, s[2], s[3]] as typeof s; } return s; });
 }
 // değişen yol ve binaların üstünde kalan ağaç mı
 export const agacTest = D => { const g = D.degisen; return (x, z) => { if (g.bi.at(x, z) || g.bs.near(x, z, 1.6)) return true; const q = g.yi.near(x, z, 12); return !!q && q.d < q.ref.w / 2 + 1.4; }; };

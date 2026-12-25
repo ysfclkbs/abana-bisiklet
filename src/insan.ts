@@ -40,7 +40,7 @@ const taban = (d: T.Vector3, n: T.Vector3, q = new T.Quaternion) => { const y = 
 const ters = (q: T.Quaternion) => q.clone().invert(), carp = (...l: T.Quaternion[]) => l.reduce((a, b) => a.multiply(b), new T.Quaternion), eks = (e: T.Vector3, a: number) => new T.Quaternion().setFromAxisAngle(e, a);
 
 /** Bisiklet üstünde duruşun bir karelik girdisi (bisiklet eksenlerinde). El: [bilek yeri, parmak yönü, avuç içi yönü]. */
-export interface Surus { kalca: T.Vector3; egim: number; sag: number; bakis: number; bas: number; kalcaDon?: { don: number; yat: number; one: number }; savur?: { w: number; bilek: T.Vector3; diz: T.Vector3 }; el: [T.Vector3, T.Vector3, T.Vector3][]; taban: { p: T.Vector3; egim: number; acik: number; /** dizin yukarı bakışı */ diz?: number }[]; }
+export interface Surus { kalca: T.Vector3; egim: number; sag: number; bakis: number; bas: number; kalcaDon?: { don: number; yat: number; one: number }; savur?: { w: number; bilek: T.Vector3; diz: T.Vector3 }; el: [T.Vector3, T.Vector3, T.Vector3][]; taban: { p: T.Vector3; egim: number; acik: number; /** dizin yukarı bakışı */ diz?: number }[]; /** parmakların bükülmesi (el başına 5x3 açı); verilmezse gidonu kavrar */ parmak?: number[][][]; }
 
 export function insanKur() {
   if (!hazir) throw Error('insanYukle beklenmeden insanKur çağrıldı'); const H = hazir, kok = iskeletliKopya(H.sahne), al = (ad: string) => kok.getObjectByName(ad)!;
@@ -98,10 +98,12 @@ export function insanKur() {
       // bileğin burulmasının yarısını önkol üstlenir
       const eksen = w.clone().sub(dir).normalize(), f = qe.clone().multiply(ters(carp(qo, don0['el_' + i]))); if (f.w < 0) f.set(-f.x, -f.y, -f.z, -f.w); const b = 2 * Math.atan2(f.x * eksen.x + f.y * eksen.y + f.z * eksen.z, f.w);
       koy('onkol_' + i, eks(eksen, b * .5).multiply(qo)); koy('el_' + i, qe); 
-      for (let p = 0; p < 5; p++) for (let k = 0; k < 3; k++) yerel(`p${p}${k}_${i}`, PARMAK[p][k]);
+      for (let p = 0; p < 5; p++) for (let k = 0; k < 3; k++) yerel(`p${p}${k}_${i}`, s.parmak ? eks(BZ, s.parmak[i][p][k]) : PARMAK[p][k]);
     });
   }
-  return { kok, kafa, gomlek, ayrinti, hareket, surus, karistir, K, P };
+  /** surus() ile kurulan duruşta dudakların arası ve yüzün baktığı yön */
+  const AGIZ = V(0, .035, .1); const agiz = () => { const q = Q.bas.clone().multiply(ters(H.q.bas)); return { p: AGIZ.clone().applyQuaternion(q).add(P.bas), d: V(0, -.1, 1).normalize().applyQuaternion(q) }; };
+  return { kok, kafa, gomlek, ayrinti, hareket, surus, karistir, agiz, K, P };
 }
 export type Insan = ReturnType<typeof insanKur>;
 // gidonu kavrayan parmakların bükülmesi (kemiğin kendi ekseninde)

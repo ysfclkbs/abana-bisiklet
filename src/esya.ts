@@ -1,6 +1,7 @@
 // Sokak donanımı, araçlar, tekneler, insanlar, martılar
 import type { Dunya } from './tipler';
 import * as T from 'three';
+import { oturaklar } from './oturma';
 import { Geo } from './dunya';
 import { rng, lerp, clamp, smooth } from './geo';
 import { canvas, tex, woodTexture } from './tex';
@@ -74,7 +75,7 @@ export function buildProps(scene, D: Dunya, U, bld) {
   };
   // fotoğrafa göre çizilen vitrinler
   const ozg = new T.Group(); grp.add(ozg); let bolge: Bolge[] = [], ozz: T.Mesh[] = [];
-  const ozeller = () => { ozg.clear(); for (const m of ozz) m.geometry.dispose(); ozz = []; bolge = []; for (const s of bld.shops) if (s.oz) { const v = vitrin(D, s); ozg.add(v.grp, v.zemin); ozz.push(v.zemin); bolge.push(v.bolge); } };
+  const ozeller = () => { oturaklar.length = 0; ozg.clear(); for (const m of ozz) m.geometry.dispose(); ozz = []; bolge = []; for (const s of bld.shops) if (s.oz) { const v = vitrin(D, s); ozg.add(v.grp, v.zemin); ozz.push(v.zemin); bolge.push(v.bolge); } };
   const toros = torosKur(scene), arac = new Arac(D, toros);
   let gx = 1e9, gz = 1e9;
   const yenile = () => { gx = 1e9; for (const m of deg.children as any[]) { if (!m.geometry.userData.parca) m.geometry.dispose(); m.dispose?.(); } deg.clear(); hedef = deg; ozeller(); arac.yerles(parkYeri(D, bolge)); lambalar(); araclar(); dukkanlar(tabelalar()); hedef = grp; for (const a of [mv, ppl]) for (const m of a) if (!D.roads.includes(m.q)) { const l = (a === mv ? main : walkR).filter(q => D.roads.includes(q)); if (l.length) { m.q = l[(a as any[]).indexOf(m) * 7 % l.length]; m.s = 0; } } };

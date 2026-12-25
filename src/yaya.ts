@@ -8,9 +8,9 @@ export const YURUME = 1.5, KOSMA = 3.9, R = .3;
 export const YANI = { x: .45, z: -.15 };
 const fark = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export class Yaya {
-  x = 0; y = 0; z = 0; h = 0; v = 0; faz = 0; dist = 0; bak = 0; pitch = 0; near: any = null; onRoad: any = null;
+  x = 0; y = 0; z = 0; h = 0; v = 0; faz = 0; dist = 0; bak = 0; pitch = 0; /** yerinde dönerken adım atma hızı, yalnız görüntü */ adimV = 0; near: any = null; onRoad: any = null;
   constructor(private D: Dunya, private agac: any) { }
-  koy(x: number, z: number, h: number) { this.x = x; this.z = z; this.h = h; this.v = 0; this.faz = 0; this.y = this.D.surface(x, z); }
+  koy(x: number, z: number, h: number) { this.x = x; this.z = z; this.h = h; this.v = 0; this.adimV = 0; this.faz = 0; this.y = this.D.surface(x, z); }
   /** Bisikletin yanındaki yer; bin: bisiklet */
   static yani(b: { x: number; z: number; h: number }, x = YANI.x, z = YANI.z) { const s = Math.sin(b.h), c = Math.cos(b.h); return { x: b.x + x * c + z * s, z: b.z - x * s + z * c }; }
   private engel = (a: any) => (a?.top ?? 99) > this.y + .3;
@@ -38,8 +38,11 @@ export class Yaya {
     const yy = D.surface(p.x, p.z); this.onRoad = D.onRoad; this.near = D.lastRoad; this.y = lerp(y0, yy, 1 - Math.exp(-dt * 16)); if (Math.abs(this.y - yy) > .6) this.y = yy; return ev;
   }
   /** gx: sola +1, gz: ileri +1 (kameraya göre); oy: farenin çevirdiği açı */
-  step(dt: number, gx: number, gz: number, kos: boolean, oy: number, bis: any) {
+  step(dt: number, gx: number, gz: number, kos: boolean, oy: number, bis: any, don = false) {
     const var_ = !!(gx || gz), yon = this.bak + oy + Math.atan2(gx, gz), ev = this.ilerle(dt, var_ ? (kos ? KOSMA : YURUME) : 0, var_ ? yon : this.h, bis);
+    // don: fareyle bakılan yana dururken de döner, dönerken yerinde adım atar
+    let hiz = 0; if (!var_ && don) { const q = clamp(fark(this.bak + oy, this.h) * (1 - Math.exp(-dt * 9)), -6 * dt, 6 * dt); this.h += q; hiz = Math.min(.8, Math.abs(q) / dt * .3); }
+    this.adimV = lerp(this.adimV, hiz, 1 - Math.exp(-dt * 8)); if (this.adimV < .02) this.adimV = 0; else if (this.v < this.adimV) this.faz += this.adimV * dt / turBoyu(this.adimV);
     if (this.v > .3 && gx) this.bak += Math.sin(fark(this.h, this.bak + oy)) * Math.min(1, this.v / 2) * dt * 1.1; return ev; // kamera yana yürürken ağır ağır döner
   }
   /** Bisikletin yanına kendi yürür; vardığında true */
@@ -48,7 +51,13 @@ export class Yaya {
     // öbür yandaysa bisikletin yakın ucundan dolanır
     const ara = lx < .15 ? Yaya.yani(b, lx < -.25 && Math.abs(lz) < .95 ? -.55 : .5, lz > .1 ? 1.35 : -1.25) : son, ux = ara.x - this.x, uz = ara.z - this.z, d = Math.hypot(ux, uz);
     if (ara === son && d < .3) { this.v = lerp(this.v, 0, 1 - Math.exp(-dt * 12)); const k = 1 - Math.exp(-dt * 9); this.x += ux * k; this.z += uz * k; this.h += fark(b.h, this.h) * k; this.y = lerp(this.y, this.D.surface(this.x, this.z), k); return d < .03 && Math.abs(fark(b.h, this.h)) < .06; }
-    this.ilerle(dt, YURUME, Math.atan2(ux, uz), null); return false;
+    this.adimV = 0; this.ilerle(dt, YURUME, Math.atan2(ux, uz), null); return false;
+  }
+  /** Verilen yere yürür, orada verilen yöne döner; vardığında true */
+  git(dt: number, q: { x: number; z: number; h: number }) {
+    const ux = q.x - this.x, uz = q.z - this.z, d = Math.hypot(ux, uz); if (d > .3) { this.adimV = 0; this.ilerle(dt, YURUME, Math.atan2(ux, uz), null); return false; }
+    const k = 1 - Math.exp(-dt * 7), a = clamp(fark(q.h, this.h) * k, -4 * dt, 4 * dt); this.v = lerp(this.v, 0, 1 - Math.exp(-dt * 12)); if (this.v < .03) this.v = 0; this.x += ux * k; this.z += uz * k; this.h += a; this.y = lerp(this.y, this.D.surface(this.x, this.z), k);
+    this.adimV = lerp(this.adimV, Math.min(.8, Math.abs(a) / dt * .3), 1 - Math.exp(-dt * 8)); this.faz += this.adimV * dt / turBoyu(this.adimV); return d < .03 && Math.abs(fark(q.h, this.h)) < .05;
   }
   /** Arabanın bir kapısına kendi yürür (gerekirse önünden ya da arkasından dolanır); vardığında true. k: kapının yeri, araba eksenlerinde */
   yanas(dt: number, o: { x: number; z: number; h: number }, kp: { x: number; z: number }) {
@@ -56,6 +65,6 @@ export class Yaya {
     const s = Math.sin(o.h), c = Math.cos(o.h), dx = this.x - o.x, dz = this.z - o.z, a = y * (dx * c - dz * s), b = dx * s + dz * c, P = 1.35, on = ONU + .55, ar = ARKASI - .55, yol = (u: number) => Math.hypot(a + P, b - u) + 2 * P + Math.hypot(P - k.x, u - k.z), uc = b > on - .15 ? on : b < ar + .15 ? ar : yol(on) < yol(ar) ? on : ar;
     const son = a > .95, [ga, gb] = son ? [k.x, k.z] : b > on - .15 || b < ar + .15 ? [P, uc] : [-P, uc], ux = o.x + y * ga * c + gb * s - this.x, uz = o.z - y * ga * s + gb * c - this.z, d = Math.hypot(ux, uz);
     if (son && d < .3) { this.v = lerp(this.v, 0, 1 - Math.exp(-dt * 12)); const q = 1 - Math.exp(-dt * 9); this.x += ux * q; this.z += uz * q; this.h += fark(o.h, this.h) * q; this.y = lerp(this.y, this.D.surface(this.x, this.z), q); return d < .03 && Math.abs(fark(o.h, this.h)) < .06; }
-    this.ilerle(dt, YURUME, Math.atan2(ux, uz), null); return false;
+    this.adimV = 0; this.ilerle(dt, YURUME, Math.atan2(ux, uz), null); return false;
   }
 }

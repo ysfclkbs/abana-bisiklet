@@ -96,7 +96,7 @@ export class Ride {
     a -= 9.81 * Math.sin(this.pitch) * (go && this.pitch > 0 ? .5 : .85); a -= .08 + .0135 * this.v * this.v * .9 + (onRoad ? dirt ? .22 : 0 : .7 + this.v * .13); if (this.v < 0) a += .6; if (br && this.v > 0) a -= br * 7.5;
     let v = this.v + a * dt; if (this.v >= 0 && v < 0 && !inp.back) v = 0; if (inp.back && this.v <= .3) v = lerp(this.v, -1.6, dt * 3); else if (this.v < 0) v = Math.min(0, this.v + 3 * dt); if (go && v < 1.6 && this.pitch > 0) v = lerp(this.v, 1.9, dt * 2); this.v = clamp(v, -1.8, 19);
     if (go || inp.back) this.park = false; else if (br && Math.abs(this.v) < .15) this.park = true; if (this.park) this.v = 0;
-    const mx = .62 / (1 + Math.max(0, this.v) * .19), tgt = inp.steer * mx; this.steer = lerp(this.steer, tgt, 1 - Math.exp(-dt * (Math.abs(tgt) > Math.abs(this.steer) ? 5 : 8))); const yaw = this.v * Math.tan(this.steer) / 1.08; this.h += yaw * dt;
+    const mx = .62 / (1 + Math.max(0, this.v) * .14), tgt = inp.steer * mx; this.steer = lerp(this.steer, tgt, 1 - Math.exp(-dt * (Math.abs(tgt) > Math.abs(this.steer) ? 6.5 : 9))); const yaw = this.v * Math.tan(this.steer) / 1.08; this.h += yaw * dt;
     const lt = clamp(Math.atan(this.v * yaw / 9.81) * 1.05, -.6, .6); this.lean = lerp(this.lean, lt, 1 - Math.exp(-dt * 7));
     let nx = this.x + Math.sin(this.h) * this.v * dt, nz = this.z + Math.cos(this.h) * this.v * dt; const f = this.v >= 0 ? .62 : -.5, px = Math.sin(this.h) * f, pz = Math.cos(this.h) * f;
     const wet = (x, z) => D.surface(x, z) < .28, out = (x, z) => x < D.grid.x0 + 45 || x > D.x1 - 45 || z > D.z1 - 45 || z < D.grid.z0 + 45;
