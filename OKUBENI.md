@@ -25,7 +25,11 @@ Kastamonu'nun Abana ilçesinde geçen, three.js ile yapılmış 3D bisiklet oyun
 
 ## Görüntü kalitesi
 
-Varsayılan ayar Otomatik'tir: oyun cihaza göre bir düzeyden başlar, kare hızını ölçer, çözünürlüğü ve kaliteyi buna göre indirir ya da çıkarır. Menüden elle de seçilir. `Baslat.bat` oyunu güçlü ekran kartıyla, kendi Chrome/Edge profilinde açar.
+Varsayılan ayar Otomatik'tir: oyun en yüksek düzeyde başlar, kare hızını ölçer, cihaz yetişemezse çözünürlüğü ve kaliteyi indirir, rahatlayınca geri çıkarır. Bulduğu düzeyi hatırlar. Menüden elle de seçilir. `Baslat.bat` oyunu güçlü ekran kartıyla, kendi Chrome/Edge profilinde açar.
+
+## Telefon
+
+Ekrandaki "Tam ekran" düğmesi oyunu tam ekran yapar. Tarayıcı buna izin vermiyorsa (iPhone) oyun ana ekrana eklenince tam ekran açılır.
 
 ## Modeller
 

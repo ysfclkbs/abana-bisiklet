@@ -1,6 +1,6 @@
 // Yalnızca bu bilgisayara açık küçük dosya sunucusu.
 const http = require('http'), fs = require('fs'), path = require('path'), kaydet = require('./araclar/duzen-kaydet.cjs'), { exec, spawn } = require('child_process');
-const KOK = path.join(__dirname, 'docs'), TUR = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png' };
+const KOK = path.join(__dirname, 'docs'), TUR = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png' };
 const s = http.createServer((q, r) => {
   if (q.url === '/duzen') return kaydet(__dirname, q, r);
   let p; try { p = path.normalize(path.join(KOK, decodeURIComponent(new URL(q.url, 'http://x').pathname))); } catch { r.writeHead(400).end(); return; }
