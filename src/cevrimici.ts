@@ -40,7 +40,7 @@ export class Cevrimici {
     if (!this.acik || this.tas) return; this.adim = ad; const p = this.paket(ben), d = {
       oyuncu: (u: string, o: any) => this.oyuncu(u, o), ileti: (i: any, yeni: boolean) => this.ileti(i, yeni), iletiSil: (id: string) => { for (const q of $('sliste').children) if (q.dataset.id === id) { q.remove(); break; } },
       rekor: (n: number) => { this.rekor = n; this.rekorBak(); },
-      saat: (f: number) => { this.saatFark = f; }, atildi: (kalan: number) => this.atildi(kalan),
+      saat: (f: number) => { this.saatFark = f; }, atildi: (kalan: number) => this.atildi(kalan), torosGeldi: () => this.torosGeldi(),
       durum: (s: string) => { if (s === 'bagli') this.sayi(); else { this.ping = null; this.yok = 0; this.sayi('Bağlantı koptu, yeniden deneniyor'); for (const u of [...this.l.keys()]) this.oyuncu(u, null); } },
     };
     try { this.tas = this.yerel ? sekmeAc(ad, p, d) : await firebaseAc(!this.emulator && AYAR || { apiKey: 'yerel', projectId: 'demo-abana', appId: 'yerel', databaseURL: 'http://127.0.0.1:9000/?ns=demo-abana-default-rtdb' }, this.emulator, ad, p, d); this.sonP = p; } catch (e) { console.warn('Çevrimiçi olunamadı', e); this.sayi('Çevrimiçi olunamadı'); }
@@ -96,9 +96,15 @@ export class Cevrimici {
   /** Yönetici bu oyuncuyu çıkardı */
   atildi: (kalan: number) => void = () => 0;
   /** Yönetici panelinin kullandığı işler */
-  readonly yonetimAg = { kisiler: () => [...this.l].map(([uid, o]) => ({ uid, ad: adTemizle(o.ad) || 'Bisikletli' })), gir: (p: string) => this.tas?.yonetici?.(p) ?? Promise.reject(), at: (u: string, sure: number) => this.tas?.at?.(u, sure) ?? Promise.reject() };
+  readonly yonetimAg = { kisiler: () => [...this.l].map(([uid, o]) => ({ uid, ad: adTemizle(o.ad) || 'Bisikletli' })), gir: (p: string) => this.tas?.yonetici?.(p) ?? Promise.reject(), at: (u: string, sure: number) => this.tas?.at?.(u, sure) ?? Promise.reject(), sohbetSil: () => this.tas?.sohbetSil?.() ?? Promise.reject(), torosGetir: () => this.tas?.torosGetir?.() ?? Promise.reject() };
+  /** Yönetici Toros'u park yerine getirtti (main.ts) */
+  torosGeldi: () => void = () => 0; private getirT = -1;
+  /** Toros'un içindeki herkes iner; gelmekte olan eski paketler arabayı geri götürmesin diye birkaç saniye dikkate alınmaz */
+  torosBosalt() { this.getirT = this.t + 3; for (const o of this.l.values()) if (o.to || o.ic || o.kol) { this.torosBirak(o); this.yolcuBirak(o); o.kol = o.ag = 0; } }
   // eğik çizgiyle başlayan yazı komuttur, kimseye gönderilmez
-  private komut(m: string) { const k = /^\/(?:admin|y[oö]netim|y[oö]netici)(?:\s+(.*))?$/i.exec(m); if (!k) return void this.satir('', 'Böyle bir komut yok.', 'bilgi'); if (!this.tas?.yonetici) return void this.satir('', 'Yönetici paneli yalnız çevrimiçiyken açılır.', 'bilgi'); this.yonetimAc(k[1] || ''); }
+  private komut(m: string) {
+    if (/^\/toros(\s|$)/i.test(m)) return void this.yonetimAg.torosGetir().then(() => this.satir('', 'Toros yerine getirildi.', 'bilgi'), () => this.satir('', 'Bu komut yöneticiye özel. Önce /admin ile gir.', 'bilgi'));
+    const k = /^\/(?:admin|y[oö]netim|y[oö]netici)(?:\s+(.*))?$/i.exec(m); if (!k) return void this.satir('', 'Böyle bir komut yok.', 'bilgi'); if (!this.tas?.yonetici) return void this.satir('', 'Yönetici paneli yalnız çevrimiçiyken açılır.', 'bilgi'); this.yonetimAc(k[1] || ''); }
   private async yolla() { const e = $('syaz'), m = adTemizle(e.value).slice(0, 120); if (!m) { e.blur(); return; } if (m[0] === '/') { e.value = ''; e.blur(); return this.komut(m); } if (!this.tas) return void this.satir('', 'Henüz bağlanılmadı.', 'bilgi'); if (this.t - this.gonderT < 1.2) return void this.satir('', 'Biraz yavaş, saniyede bir ileti gönderebilirsin.', 'bilgi'); this.gonderT = this.t; e.value = ''; e.blur(); try { await this.tas.yaz(m); } catch { if (!e.value) e.value = m; this.satir('', 'Gönderilemedi. Bağlantını kontrol edip yeniden dene.', 'bilgi'); } }
 
   /* ---- görüntü ---- */
@@ -140,7 +146,7 @@ export class Cevrimici {
     for (const o of [...this.l.values()].sort((a, b) => surer(a) - surer(b))) {
       const K = o.k, h = t - GECIKME; while (K.length > 2 && K[1].t <= h) K.shift(); const a = K[0], b = K[1]; let x = a.x, z = a.z, H = a.h, v = a.v, st = a.st, ln = a.ln;
       if (b && h > a.t) { const k = clamp((h - a.t) / Math.max(.001, b.t - a.t), 0, 1); x = lerp(a.x, b.x, k); z = lerp(a.z, b.z, k); H = a.h + Math.atan2(Math.sin(b.h - a.h), Math.cos(b.h - a.h)) * k; v = lerp(a.v, b.v, k); st = lerp(a.st, b.st, k); ln = lerp(a.ln, b.ln, k); }
-      const s = b || a, ileri = clamp(h - s.t, 0, .4); if (ileri > 0) { x = s.x + Math.sin(s.h) * s.v * ileri; z = s.z + Math.cos(s.h) * s.v * ileri; H = s.h; v = s.v; st = s.st; ln = s.ln; }
+      const s = t < this.getirT && ((b || a).ar || (b || a).ko) ? { ...(b || a), ar: false, ko: 0 } : b || a, ileri = clamp(h - s.t, 0, .4); if (ileri > 0) { x = s.x + Math.sin(s.h) * s.v * ileri; z = s.z + Math.cos(s.h) * s.v * ileri; H = s.h; v = s.v; st = s.st; ln = s.ln; }
       const m = Math.hypot(x - o.px, z - o.pz), yy = s.bis, a0 = o.ag; o.px = x; o.pz = z; o.dur = m < .002 && Math.abs(v) < .15 ? o.dur + dt : 0;
       // ikimiz birden direksiyona geçtiysek birimiz çekilene dek ikinci araba çizilmez
       o.bek = s.ar && !o.to && this.sofor ? o.bek + dt : 0; const surer = s.ar && (!o.bek || o.bek > 1.5), icerde = surer || s.ko > 0;

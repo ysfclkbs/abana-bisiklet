@@ -85,10 +85,10 @@
 <section id="harita" class="pano" hidden><header><h2>Abana haritası</h2><p>Gitmek istediğin yere dokun, seni bindiğin araçla en yakın yola koyalım.</p><button data-kapat>Kapat</button></header><canvas id="buyuk"></canvas></section>
 
 <section id="yonetim" class="pano" hidden>
-  <header><h2>Yönetici</h2><p>Çıkardığın oyuncu 10 dakika geri giremez.</p><button data-kapat>Kapat</button></header>
+  <header><h2>Yönetici</h2><p>Çıkardığın oyuncu isterse yeniden girebilir.</p><button data-kapat>Kapat</button></header>
   <div class="govde">
     <form id="yform"><label for="yparola">Yönetici parolası</label><input id="yparola" type="password" autocomplete="off" spellcheck="false" maxlength="64"><button id="ygir">Gir</button></form>
-    <ul id="yliste" hidden></ul><p id="ydurum" role="status"></p>
+    <div><div class="sec" id="yisler" hidden><button id="ytoros">Toros'u yerine getir</button><button id="ysohbet">Sohbeti temizle</button></div><ul id="yliste" hidden></ul><p id="ydurum" role="status"></p></div>
   </div>
 </section>
 

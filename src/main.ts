@@ -361,8 +361,13 @@ async function kur() {
   $('sahne').style.background = '#000'; // yaprak kenarlarında tuval yarı saydam kalır: arkadan sayfanın açık rengi sızmasın
   $('yuk').hidden = true; $('hazir').hidden = false; if (document.activeElement !== $('ad')) $('basla').focus();
   $('basla').onclick = () => { const ad = adTemizle($('ad').value).slice(0, 16) || 'Bisikletli'; kal('ad', ad); cev.baglan(ad, ben()); oyun = true; $('giris').hidden = true; $('hud').hidden = false; $('basla').blur(); fareIste = true; fareAyar(); ses.start(); kamera(1, true); ui.toast(stops.length + ' durak seni bekliyor', 'Üstteki oku izle ya da canının istediği sokağa sap.', 5000); };
-  if (+kal('atildi') > Date.now()) atildiBak(+kal('atildi')); else kal('atildi', null);
+  if (+kal('atildi')) { atildiBak(+kal('atildi')); kal('atildi', null); }
   const yonetim = new Yonetim(cev.yonetimAg); cev.yonetimAc = parola => { kapat(); for (const k in K) K[k] = 0; $('yonetim').hidden = false; fareAyar(); yonetim.acildi(parola); }; setInterval(() => yonetim.ciz(), 1000);
+  // Toros park yerine döner; içindeki oyuncu olduğu yerde bisikletine geçer
+  cev.torosGeldi = () => {
+    if (!arac.yer) return; const icinde = hal === 'toros' || hal === 'tbin' || hal === 'tin', o = kisiYer(), x = o.x, z = o.z; if (icinde) { bindir(); sur.toRoad(x, z); } else if (hal === 'tgit') hal = 'yaya';
+    cev.torosBosalt(); arac.oynadi = false; arac.kapi.fill(0); arac.uzakta = ''; arac.v = arac.steer = 0; arac.yerles(arac.yer as any); if (icinde) kamera(1, true); ui.toast('Toros yerine döndü', icinde ? 'Yönetici arabayı park yerine aldı, bisikletindesin.' : 'Çelikbaş\'ın önünde seni bekliyor.', 3200);
+  };
   cev.atildi = kalan => { kal('atildi', Date.now() + Math.min(kalan, 864e5)); location.reload(); };
   if (erken && !new URLSearchParams(location.search).has('film')) $('basla').click();
   // ?film: önizleme. Zaman gerçek saatten değil kare numarasından gelir (kare / 60)

@@ -90,7 +90,7 @@ export function buildProps(scene, D: Dunya, U, bld) {
     for (const s of bld.shops) { const k = s.x.toFixed(1) + ',' + s.z.toFixed(1); if (!s.genel && !s.oz || var_.has(k)) continue; var_.add(k); const n = Math.max(1, Math.round(s.L / 5)); for (let i = 0; i < n; i++) { const u = ((i + .5) / n - .5) * s.L; l.push({ x: s.x + s.dx * u + s.nx * 1.1, y: s.taban + 2.9, z: s.z + s.dz * u + s.nz * 1.1, g: 1.15, R: 8.5, p: 0, b: 2.9 }); } }
     return l;
   };
-  const yenile = () => { isikNo++; gx = 1e9; for (const m of deg.children as any[]) { if (!m.geometry.userData.parca) m.geometry.dispose(); m.dispose?.(); } deg.clear(); hedef = deg; ozeller(); arac.yerles(parkYeri(D, bolge)); lambalar(); araclar(); dukkanlar(tabelalar()); hedef = grp; trafik.kur(); for (const m of ppl) if (!D.roads.includes(m.q)) { const l = walkR.filter(q => D.roads.includes(q)); if (l.length) { m.q = l[ppl.indexOf(m) * 7 % l.length]; m.s = 0; } } };
+  const yenile = () => { isikNo++; gx = 1e9; for (const m of deg.children as any[]) { if (!m.geometry.userData.parca) m.geometry.dispose(); m.dispose?.(); } deg.clear(); hedef = deg; ozeller(); arac.yerles(parkYeri(D, bolge)); lambalar(); araclar(); dukkanlar(tabelalar()); hedef = grp; trafik.kur(arac.yer as { x: number; z: number; h: number } | null); for (const m of ppl) if (!D.roads.includes(m.q)) { const l = walkR.filter(q => D.roads.includes(q)); if (l.length) { m.q = l[ppl.indexOf(m) * 7 % l.length]; m.s = 0; } } };
   // banklar
   dizi(grp, 'bank', D.benches.map(b => at(b[0], G.at(b[0], b[1]) + .02, b[1], 0, b[2], 0)), { R: 26, son: 500 });
   // dalgakıran kayaları

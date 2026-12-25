@@ -14,6 +14,7 @@
     },
     "sohbet": {
       ".read": "auth != null && (query.limitToLast <= 50 || query.limitToFirst <= 50)",
+      ".write": "auth != null && !newData.exists() && (root.child('gizli/yonetici').exists() && root.child('yonetici').child(auth.uid).val() === root.child('gizli/yonetici').val())",
       "$m": {
         ".write": "auth != null && ((!data.exists() && newData.exists() && newData.parent().parent().child('son').child(auth.uid).val() === now && (!root.child('son').child(auth.uid).exists() || root.child('son').child(auth.uid).val() < now - 1000)) || (data.exists() && !newData.exists() && data.child('t').val() < now - 86400000))",
         ".validate": "newData.hasChildren(['uid', 'ad', 'm', 't'])",
@@ -51,6 +52,10 @@
         },
         "$baska": { ".validate": false }
       }
+    },
+    "toros": {
+      ".read": "auth != null",
+      ".write": "auth != null && newData.val() === now && (root.child('gizli/yonetici').exists() && root.child('yonetici').child(auth.uid).val() === root.child('gizli/yonetici').val())"
     },
     "yonetici": {
       "$u": {

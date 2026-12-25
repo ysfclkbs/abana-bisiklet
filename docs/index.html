@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./simge/180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Abana"><meta name="theme-color" content="#123f8c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%23123f8c'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.6'%3E%3Ccircle cx='6.5' cy='15' r='3.6'/%3E%3Ccircle cx='17.5' cy='15' r='3.6'/%3E%3Cpath d='M6.5 15l3-7h6l2 7M9.500 8l3 7'/%3E%3C/g%3E%3C/svg%3E">
-  <script type="module" crossorigin src="./assets/index-Cf1v0WxJ.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Dtyn-QN8.css">
+  <script type="module" crossorigin src="./assets/index-dSSdm5Fd.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Bvyti3OY.css">
 </head>
 <body>
 <canvas id="sahne" aria-label="Abana 3D sahnesi"></canvas>
@@ -87,10 +87,10 @@
 <section id="harita" class="pano" hidden><header><h2>Abana haritası</h2><p>Gitmek istediğin yere dokun, seni bindiğin araçla en yakın yola koyalım.</p><button data-kapat>Kapat</button></header><canvas id="buyuk"></canvas></section>
 
 <section id="yonetim" class="pano" hidden>
-  <header><h2>Yönetici</h2><p>Çıkardığın oyuncu 10 dakika geri giremez.</p><button data-kapat>Kapat</button></header>
+  <header><h2>Yönetici</h2><p>Çıkardığın oyuncu isterse yeniden girebilir.</p><button data-kapat>Kapat</button></header>
   <div class="govde">
     <form id="yform"><label for="yparola">Yönetici parolası</label><input id="yparola" type="password" autocomplete="off" spellcheck="false" maxlength="64"><button id="ygir">Gir</button></form>
-    <ul id="yliste" hidden></ul><p id="ydurum" role="status"></p>
+    <div><div class="sec" id="yisler" hidden><button id="ytoros">Toros'u yerine getir</button><button id="ysohbet">Sohbeti temizle</button></div><ul id="yliste" hidden></ul><p id="ydurum" role="status"></p></div>
   </div>
 </section>
 
