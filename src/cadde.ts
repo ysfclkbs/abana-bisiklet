@@ -83,5 +83,5 @@ export function karsi(): Vitrin {
   // mor tenteli kafe
   t.pencere(21.45, 24.15, .3, 2.5); t.pencere(24.5, 27.15, .3, 2.5); t.oda(21.3, 27.3, 4.2, '#bfa98c', '#7d6a55'); for (const [x, z] of [[22.3, -1.2], [24, -2.3], [25.4, -1.2], [26.5, -2.8]]) { t.ic.push(kt(x - .4, x + .4, .72, .76, z - .4, z + .4, '#7a4a2c'), kt(x - .03, x + .03, 0, .72, z - .03, z + .03, '#2f2620')); for (const e of [-.65, .65]) t.ic.push(kt(x + e - .19, x + e + .19, .42, .46, z - .19, z + .19, '#5b2342'), kt(x + e - .19 + (e > 0 ? .34 : 0), x + e + .19 - (e < 0 ? .34 : 0), .46, .88, z - .19, z + .19, '#5b2342')); } t.ic.push(kt(22, 25.5, 0, 1.1, -3.9, -3.4, '#5a3a28'));
   esyaKoy(t, 'dk_ebis', 15.6, 1.75, .08);
-  return { ...t.bitir(), ust: ustKur(t.g, 'karsi', 3), kutular: [[14.75, 16.4, 1.5, 2, 1]], x0: 0, x1: EN, sag: null, derin: () => .06, yuk: .172, yaya: 1.7, park: [{ x: 7.6, renk: 8, ters: true }, { x: 20.2, renk: 10 }, { x: 25, renk: 0 }] };
+  return { ...t.bitir(), ust: ustKur(t.g, 'karsi', 3), kutular: [[14.75, 16.4, 1.5, 2, 1]], x0: 0, x1: EN, sag: null, derin: () => .06, yuk: .172, yaya: 1.7, park: [{ x: 7.6, renk: 8, ters: true }, { x: 18, renk: 10 }, { x: 22.9, renk: 0 }] };
 }
