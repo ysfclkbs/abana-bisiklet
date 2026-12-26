@@ -6,6 +6,7 @@ import { obb, hucre } from './binalar';
 import { uygula, indeks, sabitEkle, agacTest, siklastir, sadelestir, kutu, duzenYaz, taslakSil, temizle, bosDuzen } from './duzen-veri';
 import { dukkanlari, OZEL_YER, YAZI, yaziSk, yazisi, type Dukkan, type Duvar, type Yazi } from './tabela';
 import { CIT } from './cit';
+import { yolCitleri } from './kaldirim';
 import { firca, fircaYaz, kaydir, type Fircalar } from './arazi';
 import type { AltKat, Bina, Cit, CitTur, Cizgi, Duzen, Dunya, Yol } from './tipler';
 
@@ -96,12 +97,12 @@ export class Duzenleyici {
   private liste(t: 'b' | 'y' | 'c'): any[] { const { D } = this.b; return t === 'b' ? D.blds : t === 'y' ? D.roads : D.citler; }
   private yaz(t: 'b' | 'y' | 'c', k: string, d: any) { const l: any = this.dz[t]; l[k] = { ...l[k], ...d }; }
   private uygula() {
-    const { D, bina, yollar, esya, citler, arazi, su, meydan, agac } = this.b, sk = this.sec?.t === 'c' ? this.sec.o.key : '', de = uygula(D, this.dz);
+    const { D, bina, yollar, esya, citler, arazi, su, meydan, agac } = this.b, sk = this.sec?.t === 'c' ? this.sec.o.key : '', yc = yolCitleri(D), de = uygula(D, this.dz);
     if (de.b.length || de.y.length || de.c || de.a) {
       if (de.a) { arazi.yenile(de.a.ks); su.yenile(de.a.ks); kaydir(meydan, de.a); kaydir(esya.grp, de.a, esya.gecici); agac.arazi(de.a); const gor = new Set; for (const q of D.bSeg.s) { const o = q[4]; if (o.solid && !o.arac && o.top < 90 && !gor.has(o)) { gor.add(o); o.top += de.a.at(q[0], q[1]); } } }
       const hep = [...de.b, ...de.y].flatMap((q: any) => [q.eski, q.yeni]).filter(Boolean).map((p: Cizgi) => kutu(p, 25)), hs = new Set<string>(); for (const q of de.b as any[]) for (const p of [q.eski, q.yeni]) if (p) hs.add(hucre({ p }));
       for (const b of D.blds) { const k = kutu(b.p); if (hep.some(h => k[0] < h[2] && k[2] > h[0] && k[1] < h[3] && k[3] > h[1])) hs.add(hucre(b)); }
-      indeks(D); if (de.sekil || de.y.length || de.a) yollar.yenile(); bina.yenile(hs); sabitEkle(D); esya.yenile(); citler.yenile(); this.b.meydancik.yenile(); if ((de.b.length || de.y.length) && D.degisen) agac.maske(D.degisen.kutu, agacTest(D)); this.b.sonra();
+      indeks(D); if (de.sekil || de.y.length || de.a || de.c && yc !== yolCitleri(D)) yollar.yenile(); bina.yenile(hs); sabitEkle(D); esya.yenile(); citler.yenile(); this.b.meydancik.yenile(); if ((de.b.length || de.y.length) && D.degisen) agac.maske(D.degisen.kutu, agacTest(D)); this.b.sonra();
       if (this.sec) { const s = this.sec; if (s.t === 'c') { const o = D.citler.find(q => q.key === sk); this.sec = o ? { t: 'c', o } : null; } else if (!this.liste(s.t).includes(s.o)) this.sec = null; }
     }
     this.goster(); this.durum('Kaydediliyor'); clearTimeout(this.kz); this.kz = setTimeout(() => this.hemenKaydet(), 500);

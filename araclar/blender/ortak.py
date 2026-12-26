@@ -7,6 +7,7 @@ KOK = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '
 A = lambda *v: np.array(v, dtype=float)
 def birim(v): return v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12)
 def renk(h):
+    if not isinstance(h, str): return np.asarray(h, float)
     c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     return A(*[x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c])
 def egri(p, n):  # noktalardan geçen yumuşak eğri (Catmull-Rom), n nokta

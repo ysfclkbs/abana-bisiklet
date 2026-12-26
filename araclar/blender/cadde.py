@@ -10,47 +10,7 @@ RESIM = (
 def yaz(ad, f, golge=.35):
     if AZ and not any(e in AZ and ad in l for e, l, *_ in RESIM): return
     for y in (True, False): obs.append(parca(ad + ('' if y else '_u'), f(y).o, golge, .65, 18 if y else 9, keskin=35))
-import json; BOS = json.load(open(os.path.join(KOK, 'src', 'cadde.json'), encoding='utf8')); PVC, ALU, KOYU = '#f1f0eb', '#b4b8ba', '#3b4045'
-class Kat(Cep):
-    def kenar(s, a, b, y0, y1, d, c):  # duvar kalınlığı: boşluğun dört iç yüzü
-        for P in (((a, y0), (a, y1)), ((a, y1), (b, y1)), ((b, y1), (b, y0)), ((b, y0), (a, y0))): (p, q), (u, v) = P; s.o.ekle([(p, q, 0), (u, v, 0), (u, v, -d), (p, q, -d)], [(0, 1, 2, 3)], renk(c) * (.95 if q == v == y0 else .78), 'd.9')
-    def perde(s, a, b, y0, y1, z, c='#ddd8cb'):
-        X = np.linspace(a, b, max(3, int((b - a) / .05)) if s.y else 2); s.o.ekle([(x, h, z + .008 * math.sin(i * 1.9) if s.y else z) for i, x in enumerate(X) for h in (y0, y1)], [(i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1) for i in range(len(X) - 1)], c, 'd.92')
-    def pvc(s, a, b, y0, y1, n, duvar, R, ustcam=.42, cerceve=None, perde=.8, prf=None):
-        """Duvara gömülü PVC pencere: üstte küçük camlar, tül perde, mermer denizlik; cerceve: çevresindeki koyu söve"""
-        PVC_ = prf or PVC; d = .15; s.kenar(a, b, y0, y1, d, duvar); s.kt(a, b, y0, y1, -d - .03, -d + .01, '#222c33', 'd.06'); w = (b - a) / n
-        for i in range(n + 1): x = a + w * i; e = 0 if i == 0 else -.065 if i == n else -.0325; s.dogra(x + e, x + e + .065, y0, y1, -d + .01, -.07, PVC_)
-        for u in (y0, y1 - .065, *((y1 - ustcam,) if ustcam else ())): s.dogra(a, b, u, u + .055, -d + .01, -.072, PVC_)
-        for i in range(n):
-            p, q = a + w * i + .04, a + w * (i + 1) - .04; t = y1 - (ustcam or .06)
-            if s.y and i % 2: [s.kt(*k, -.09, -.06, PVC_, 'd.45', .005) for k in ((p, p + .05, y0 + .06, t - .005), (q - .05, q, y0 + .06, t - .005), (p, q, y0 + .06, y0 + .11), (p, q, t - .055, t - .005))]; s.kt(q - .035, q - .015, (y0 + t) / 2 - .06, (y0 + t) / 2 + .06, -.06, -.035, '#dcdbd5', 'd.4', .004)
-            if R.random() < perde: s.perde(p + .01, q - .01, y0 + .06, y1 - .065, -d + .024, renk('#ddd8cb') * R.uniform(.85, 1.05))
-        s.kt(a - .07, b + .07, y0 - .055, y0 + .003, -.08, .06, '#c9c4b8', 'd.55', .008)
-        if cerceve: [s.kt(*k, -.01, .035, cerceve, 'd.7', .006) for k in ((a - .17, a, y0 - .17, y1 + .17), (b, b + .17, y0 - .17, y1 + .17), (a, b, y1, y1 + .17), (a, b, y0 - .17, y0 - .05))]
-    def camli(s, a, b, y0, y1, n, duvar, cam='#141b22', pur='d.06', kork=False, stor=None):
-        """Katlanır camla kapatılmış balkon: ince alüminyum çıtalar, alt ve üst ray"""
-        d = .1; s.kenar(a, b, y0, y1, d, duvar); w = (b - a) / n
-        for i in range(n): s.kt(a + w * i, a + w * (i + 1), y0, y1, -d - .02, -d + .02 + (.004 * (i % 2)), renk(stor) * (.96 + .06 * (i % 2)) if stor else renk(cam) * (.85 + .3 * ((i * 5) % 3) / 2), 'd.6' if stor else pur)
-        for i in range(n + 1): x = min(b - .012, max(a + .012, a + w * i)); s.kt(x - .012, x + .012, y0, y1, -d, -.055, '#a9adaf' if not stor else '#d5d4cd', 'm.4' if not stor else 'd.5')
-        for u in (y0, y1 - .07): s.dogra(a, b, u, u + .07, -d, -.03, '#c4c7c8', 'm.45')
-        if stor and s.y: [s.kt(a, b, h, h + .008, -d + .02, -.07, '#cfcdc4', 'd.6') for h in np.arange(y0 + .12, y1 - .08, .09)]
-        s.kt(a - .04, b + .04, y0 - .05, y0 + .003, -.08, .05, '#c2bdb1', 'd.6', .008); kork and s.korkuluk(a, b, y0)
-    def korkuluk(s, a, b, y0, h=.2):
-        for u in (.02, h): s.cb((a, y0 + u, .045), (b, y0 + u, .045), .014, '#e9e9e6', 'm.4')
-        for i in range(max(2, int((b - a) / (.42 if s.y else 1.2))) + 1): x = a + (b - a) * i / max(2, int((b - a) / (.42 if s.y else 1.2))); s.cb((x, y0 - .02, .045), (x, y0 + h, .045), .011, '#e9e9e6', 'm.4', 6)
-    def acik(s, a, b, y0, y1, duvar, R, kapi=True, renkk='#5b3324', d=1.15):
-        """İçeri çekilmiş açık balkon: arkada pencere ve kapı"""
-        c = renk(duvar) * .92; s.kt(a, b, -.02, .04, -d, -.1, '#b5afa3', 'd.8'); s.kt(a, b, y1, y1 + .04, -d, -.0, c * .85, 'd.9'); s.kt(a - .04, a, 0, y1, -d, 0, c * .85, 'd.9'); s.kt(b, b + .04, 0, y1, -d, 0, c * .8, 'd.9'); s.kt(a, b, .04, y1, -d - .05, -d, c, 'd.9')
-        s.o.ekle([(a, 0, -.12), (b, 0, -.12), (b, y0, -.12), (a, y0, -.12)], [(3, 2, 1, 0)], c * .8, 'd.9'); s.kt(a - .02, b + .02, y0 - .05, y0 + .01, -.14, .04, '#c2bdb1', 'd.6', .008)
-        k = b - 1.05 if kapi else b - .2; p, q = a + .2, k - .15; q - p > .5 and (s.kt(p, q, .9, y1 - .15, -d, -d + .02, '#222c33', 'd.06'), [s.dogra(x, x + .06, .9, y1 - .15, -d + .01, -d + .06, PVC) for x in np.linspace(p, q - .06, max(2, round((q - p) / .65) + 1))], [s.dogra(p, q, u, u + .06, -d + .01, -d + .058, PVC) for u in (.9, y1 - .62, y1 - .21)], s.perde(p + .06, q - .06, .96, y1 - .21, -d + .03))
-        if kapi: s.kt(k, k + .85, .04, 2.15, -d, -d + .05, renkk, 'd.5', .008); s.kt(k + .15, k + .7, 1.1, 2.0, -d + .05, -d + .056, '#26313a', 'd.08'); s.mandal(k + .08, 1.05, -d + .05)
-    def gaz(s, P, r=.022, c='#d9a920'): s.o.tup(P, r, c, 'd.4', 8 if s.y else 4)
-    def sayac(s, x, y, z=0, c='#e0b32a'): s.kt(x - .2, x + .2, y, y + .55, z, z + .2, c, 'd.45', .015); s.y and (s.kt(x - .17, x + .17, y + .03, y + .52, z + .2, z + .207, renk(c) * .94, 'd.45', .006), s.kt(x + .1, x + .13, y + .24, y + .31, z + .2, z + .22, '#3a3a3a', 'd.5'))
-    def seri(s, a, b, y0, y1, z, c, adim=.075, m='d.45'):  # düşey oluklu saç kaplama
-        s.kt(a, b, y0, y1, z - .05, z, c, m); s.y and [s.kt(x, x + adim * .5, y0, y1, z, z + .016, renk(c) * 1.05, m, .005) for x in np.arange(a + .01, b - adim * .5, adim)]
-    def doku(s, a, b, R, c, n=4):  # sıva üzerinde yağmur izleri yerine ince çatlak ve tamir şeritleri
-        if s.y: [s.kt(x, x + R.uniform(.006, .012), h, h + R.uniform(.3, .8), -.005, .0025, renk(c) * R.uniform(.72, .82), 'd.95') for x, h in ((R.uniform(a, b), R.uniform(.0, .5)) for _ in range(n))]
-
+import json; BOS = json.load(open(os.path.join(KOK, 'src', 'cadde.json'), encoding='utf8'))
 # ---------------- büfe, temsilcilik, apartman geçidi, boş dükkân
 SIVA = '#d9c9ac'
 def bufe(y):

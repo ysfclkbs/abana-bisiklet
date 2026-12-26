@@ -12,13 +12,13 @@ import type { Vitrin } from './ozel';
 type C = CanvasRenderingContext2D;
 type Tez = ReturnType<typeof tezgah>;
 
-/** Kat başına bir cephe parçası */
-export const ustKur = (g: T.Group, tur: OzelTur, n: number) => { let son = '', l: T.Object3D[] = []; return (kat: number, fh: number) => { const k = kat + '|' + fh; if (k === son) return; son = k; g.remove(...l); l = []; for (let f = 1; f < kat; f++) l.push(ikili(g, `dk_${tur}ust${ustNo(f, n) + 1}`, 60, f * fh, fh / 2.95)); }; };
+/** Kat başına bir cephe parçası; bol: yan yana bölünmüş parçaların ekleri ve ortaları */
+export const ustKur = (g: T.Group, tur: OzelTur, n: number, bol: [string, number][] = [['', 0]]) => { let son = '', l: T.Object3D[] = []; return (kat: number, fh: number) => { const k = kat + '|' + fh; if (k === son) return; son = k; g.remove(...l); l = []; for (let f = 1; f < kat; f++) for (const [e, x] of bol) l.push(ikili(g, `dk_${tur}ust${ustNo(f, n) + 1}${e}`, e ? 45 : 60, f * fh, fh / 2.95, x)); }; };
 /** Yazısı değişmeyen resimli yüz */
 export const resim = (t: Tez, x0: number, x1: number, y0: number, y1: number, z: number, w: number, h: number, ciz: (c: C) => void, o: any = {}) => { const q = t.ek(new T.PlaneGeometry(x1 - x0, y1 - y0), std({ map: tex(canvas(w, h, ciz), { rep: false }), roughness: .5, ...o }), false); q.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); if (o.transparent) q.renderOrder = 4; return q; };
 export const esyaKoy = (t: Tez, ad: string, x: number, z: number, ry = 0, renk?: string) => { const k = new T.Group(), q = new T.Mesh(orgu(ad), renk ? boyali(renk) : ORTAK); q.rotation.y = ry; q.castShadow = q.receiveShadow = true; k.add(q); t.g.add(k); t.mallar.push({ g: k, x, z }); return k; };
 /** 't' kodlu köşeleri verilen renge boyar */
-const boyali = (c: string) => { const u = { value: new T.Color(c) }; return ortakMat({}, s => { s.uniforms.uBoya = u; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uBoya;').replace('vColor = vec4(color.rgb, 1.);', 'vColor = vec4(d > 1.5 ? color.rgb * uBoya : color.rgb, 1.);'); }, 'boya'); };
+export const boyali = (c: string) => { const u = { value: new T.Color(c) }; return ortakMat({}, s => { s.uniforms.uBoya = u; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uBoya;').replace('vColor = vec4(color.rgb, 1.);', 'vColor = vec4(d > 1.5 ? color.rgb * uBoya : color.rgb, 1.);'); }, 'boya'); };
 /** Ay yıldızlı bayrak; dikey asılanda ay yukarıdadır */
 export const bayrak = (dikey = false) => (c: C) => { const { width: W, height: H } = c.canvas; c.fillStyle = '#c8102e'; c.fillRect(0, 0, W, H); const G = dikey ? W : H; c.save(); if (dikey) { c.translate(W / 2, G * .5); c.rotate(Math.PI / 2); c.translate(-G * .5, 0); } else c.translate(W / 2 - G * .58, H / 2); c.fillStyle = '#fff'; c.beginPath(); c.arc(G * .5, 0, G * .25, 0, 7); c.fill(); c.fillStyle = '#c8102e'; c.beginPath(); c.arc(G * .5625, 0, G * .2, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); for (let i = 0; i < 10; i++) { const R = i % 2 ? .048 : .125, a = Math.PI + i * Math.PI / 5; c.lineTo(G * (.83 + Math.cos(a) * R), G * Math.sin(a) * R); } c.fill(); c.restore(); };
 /** Satırları dolu gibi görünen kâğıt; okunur yazı yalnızca başlıktır */

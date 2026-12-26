@@ -11,7 +11,38 @@ const H = .14, RAMPA = 1.1, GENIS = [1.5, 1.15, .85], KARE = 220;
 
 export class Kaldirim {
   private hat: { l: Kesit[]; r: Yol; sd: number; bag: [boolean, boolean] }[] = []; private uc: Uc[] = []; kose: [Kesit[], number[], Yol][] = [];
-  constructor(private D: Dunya) { D.kaldirim = new SegIndex(40); D.kose = new PolyIndex(40); }
+  private cit = new SegIndex(40);
+  constructor(private D: Dunya) { D.kaldirim = new SegIndex(40); D.kose = new PolyIndex(40); for (const c of D.citler || []) this.cit.addLine(c.kp, c); }
+  /** İki yolun arasındaki dar şeritte (refüj) çit ya da çalı varsa kaldırım yalnızca onun boyunca sürer: (x,z) çitin ucunu geçtiyse şeridin eni, geçmediyse 0 */
+  private refujDisi(x: number, z: number, nx: number, nz: number, r: Yol, kom: (Yol | undefined)[]) {
+    // aradan çapraz geçen ya da ucu araya giren yollar atlanır, karşıdaki koşut yol aranır
+    const gec: Yol[] = []; let q: any; for (let e = 0; e < 4; e++) { q = this.D.roadIdx.near(x + nx * 1.5, z + nz * 1.5, 9, a => a.r !== r && a.r.w > 2 && a.r !== kom[0] && a.r !== kom[1] && !gec.includes(a.r)); if (!q) return 0; if (Math.abs(q.dx * nx + q.dz * nz) / (Math.hypot(q.dx, q.dz) || 1) <= .3 && Math.abs((q.x - x) * nz - (q.z - z) * nx) < 1) break; gec.push(q.ref.r); q = null; } if (!q) return 0;
+    const en = (q.x - x) * nx + (q.z - z) * nz - q.ref.r.w / 2; if (en < .3 || en > 6) return 0; const mx = x + nx * en / 2, mz = z + nz * en / 2, c = this.cit.near(mx, mz, 40, () => true); if (!c) return 0;
+    const ex = c.x - mx, ez = c.z - mz; return Math.abs(ex * nx + ez * nz) < en / 2 + .3 && Math.abs(ez * nx - ex * nz) > .4 ? en : 0;
+  }
+  /** (x,z) r dışında bir yolun yüzünde mi (yol uçları düz biter, ucun ötesi sayılmaz) */
+  private yolda(x: number, z: number, r: Yol) {
+    const gec: Yol[] = [r]; for (let e = 0; e < 4; e++) { const q = this.D.roadIdx.near(x, z, 6, a => a.r.w > 2 && !gec.includes(a.r)); if (!q) return false; if (q.d < q.ref.r.w / 2 - .05 && Math.abs((x - q.x) * q.dx + (z - q.z) * q.dz) / (Math.hypot(q.dx, q.dz) || 1) < .15) return true; gec.push(q.ref.r); } return false;
+  }
+  /** (x,z) yol kenarından karşıdaki ilk yola uzaklık; yalnızca çitin ucuyla aynı hizada ve ucundan en çok 12 m ötede, değilse 0 */
+  private acikEn(x: number, z: number, nx: number, nz: number, r: Yol) {
+    let en = 0; for (let o = .1; o < 6 && !en; o += .2) { if (this.yolda(x + nx * o, z + nz * o, r)) { if (o < .2) return 0; en = o; } } if (!en) return 0;
+    const mx = x + nx * en / 2, mz = z + nz * en / 2, c = this.cit.near(mx, mz, 14, () => true); if (!c) return 0; const k = c.ref.kp as number[], n = k.length, son = Math.hypot(k[0] - mx, k[1] - mz) > Math.hypot(k[n - 2] - mx, k[n - 1] - mz), a = son ? n - 2 : 0, b = son ? n - 4 : 2, L = Math.hypot(k[a] - k[b], k[a + 1] - k[b + 1]) || 1, ux = (k[a] - k[b]) / L, uz = (k[a + 1] - k[b + 1]) / L, dx = mx - k[a], dz = mz - k[a + 1], boy = dx * ux + dz * uz;
+    return Math.abs(ux * nx + uz * nz) < .3 && boy > -1.5 && boy < 12 && Math.abs(dx * uz - dz * ux) < en / 2 + .6 ? en : 0;
+  }
+  /** Refüjün çitten sonra açık kalan zemini: her yol kendi yanından karşıdaki yola kadar yüzünü sürdürür (doku yere bağlı olduğundan üst üste gelen iki yüz ayırt edilmez). ver: yol boyunca art arda gelen [x, z, nx, nz, en]; dizi bitince null */
+  acik(r: Yol, rows: Satir[], ver: (k: number[] | null) => void) {
+    const p = r.p; let l: number[][] = [];
+    // iki uçta 1,2 m pay: komşu yolun başladığı yerde ince bir aralık kalmasın
+    const bitir = () => { if (l.length > 1) { const uz = (a: number[], b: number[]) => { const L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [a[0] + (a[0] - b[0]) / L * 1.2, a[1] + (a[1] - b[1]) / L * 1.2, a[2], a[3], a[4]]; }, n = l.length; for (const k of [uz(l[0], l[1]), ...l, uz(l[n - 1], l[n - 2])]) ver(k); ver(null); } l = []; };
+    for (const sd of [-1, 1]) { for (let i = 0; i + 1 < rows.length; i++) {
+      const A = rows[i], B = rows[i + 1], b = B[2] - A[2]; if (A[3] != null || B[3] != null || !this.cit.near((p[i * 2] + p[i * 2 + 2]) / 2, (p[i * 2 + 1] + p[i * 2 + 3]) / 2, 20 + b / 2, () => true)) { bitir(); continue; }
+      const N = Math.max(1, Math.ceil(b / .5)); for (let e = 0; e < N; e++) {
+        const f = e / N, mx = lerp(A[0], B[0], f) * sd, mz = lerp(A[1], B[1], f) * sd, L = Math.hypot(mx, mz) || 1, nx = mx / L, nz = mz / L, hw = lerp(A[4], B[4], f), x = lerp(p[i * 2], p[i * 2 + 2], f) + mx * hw, z = lerp(p[i * 2 + 1], p[i * 2 + 3], f) + mz * hw, en = meydancikta(this.D, x + nx * .3, z + nz * .3) ? 0 : this.acikEn(x, z, nx, nz, r);
+        if (en) l.push([x, z, nx, nz, en]); else bitir();
+      }
+    } bitir(); }
+  }
 
   /** r yolunun iki yanına kaldırım arar. rows: köşe başına [nx, nz, s, köprü yüksekliği, yarı genişlik], kom: uçlarına eklenen yollar, off: yol yüzünün zeminden yüksekliği */
   yol(r: Yol, rows: Satir[], off: number, town: (i: number) => any, kom: (Yol | undefined)[]) {
@@ -22,7 +53,7 @@ export class Kaldirim {
         const i = Math.min(n - 2, Math.floor(t)), f = t - i, A = rows[i], B = rows[i + 1], hw = lerp(A[4], B[4], f); if (A[3] != null || B[3] != null) return null;
         const X = lerp(p[i * 2], p[i * 2 + 2], f), Z = lerp(p[i * 2 + 1], p[i * 2 + 3], f), mx = lerp(A[0], B[0], f) * sd, mz = lerp(A[1], B[1], f) * sd, L = Math.hypot(mx, mz) || 1, nx = mx / L, nz = mz / L, x = X + mx * hw, z = Z + mz * hw;
         const q = D.roadIdx.near(x + nx * .75, z + nz * .75, 9, a => a.r !== r && a.r.w > 2 && a.r !== kom[0] && a.r !== kom[1]); if (q) { const c = Math.abs(q.dx * nx + q.dz * nz) / (Math.hypot(q.dx, q.dz) || 1); if (q.d < q.ref.r.w / 2 + (c < .4 ? .85 : 1.75)) return null; }
-        if (meydancikta(D, x + nx * .75, z + nz * .75)) return null; const w = GENIS.find(w => !D.bIdx.at(x + nx * w, z + nz * w) && !D.bIdx.at(x + nx * w * .5, z + nz * w * .5)); if (!w) return null;
+        if (meydancikta(D, x + nx * .75, z + nz * .75) || this.refujDisi(x, z, nx, nz, r, kom)) return null; const w = GENIS.find(w => !D.bIdx.at(x + nx * w, z + nz * w) && !D.bIdx.at(x + nx * w * .5, z + nz * w * .5)); if (!w) return null;
         const g = (k: number) => { const u = rows[k]; return D.G.at(p[k * 2] + u[0] * sd * u[4], p[k * 2 + 1] + u[1] * sd * u[4]) + off; }, y = lerp(g(i), g(i + 1), f); return { x, z, nx, nz, y, yo: this.dis(x, z, nx, nz, w, y), s: lerp(A[2], B[2], f), w, h: 1 };
       };
       let l: Kesit[] = [], t0 = 0; const bitir = () => { if (l.length > 1 && l[l.length - 1].s - l[0].s > 1.2) this.ekle(l, r, sd); l = []; }, var_ = (i: number) => town(i * 2) && D.G.at(p[i * 2], p[i * 2 + 1]) < 40;
@@ -83,6 +114,8 @@ export class Kaldirim {
     return M;
   }
 }
+/** Yolların hemen yanındaki çitler: biri değişince refüjdeki kaldırım da değişir */
+export const yolCitleri = (D: Dunya) => D.citler.filter(c => [0, c.kp.length - 2].every(i => { const q = D.roadIdx.near(c.kp[i], c.kp[i + 1], 9, a => a.r.w > 2); return !!q && q.d < q.ref.r.w / 2 + 3; })).map(c => c.kp.join()).join('|');
 /** (x,z) kaldırımdaysa yürüme yüzünün yüksekliği */
 export function kaldirimY(D: Dunya, x: number, z: number) {
   const q = D.kaldirim?.near(x, z, .95); if (!q) return null; const { a, b } = q.ref as { a: Kesit; b: Kesit }, L = q.dx * q.dx + q.dz * q.dz || 1e-9, t = clamp(((x - q.x) * q.dx + (z - q.z) * q.dz) / L + Math.hypot(q.x - a.x - a.nx * a.w / 2, q.z - a.z - a.nz * a.w / 2) / Math.sqrt(L), 0, 1), w = lerp(a.w, b.w, t), nx = lerp(a.nx, b.nx, t), nz = lerp(a.nz, b.nz, t), o = (x - q.x) * nx + (z - q.z) * nz + w / 2; if (o < -.02 || o > w + .05 || q.d > w / 2 + .06) return null;

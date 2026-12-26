@@ -54,7 +54,7 @@ export function buildProps(scene, D: Dunya, U, bld) {
   const araclar = () => { const sira = new Map(D.cars.map((c, i) => [c, i + 1])), turu = (c: number[], i: number) => (c[4] === undefined ? i % 4 === 0 : !!c[4]) ? 2 : (c[3] * 2 + i) % 5 < 2 ? 1 : 0, ham = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)).concat(bolge.flatMap(b => b.park)), cars = ham.map((c, i) => duzBas(c, turu(c, i))); let ek = 600;
   // sürücü kapısı duvara dayanmışsa ve öbür yan açıksa araba ters yöne bakar: hepsine binilebilsin
   const acik = (c: number[], y: number) => [[1.25, .5], [1.6, .2], [1.27, -.4]].every(([a, b]) => { const s = Math.sin(c[2]), k = Math.cos(c[2]), x = c[0] + k * a * y + s * b * y, z = c[1] - s * a * y + k * b * y; return !D.bIdx.at(x, z) && !D.bSeg.near(x, z, .2, (r: any) => (r?.top ?? 99) > D.surface(c[0], c[1]) + .3); }); for (const c of cars) if (!acik(c, 1) && acik(c, -1)) c[2] += Math.PI;
-  garaj.kur(cars.map((c, i) => { const tur = turu(ham[i], i); return { no: sira.get(ham[i]) ?? ek++, tur, renk: renkSec(tur, c[3] + i * 3), x: c[0], z: c[1], h: c[2], tek: i * .7, steer: ((i * 37) % 11 - 5) * .03 }; })); };
+  garaj.kur(cars.map((c, i) => { const tur = turu(ham[i], i); return { no: sira.get(ham[i]) ?? ek++, tur, renk: c[5] !== undefined && tur !== 1 ? new T.Color(c[5]) : renkSec(tur, c[3] + i * 3), x: c[0], z: c[1], h: c[2], tek: i * .7, steer: ((i * 37) % 11 - 5) * .03 }; })); };
   // sokak tabelaları + bina adları (tek atlas)
   const plm = new T.MeshStandardMaterial({ roughness: .45, side: T.DoubleSide }); let atK = null, pos = {};
   const tabelalar = () => {

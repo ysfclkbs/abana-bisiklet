@@ -6,7 +6,7 @@ import { rng } from './geo';
 import { catiKur, ucgenle } from './cati';
 import { hatilFacade } from './tex';
 import { CepheGeo, SadeGeo, YakinParca, cepheMat, cepheDerin, sadeMat, sadeDerin, doku, dokuMat, EN, KATMAN, TIP, yanik, type Parca } from './cephe';
-import { ozelBul, bosluk, BINA_RENK, OZEL, type Duvar } from './tabela';
+import { ozelBul, bosluk, kendiCati, BINA_RENK, CATI_RENK, EK_YER, OZEL, type Duvar } from './tabela';
 import { dizi as esyaDizi } from './parca';
 const hex = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
 const WALLS = ['#f3efe4', '#efe6d0', '#f0dcc0', '#e9cfae', '#f2e3b8', '#e8ddd0', '#dfe5e3', '#eccdb8', '#f6f4ee', '#d9e2d2', '#f4e9d6', '#e6d3c4'].map(hex);
@@ -50,11 +50,11 @@ function hucreKur(D: Dunya, blds, F, roofT, mal, ozel) {
     if (k === 'abanaevi') { const bos = (i: number) => { const j = (i + 2) % n, L = Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]) || 1, x = (p[i] + p[j]) / 2 + (p[j + 1] - p[i + 1]) / L * 2, z = (p[i + 1] + p[j + 1]) / 2 - (p[j] - p[i]) / L * 2, q = D.roadIdx.near(x, z, 22, () => true); return L > 5 && !D.bIdx.at(x, z) && (!q || q.d > q.ref.r.w / 2 + 1) ? L : 0; }; if (fr[3] < 0 || !bos(fr[3])) for (let i = 0, e = 0; i < n; i += 2) if (bos(i) > e) { e = bos(i); fr[3] = i; } }
     // duvarın bir gözüne sığan pencere
     const pencere = (i: number, B: number, f: number) => { let t: number = eskiEv ? k === 'ahsap' ? TIP.eski : TIP.eskimavi : k === 'resmi' || k === 'ticari' ? TIP.resmi : k === 'hamam' ? 0 : k === 'cami' ? f ? 0 : TIP.kemer : b.f >= 3 ? [[1, 2, 1, 3], [2, 1, 1, 3], [1, 1, 3, 1], [2, 1, 2, 1]][des][i % 4] : cer; if (f === 0 && (t === TIP.pvc2 || t === TIP.pvc3) && b.s % 3 === 0) t = TIP.demirli; if (t === TIP.eski && B < EN[t]) t = TIP.ahsap; if (B < EN[t]) t = B < EN[TIP.pvc2] ? B < EN[TIP.banyo] ? 0 : TIP.banyo : TIP.pvc2; return t; }; b.top = top; b.taban = base;
-    const o = obb(p), rect = b.a / o.A > .8 && b.a < 700, eski = (rect || b.m === 'ahsap' || (b.f === 1 && b.d)) && (k !== 'cami' || b.m === 'ahsap') && k !== 'hamam' && (b.f < 5 || r() < .7), kirma = b.ct !== 0 && k !== 'hamam' && (k !== 'cami' || b.m === 'ahsap'), hip = kirma && (rect || eski), cok = kirma && !hip ? catiKur(p, .45) : null, par = hip || cok ? 0 : .7, tA = Math.floor(r() * 4), tB = Math.floor(r() * 4), accent = r() < .3 && !BINA_RENK[b.key || ''] ? WALLS[Math.floor(r() * WALLS.length)] : tint;
+    const o = obb(p), rect = b.a / o.A > .8 && b.a < 700, eski = (rect || b.m === 'ahsap' || (b.f === 1 && b.d)) && (k !== 'cami' || b.m === 'ahsap') && k !== 'hamam' && (b.f < 5 || r() < .7), kendi = kendiCati(b), kirma = b.ct !== 0 && !kendi && k !== 'hamam' && (k !== 'cami' || b.m === 'ahsap'), hip = kirma && (rect || eski), cok = kirma && !hip ? catiKur(p, .45) : null, par = hip || cok || kendi ? 0 : .7, eskimis = CATI_RENK[b.key || ''], tA = Math.floor(r() * 4), tB = Math.floor(r() * 4), accent = r() < .3 && !BINA_RENK[b.key || ''] ? WALLS[Math.floor(r() * WALLS.length)] : tint;
     let bestF = null, kapi: number[] | null = null;
     for (let i = 0; i < n; i += 2) {
       const j = (i + 2) % n, ax = p[i], az = p[i + 1], bx = p[j], bz = p[j + 1], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < .05) continue; const nx = dz / L, nz = -dx / L, N = [nx, 0, nz], mx = (ax + bx) / 2, mz = (az + bz) / 2;
-      const rq = D.roadIdx.near(mx + nx * 2, mz + nz * 2, 22, a => a.r.w >= 4.5), face = rq && ((rq.x - mx) * nx + (rq.z - mz) * nz) > 0 && rq.d < 20; if (face && L > 3 && (!bestF || L > bestF.L)) bestF = { L, mx, mz, nx, nz, dx: dx / L, dz: dz / L, d: rq.d };
+      const rq = D.roadIdx.near(mx + nx * 2, mz + nz * 2, 22, a => a.r.w >= 4.5), face = rq && ((rq.x - mx) * nx + (rq.z - mz) * nz) > 0 && rq.d < 20; if (face && L > 3 && (!bestF || L > bestF.L)) bestF = { L, i, mx, mz, nx, nz, dx: dx / L, dz: dz / L, d: rq.d };
       const party = !!D.bIdx.at(mx + nx * .9, mz + nz * .9), bays = Math.max(1, Math.round(L / 3.1)), blank = L < 1.9 || party || (k === 'ev' && !face && L < 7 && r() < .3);
       // en alt kat: temel duvarı yüksekse kendiliğinden pencereli bodrum olur; tür elle de seçilir
       const yer = D.G.at(mx + nx * .5, mz + nz * .5), acikta = base - yer, tip: AltKat | undefined = b.dv?.[i] || (party ? undefined : b.ak), ozl = ozelBul(b, i, L), oz = ozl[0] || null, bod = acikta < 1.9 || L < 1.9 || oz ? 0 : tip ? Math.floor((acikta - 1.9) / fh) + 1 : acikta >= 2.1 && !party && k !== 'cami' && k !== 'hamam' ? 1 : 0;
@@ -115,10 +115,11 @@ function hucreKur(D: Dunya, blds, F, roofT, mal, ozel) {
       }
       if (par) { orgu(0, L, top, top + par, [0]); quad(G.plain, [bx, top, bz], [ax, top, az], [ax, top + par, az], [bx, top + par, bz], [-nx, 0, -nz], [0, 0, L / 4, .2], mulc(tint, .8)); }
       const elle = tip === 'dukkan' && !oz && L > 1.9 && !hatil, genel = elle || !!b.d && !!face && !party && L > 3.2 && (!tip || !!oz), yt = elle ? tb : base; if (genel || oz) { const d: Duvar = { x: mx, z: mz, ax, az, nx, nz, dx: dx / L, dz: dz / L, L, y: yt + Math.min(2.3, fh - .62), taban: yt, s: b.s + i, i, key: b.key!, ds: b.ds || {}, genel, oz, ozl, kat: b.f, fh }; shops.push(d); for (const o of ozl.slice(1)) shops.push({ ...d, genel: false, oz: o }); }
+      for (const e of EK_YER[b.key || ''] || []) if (e.i === i && L >= e.u[1]) shops.push({ x: mx, z: mz, ax, az, nx, nz, dx: dx / L, dz: dz / L, L, y: base + 2.3, taban: base, s: b.s + i, i, key: b.key!, ds: b.ds || {}, genel: false, oz: { tur: e.tur, u0: e.u[0], u1: e.u[1] }, kat: b.f, fh });
     }
     // çatı
     if (hip) {
-      const { cx, cz, ux, uz } = o, e = .45, w = o.w + e, h = o.h + e, rh = Math.min(3.4, h * (k === 'ahsap' || b.f < 3 ? .56 : .48)), y = top - .02, rl = w - h, P = (a, c, yy) => [cx + ux * a - uz * c, yy, cz + uz * a + ux * c], s = Math.hypot(h, rh), ny = h / s, nq = rh / s, t = .34, sh = [.86 + r() * .28, .86 + r() * .2, .86 + r() * .18]; b.ry = y + rh;
+      const { cx, cz, ux, uz } = o, e = .45, w = o.w + e, h = o.h + e, rh = Math.min(3.4, h * (k === 'ahsap' || b.f < 3 ? .56 : .48)), y = top - .02, rl = w - h, P = (a, c, yy) => [cx + ux * a - uz * c, yy, cz + uz * a + ux * c], s = Math.hypot(h, rh), ny = h / s, nq = rh / s, t = .34, sh = [.86 + r() * .28, .86 + r() * .2, .86 + r() * .18].map((v, q) => v * (eskimis?.[q] ?? 1)); b.ry = y + rh;
       const V = (a, c, yy, n, u, v) => { const q = P(a, c, yy); return G.roof.v(q[0], q[1], q[2], ux * n[0] - uz * n[2], n[1], uz * n[0] + ux * n[2], u * t, v * t, ...sh); };
       for (const q of [-1, 1]) { const N = [0, ny, q * nq], a = V(-w, q * h, y, N, -w, 0), c = V(w, q * h, y, N, w, 0), d = V(rl, 0, y + rh, N, rl, s), f = V(-rl, 0, y + rh, N, -rl, s); q > 0 ? G.roof.q(a, c, d, f) : G.roof.q(c, a, f, d); const M = [q * nq, ny, 0], g = V(q * w, -h, y, M, -h, 0), i = V(q * w, h, y, M, h, 0), j = V(q * rl, 0, y + rh, M, 0, s); q > 0 ? G.roof.i.push(i, g, j) : G.roof.i.push(g, i, j); }
       { const Q = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([a, c]) => P(a, c, y)), R0 = P(-rl, 0, y + rh), R1 = P(rl, 0, y + rh); if (rl > .3) mahya(R0, R1, sh); for (const [a, c] of [[Q[0], R0], [Q[3], R0], [Q[1], R1], [Q[2], R1]]) mahya(a, c, sh); oluk(Q, y, tb0(b, base), b.s, p); }
@@ -126,7 +127,7 @@ function hucreKur(D: Dunya, blds, F, roofT, mal, ozel) {
       if (b.a > 40 && r() < .8) { const a = (r() - .5) * w, c = (r() < .5 ? -1 : 1) * h * .42; const q = P(a, c, y + rh * .4); baca(q[0], q[1], q[2], ux, uz, rh * .6 + .9); }
       if (k === 'ev' && b.a > 60 && r() < .38) { const a = Math.atan2(ux, uz), sg = (uz * 0 + (ux) >= 0 ? 1 : -1), c = sg * h * .5, q = P((r() - .5) * rl, c, y + rh * .5 + .15); solar.push([q[0], q[1], q[2]]); }
     } else if (cok) { // girintili ve köşeli binalar
-      const y = top - .02, eg = Math.min(.5, 3.8 / (cok.tepe + .45)), sl = Math.hypot(1, eg), sh = [.86 + r() * .28, .86 + r() * .2, .86 + r() * .18], Yt = q => y + (q + .45) * eg; b.ry = Yt(cok.tepe);
+      const y = top - .02, eg = Math.min(.5, 3.8 / (cok.tepe + .45)), sl = Math.hypot(1, eg), sh = [.86 + r() * .28, .86 + r() * .2, .86 + r() * .18].map((v, q) => v * (eskimis?.[q] ?? 1)), Yt = q => y + (q + .45) * eg; b.ry = Yt(cok.tepe);
       const uc = (g, A, B, C, N, uv, c) => { const nx = (B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), ny = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), nz = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]), v = [A, B, C].map(P => g.v(P[0], P[1], P[2], N[0], N[1], N[2], ...uv(P), c[0], c[1], c[2])); nx * N[0] + ny * N[1] + nz * N[2] >= 0 ? g.i.push(v[0], v[1], v[2]) : g.i.push(v[0], v[2], v[1]); };
       for (const q of cok.parca) { const N = [-q.e.nx * eg / sl, 1 / sl, -q.e.nz * eg / sl], uv = P => [(P[0] * q.e.ux + P[2] * q.e.uz) * .34, (P[1] - y) / eg * sl * .34], [A, B, C, E] = [[q.a, q.t0], [q.b, q.t0], [q.c, q.t1], [q.d, q.t1]].map(([w, t]: any) => [w[0], Yt(t), w[1]]); uc(G.roof, A, B, C, N, uv, sh); uc(G.roof, A, C, E, N, uv, sh); }
       for (const q of cok.kapak) for (const t of ucgenle(q.p)) uc(G.roof, ...(t.map(i => [q.p[i][0], Yt(q.t), q.p[i][1]]) as [any, any, any]), [0, 1, 0], P => [P[0] * .34, P[2] * .34], sh);
@@ -146,7 +147,7 @@ function hucreKur(D: Dunya, blds, F, roofT, mal, ozel) {
         const q = P(o.w + .4, o.h + .4), y = D.G.at(q[0], q[1]) - .5, h = 1 + (b.s % 5 - 2) * .035; sal('camiminare', q[0], y, q[1], ry, 1, h); b.ry = y + 33.8 * h;
       } else if (k === 'hamam') { const m = Math.max(1, Math.round(o.w / o.h)); for (let i = 0; i < m; i++) { const a = (i + .5) / m * 2 * o.w - o.w; sal('hamamkubbe', o.cx + o.ux * a, top + .2, o.cz + o.uz * a, ry, o.h * .7 / 4); } }
       if (kapi && (k === 'abanaevi' || hatil)) sal(k === 'abanaevi' ? 'aevgiris' : 'kaymgiris', kapi[0], kapi[1], kapi[2], kapi[3]); }
-    if (b.n && bestF && !/^\d/.test(b.n)) plates.push({ ...bestF, y: base + Math.min(b.f, 2) * fh - .15, t: b.n });
+    if (b.n && bestF && !/^\d/.test(b.n) && !ozelBul(b, bestF.i, bestF.L).some(q => OZEL[q.tur].ust)) plates.push({ ...bestF, y: base + Math.min(b.f, 2) * fh - .15, t: b.n });
   }
   const grp = new T.Group();
   for (const ad in yapi) esyaDizi(grp, ad, yapi[ad], { R: 70 });

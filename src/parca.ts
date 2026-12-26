@@ -57,5 +57,5 @@ export const parcaAyrinti = (c: number) => { if (c !== kc) { kc = c; kx = 1e9; }
 export function parcaBak(px: number, pz: number) { const x = Math.round(px / 8), z = Math.round(pz / 8); if (x === kx && z === kz) return; kx = x; kz = z; for (const d of diziler) if (d.yakin.parent) d.bak(x * 8, z * 8, kc); else diziler.delete(d); }
 /** Tek yerdeki eşya */
 export function tek(ust: T.Object3D, ad: string, x: number, y: number, z: number, ry = 0, s = 1, mat: T.Material = ORTAK) { const m = new T.Mesh(orgu(ad), mat); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(s); m.castShadow = m.receiveShadow = true; ust.add(m); return m; }
-/** Tek yerdeki büyük parça: R metreden uzakta sade eşi (…_u) çizilir */
-export function ikili(ust: T.Object3D, ad: string, R = 45, y = 0, sy = 1) { const l = new T.LOD(); for (const [a, u] of [[ad, 0], [ad + '_u', R]] as [string, number][]) { const m = new T.Mesh(orgu(a), ORTAK2); m.castShadow = m.receiveShadow = true; l.addLevel(m, u); } l.position.y = y; l.scale.y = sy; ust.add(l); return l; }
+/** Tek yerdeki büyük parça: R metreden uzakta sade eşi (…_u) çizilir. x: uzaklığın ölçüldüğü yer (parçanın ortası) */
+export function ikili(ust: T.Object3D, ad: string, R = 45, y = 0, sy = 1, x = 0) { const l = new T.LOD(); for (const [a, u] of [[ad, 0], [ad + '_u', R]] as [string, number][]) { const m = new T.Mesh(orgu(a), ORTAK2); m.castShadow = m.receiveShadow = true; m.position.x = -x; l.addLevel(m, u); } l.position.set(x, y, 0); l.scale.y = sy; ust.add(l); return l; }
