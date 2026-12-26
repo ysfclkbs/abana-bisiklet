@@ -1,5 +1,5 @@
 # Küçük meydanın arkasındaki sokak; sahibinin fotoğraflarına göre: public/model/sokak.glb
-#   Balıkçı binasının üç yüzü (kafe, tüpçü, lokanta, balıkçı | pahlı köşe | çay ocağı, nakliyat, emlak), karşı kaldırımdaki üç eski ev (beyaz müze binası, eski ahşap ev, kızıl ahşap ev), caminin şadırvanı.
+#   Balıkçı binasının üç yüzü (kafe, tüpçü, lokanta, balıkçı | pahlı köşe | çay ocağı, nakliyat, emlak), karşı kaldırımdaki üç eski ev (beyaz müze binası, eski ahşap ev, kızıl ahşap ev), caminin şadırvanı ile revakı.
 #   blender -b --factory-startup --python araclar/blender/sokak.py [-- --resim <klasör> [--yalniz k1,m1]]   (--yalniz: yalnızca o parçalar, dosya yazılmaz)
 # Üst kat boşlukları oyunla ortaktır: src/cadde.json. Camlar, iç eşyalar ve yazılar src/balikci.ts ile src/eskievler.ts içindedir. İşletme, kurum, parti, kişi ve marka adı yoktur.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -8,7 +8,7 @@ import json
 RESIM = (
     ('k1', ['dk_balik'], (5, 1.7, 9), (5, 1.3, 0)), ('k2', ['dk_balik'], (11.5, 1.7, 7), (11.5, 1.3, 0)), ('k3', ['dk_balikkose'], (2.6, 1.7, 5), (1.4, 1.3, 0)), ('k6', ['dk_balikyana'], (3, 1.7, 8), (4.5, 1.3, 0)), ('k7', ['dk_balikyana', 'dk_balikyanb'], (11.5, 1.7, 8), (11.5, 1.3, 0)), ('k8', ['dk_balikyanb'], (19.5, 1.7, 9), (20.5, 1.3, 0)), ('k9', ['dk_pano'], (1, 1.4, 2.4), (0, .5, 0)), ('k0', ['dk_kasalar'], (1, 1.2, 2), (0, .3, 0)), ('kt', ['dk_torbalar'], (.8, 1.2, 2), (0, .3, 0)), ('k4', ['dk_duba'], (.8, 1, 2), (0, .35, 0)), ('k5', ['dk_parkyasak'], (.6, 2, 3), (0, 1.9, 0)),
     ('m1', ['dk_muze'], (6, 1.7, 11), (6, 1.4, 0)), ('m2', ['dk_muzeust1'], (6, .5, 10), (6, 1.4, 0)), ('m3', ['dk_muzeust2'], (5, .2, 9), (6, 1.4, 0)), ('m4', ['dk_muzecati'], (17, 1, 14), (6, 1, -3)), ('m5', ['dk_muzeyanust2'], (4, 1, 8), (4, 1.4, 0)),
-    ('e1', ['dk_eski'], (6, 1.7, 11), (6, 1.4, 0)), ('e2', ['dk_eskiust1'], (6, .5, 9), (6, 1.4, 0)), ('e3', ['dk_eskiust2'], (6, .5, 9), (6, 1.4, 0)), ('z1', ['dk_kizil'], (6, 1.7, 11), (6, 1.3, 0)), ('z2', ['dk_kizilust2'], (5, .5, 9), (6, 1.4, 0)), ('c1', ['dk_sadirvan'], (4, 2.2, 7), (0, 1.6, 0)),
+    ('e1', ['dk_eski'], (6, 1.7, 11), (6, 1.4, 0)), ('e2', ['dk_eskiust1'], (6, .5, 9), (6, 1.4, 0)), ('e3', ['dk_eskiust2'], (6, .5, 9), (6, 1.4, 0)), ('z1', ['dk_kizil'], (6, 1.7, 11), (6, 1.3, 0)), ('z2', ['dk_kizilust2'], (5, .5, 9), (6, 1.4, 0)), ('c1', ['dk_sadirvan'], (4, 2.2, 7), (0, 1.6, 0)), ('c2', ['dk_revak'], (2.2, 1.9, 10), (3.2, 1.7, 0)), ('c3', ['dk_revak'], (-3.5, 2.6, 6), (2, 1.6, 0)), ('c4', ['dk_revak'], (3, 1.9, 5), (3.2, 1.8, 0)),
     ('a1', ['dk_alcak'], (5.7, 1.7, 11), (5.7, 1.4, 0)), ('a2', ['dk_alcakust2'], (5, .5, 9), (5.7, 1.4, 0)), ('a3', ['dk_kose'], (5.8, 1.7, 11), (5.8, 1.4, 0)), ('a4', ['dk_koseust1'], (5.8, .8, 10), (5.8, 1.4, 0)), ('t1', ['dk_taksi'], (3, 1.8, 6), (.8, 1.2, 0)), ('t2', ['dk_yangin'], (.8, 1, 2), (0, .4, 0)),
 )
 yaz, bitir = dosya('sokak', RESIM); BOS = json.load(open(os.path.join(KOK, 'src', 'cadde.json'), encoding='utf8'))
@@ -284,7 +284,7 @@ def kizilyan(y): s = Ev(y); R = random.Random(75); s.kt(0, 7.9, 0, U, -.14, .02,
 yaz('dk_kizilyan', kizilyan)
 # ================ caminin önündeki şadırvan: kiremit kırma çatı, ahşap direkler, mermer çeşme; y = 0 döşeme
 def sadirvan(y):
-    s = Ev(y); kt = s.kt; R = random.Random(81); MR, AH = '#dcd8cf', '#5a3626'; W = 2.3; kt(-W, W, -1.2, .0, -W, W, '#c9c4b8', 'd.85', .02); kt(-W - .15, W + .15, -1.2, -.14, -W - .15, W + .15, '#aca69a', 'd.88', .02)
+    s = Ev(y); kt = s.kt; R = random.Random(81); MR, AH = '#dcd8cf', '#86624c'; W = 2.3; kt(-W, W, -1.2, .0, -W, W, '#c9c4b8', 'd.85', .02); kt(-W - .15, W + .15, -1.2, -.14, -W - .15, W + .15, '#aca69a', 'd.88', .02)
     for x in (-2.05, -.0, 2.05):
         for z in (-2.05, 0, 2.05):
             if x == 0 and z == 0: continue
@@ -292,14 +292,67 @@ def sadirvan(y):
             for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 if abs(x + dx * .5) < 2.2 and abs(z + dz * .5) < 2.2 and (abs(x) > 2 if dz else abs(z) > 2): s.cb((x, 2.0, z), (x + dx * .45, 2.42, z + dz * .45), .035, AH, 'd.75', 6)
     for k in (-1, 1): kt(-2.2, 2.2, 2.45, 2.63, k * 2.05 - .07, k * 2.05 + .07, AH, 'd.75', .01); kt(k * 2.05 - .07, k * 2.05 + .07, 2.45, 2.63, -2.2, 2.2, AH, 'd.75', .01)
-    kt(-2.75, 2.75, 2.63, 2.7, -2.75, 2.75, '#6b4632', 'd.85'); [kt(*p, '#4a2c20', 'd.75', .01) for p in ((-2.8, 2.8, 2.6, 2.78, 2.75, 2.8), (-2.8, 2.8, 2.6, 2.78, -2.8, -2.75), (-2.8, -2.75, 2.6, 2.78, -2.75, 2.75), (2.75, 2.8, 2.6, 2.78, -2.75, 2.75))]
-    h = 2.72; kiremit(s, ([(-2.85, h, 2.85), (2.85, h, 2.85), (2.85, h, -2.85), (-2.85, h, -2.85)], [(-.35, h + 1.35, 0), (.35, h + 1.35, 0)]), 12); s.o.torna([(.0, .0), (.07, .02), (.03, .12), (.07, .2), (.0, .34)], '#b79a4c', 'm.35', 10, 'y', (0, h + 1.34, 0))
+    kt(-2.75, 2.75, 2.63, 2.7, -2.75, 2.75, '#94705a', 'd.85'); [kt(*p, '#7a5442', 'd.75', .01) for p in ((-2.8, 2.8, 2.6, 2.78, 2.75, 2.8), (-2.8, 2.8, 2.6, 2.78, -2.8, -2.75), (-2.8, -2.75, 2.6, 2.78, -2.75, 2.75), (2.75, 2.8, 2.6, 2.78, -2.75, 2.75))]
+    h = 2.76; alaturkacati(s, [(-2.85, h, 2.85), (2.85, h, 2.85), (2.85, h, -2.85), (-2.85, h, -2.85)], [(-.35, h + 1.35, 0), (.35, h + 1.35, 0)], R); s.o.torna([(.0, .0), (.07, .02), (.03, .12), (.07, .2), (.0, .34)], '#b79a4c', 'm.35', 10, 'y', (0, h + 1.34, 0))
     n = 8; P = lambda r, a: (r * math.cos(a), r * math.sin(a)); s.o.torna([(.78, .0), (.78, .16), (.66, .2), (.66, .95), (.72, .98), (.72, 1.06), (.0, 1.06)], MR, 'd.35', n, 'y'); s.o.torna([(.72, 1.06), (.3, 1.3), (.0, 1.34)], '#cfcabf', 'd.35', n, 'y'); s.o.torna([(1.2, .0), (1.2, .1), (1.05, .1), (1.0, .02), (.78, .02)], '#cbc6ba', 'd.4', n, 'y')
     for i in range(n):
         a = 2 * pi * (i + .5) / n; c, d = math.cos(a), math.sin(a); s.cb((c * .6, .72, d * .6), (c * .8, .72, d * .8), .022, '#c2a24e', 'm.3', 8); s.cb((c * .79, .72, d * .79), (c * .79, .64, d * .79), .016, '#c2a24e', 'm.3', 6); y and s.cb((c * .72, .74, d * .72), (c * .72, .8, d * .72), .018, '#c2a24e', 'm.3', 6)
         s.o.torna([(.17, .0), (.17, .36), (.19, .38), (.19, .42), (.0, .42)], '#d2cdc2', 'd.4', 10 if y else 6, 'y', (c * 1.5, 0, d * 1.5))
     return s
 yaz('dk_sadirvan', sadirvan)
+# ================ caminin kapısının önündeki revak: taş kaide, ahşap direkler ve korkuluk, rulo brandalar, kiremit çatı; x = 0 sol direk, sağ ucu duvarın köşesi
+def revak(y):
+    s = Ev(y); kt = s.kt; R = random.Random(91); EN, D, F, UST = 7.0, 2.1, .65, 3.02; AH, AK, BORDO = '#8a6b59', '#a17f67', '#8c3b3d'
+    # kaide: gri taş bloklar, üstünde döşeme; solda duvar boyunca basamaklar
+    kt(0, EN, -1.3, F - .08, 0, D - .02, '#6f706d', 'd.92'); kt(-.04, EN + .04, F - .08, F, 0, D + .04, '#8b8b87', 'd.8', .012)
+    if y:
+        for j in range(4):
+            v0, v1 = F - .08 - .34 * (j + 1), F - .08 - .34 * j; x = -.35 * (j % 2)
+            while x < EN: p, q = max(0, x) + .006, min(EN, x + .7) - .006; q - p > .05 and kt(p, q, v0 + .006, v1 - .006, D - .03, D, renk('#8d8e8a') * R.uniform(.86, 1.1), 'd.9', .006); x += .7
+            for x in np.arange(0, D, .7): kt(EN - .01, EN + .012, v0 + .006, v1 - .006, x + .006, min(D, x + .7) - .006, renk('#8d8e8a') * R.uniform(.86, 1.1), 'd.9', .006)
+    for i in range(5): kt(-1.6 + .32 * i, 0, -1.3, F - .19 * (5 - i) + .19, .02, 1.05, renk('#7f807c') * (1 + .03 * (i % 2)), 'd.9', .01)
+    DM = '#1d1f21'; g = lambda x: F - .19 * max(0, (-x) / .32 - .5)
+    s.cb((-1.55, g(-1.55) + .9, 1.0), (-.06, F + .9, 1.0), .02, DM, 'm.5', 8); s.cb((-1.55, g(-1.55) + .15, 1.0), (-.06, F + .15, 1.0), .013, DM, 'm.5', 6); s.cb((-1.55, g(-1.55) - .1, 1.0), (-1.55, g(-1.55) + 1.0, 1.0), .022, DM, 'm.5', 8); s.o.kure((-1.55, g(-1.55) + 1.02, 1.0), .035, DM, 'm.5', 8, 6)
+    for x in np.linspace(-1.4, -.2, 9) if y else (): s.cb((x, g(x) + .15, 1.0), (x, g(x) + .9, 1.0), .009, DM, 'm.5', 5)
+    # direkler ve kiriş
+    X = (.08, 2.42, 4.72, EN - .08)
+    for x in X: kt(x - .075, x + .075, F, UST - .2, D - .2, D - .05, AH, 'd.8', .01); kt(x - .11, x + .11, F - .02, F + .16, D - .24, D - .01, '#a9a69e', 'd.85', .015)
+    for x in (X[0], X[3]): kt(x - .07, x + .07, F, UST - .2, .0, .13, AH, 'd.8', .01); kt(x - .06, x + .06, UST - .24, UST - .06, 0, D - .06, AH, 'd.8', .008)
+    kt(0, EN, UST - .24, UST - .06, D - .2, D - .05, AH, 'd.8', .008)
+    # korkuluk: aralıklı dikmeler, dışında ince saydam branda (açık renkli şerit), üstte kalın küpeşte
+    def kork(a, b, yan=None):
+        P = (lambda u0, u1, v0, v1, z0, z1, c, m='d.8', r=0: kt(u0, u1, v0, v1, D - .125 + z0, D - .125 + z1, c, m, r)) if yan is None else (lambda u0, u1, v0, v1, z0, z1, c, m='d.8', r=0: kt(yan - z1, yan - z0, v0, v1, u0, u1, c, m, r))
+        P(a, b, F + .88, F + .98, -.06, .06, AH, 'd.75', .01); P(a, b, F + .04, F + .13, -.04, .04, AH, 'd.8', .008); P(a, b, F + .74, F + .8, -.03, .03, AH, 'd.8', .006); P(a, b, F + .1, F + .78, -.028, -.02, '#a39a8e', 'd.6')
+        n = max(1, round((b - a) / .27)); [P(a + (b - a) * (i + .5) / n - .05, a + (b - a) * (i + .5) / n + .05, F + .1, F + .78, -.018, .012, renk(AK) * R.uniform(.88, 1.14), 'd.8', .004) for i in range(n)] if y else P(a, b, F + .1, F + .78, -.018, .012, '#85705f')
+    for a, b in zip(X, X[1:]): kork(a + .075, b - .075)
+    kork(.13, D - .2, X[3]); kork(1.08, D - .2, X[0])
+    # yukarı toplanmış brandalar
+    for a, b in zip(X, X[1:]):
+        a, b = a + .09, b - .09; kt(a, b, UST - .66, UST - .2, D - .15, D - .135, '#83695b', 'd.95'); s.cb((a, UST - .69, D - .13), (b, UST - .69, D - .13), .04, '#cfcac0', 'd.7', 10); y and [kt(x, x + .025, UST - .68, UST - .2, D - .136, D - .125, '#a89787', 'd.9') for x in np.linspace(a + .3, b - .3, 3)]
+    # arka duvar: taş söveli kemerli kapı, iki yanda ayakkabılıklar, fenerler
+    kx, kw, kh = 3.35, .56, 2.12; n = 14 if y else 6; kem = lambda r, x0, h, z: [(x0 - r, F, z)] + [(x0 - r * math.cos(pi * i / n), F + h + r * math.sin(pi * i / n) * .9, z) for i in range(n + 1)] + [(x0 + r, F, z)]
+    d0, d1 = kem(kw + .3, kx, kh - .5, .07), kem(kw, kx, kh - .5, .07); m = len(d0); s.o.ekle(d0 + d1, [(i, i + m, i + m + 1, i + 1) for i in range(m - 1)], '#a19d93', 'd.9'); d2 = kem(kw + .3, kx, kh - .5, .0); s.o.ekle(d0 + d2, [(i, i + 1, i + m + 1, i + m) for i in range(m - 1)], '#8d897f', 'd.9'); s.o.ekle(kem(kw, kx, kh - .5, .02), [tuple(range(m))[::-1]], '#6e4534', 'd.55')
+    s.kt(kx - .012, kx + .012, F, F + kh, .02, .05, '#4a3026', 'd.6'); [kt(kx + e * .28 - .2, kx + e * .28 + .2, F + v0, F + v1, .02, .04, '#805241', 'd.5', .012) for e in (-1, 1) for v0, v1 in ((.12, .85), (.98, 1.6))]; [s.cb((kx + e * .07, F + .95, .04), (kx + e * .07, F + 1.12, .07), .014, '#26201c', 'm.4', 6) for e in (-1, 1)]
+    for x in (2.2, 4.35): kt(x - .07, x + .07, F, UST - .1, 0, .12, AH, 'd.8', .01)
+    for a, b in ((.22, 2.08), (4.5, 6.1)):
+        kt(a, b, F, F + 1.22, .0, .03, '#6e4a2f', 'd.8'); [kt(x, x + .035, F, F + 1.24, .0, .34, '#7d5636', 'd.75', .004) for x in (a, b - .035)]
+        for i in range(6): h = F + .02 + .24 * i; kt(a, b, h, h + .025, .0, .34, '#9a6b3f', 'd.75', .003)
+        for i in (3, 4): kt(a + .04, b - .04, F + .05 + .24 * i, F + .23 + .24 * i, .3, .32, '#b07f45', 'd.75') if y else 0
+        if y:
+            for q in range(5): x, h = R.uniform(a + .15, b - .3), F + .045 + .24 * R.choice((0, 1, 2)); [kt(x + e, x + e + .085, h, h + .07, .06, .3, R.choice(('#20232a', '#4b3a2e', '#c8c6c0', '#33405c')), 'd.7', .02) for e in (0, .1)]
+    for x in (2.0, 4.6): s.cb((x, F + 1.62, 0), (x, F + 1.62, .12), .012, DM, 'm.5', 6); kt(x - .045, x + .045, F + 1.42, F + 1.62, .08, .17, '#d9c48a', 'd.4', .01); kt(x - .06, x + .06, F + 1.62, F + 1.66, .065, .185, DM, 'm.5', .005); kt(x - .055, x + .055, F + 1.4, F + 1.42, .07, .18, DM, 'm.5')
+    # çatı: ahşap tavan, dişli alınlık, bordo oluk ve inişler
+    x0, x1, z1 = -.72, EN + .5, D + .55; kt(x0, x1, UST - .06, UST - .02, 0, z1, '#94705a', 'd.85')
+    for a, b, v in (((x0, z1), (x1, z1), (0, 1)), ((x0, 0), (x0, z1), (-1, 0)), ((x1, z1), (x1, 0), (1, 0))):
+        L = math.hypot(b[0] - a[0], b[1] - a[1]); ux, uz = (b[0] - a[0]) / L, (b[1] - a[1]) / L; P = lambda u, h, o=0: (a[0] + ux * u + v[0] * o, h, a[1] + uz * u + v[1] * o); s.o.ekle([P(0, UST - .08), P(L, UST - .08), P(L, UST + .07), P(0, UST + .07)], [(0, 1, 2, 3), (3, 2, 1, 0)], '#8f6a55', 'd.8')
+        k = round(L / .13) if y else 0
+        for i in range(k): u0, u1 = L * i / k, L * (i + 1) / k; s.o.ekle([P(u0, UST - .08, -.004), P(u0 + .012, UST - .125, -.004), P((u0 + u1) / 2, UST - .15, -.004), P(u1 - .012, UST - .125, -.004), P(u1, UST - .08, -.004)], [(0, 1, 2, 3, 4), (4, 3, 2, 1, 0)], '#9a745d', 'd.8')
+        s.cb(P(0, UST + .03, .06), P(L, UST + .03, .06), .065, BORDO, 'd.45', 10)
+    for x in (-.02, EN + .02): s.o.tup(egri([(x, UST, z1), (x, UST - .12, z1 - .05), (x, UST - .34, D + .08), (x, UST - .5, D + .06)], 8 if y else 3), .05, BORDO, 'd.45', 10 if y else 4); s.cb((x, UST - .48, D + .06), (x, -.32, D + .06), .05, BORDO, 'd.45', 12); y and [kt(x - .065, x + .065, h, h + .03, D - .02, D + .115, '#d8d5cd', 'd.6') for h in (.1, 1.0, 1.9)]
+    h = UST + .05; alaturkacati(s, [(x0, h, z1), (x1, h, z1), (x1, h, 0), (x0, h, 0)], [(2.75, h + 1.0, .02), (3.95, h + 1.0, .02)], R, arka=False)
+    # yuvarlak ahşap levha
+    s.o.torna([(.0, .0), (.4, .0), (.43, .02), (.43, .05), (.39, .06), (.38, .045), (.0, .045)], '#8f5a41', 'd.6', 28 if y else 12, 'z', (3.57, UST - .3, D - .04)); return s
+yaz('dk_revak', revak)
 # ================ köşedeki beyaz beş katlı bina ile yanındaki alçak bina
 BZ2 = '#f1f0ec'
 def ahsapband(s, a, b, y0, y1, i=0, z=.16):

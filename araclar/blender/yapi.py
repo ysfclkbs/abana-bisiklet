@@ -105,9 +105,9 @@ def sahilminare(y):
     o.torna([(.8, 30.4), (.95, 30.55), (.95, 30.75), (.86, 30.8)], '#efe8df', 'd.8', 24 if y else 10, 'y'); kulah(o, 30.75, .9, 6.6, y); return o
 yaz('sahilminare', sahilminare(True), .5, sahilminare(False), 16, keskin=32)
 
-# ---------------- Hacı Ahmet Camii'nin ahşap minaresi: bordo dikey tahtalar, demir şerefe korkuluğu, hoparlörler. y=0 saçağın 1 m altı
+# ---------------- Hacı Ahmet Camii'nin ahşap minaresi: kahverengi dikey tahtalar, demir şerefe korkuluğu, hoparlörler. y=0 saçağın 1 m altı
 def ahsapminare(y):
-    o = Orgu(); c = renk('#5b2a27'); R = random.Random(9); n = 12
+    o = Orgu(); c = renk('#97725b'); R = random.Random(9); n = 12
     def tahta(y0, y1, r0, r1):
         q = Orgu(); q.torna([(r0, y0), (r1, y1)], c * .7, 'd.75', n, 'y'); o.birles(q)
         if not y: return
@@ -129,6 +129,18 @@ def ahsapminare(y):
         if y: a += .55; q = Orgu(); q.torna([(0, 0), (.07, .0), (.075, .02), (.075, 1.0), (.06, 1.05), (0, 1.05)], '#e9e4c9', 'd.35', 12, 'y'); o.birles(q, None, A(math.sin(a) * 1.53, 6.62, math.cos(a) * 1.53))
     q = Orgu(); q.torna([(.7, 9.02), (1.08, 9.08), (1.1, 9.2), (.98, 9.26)], c, 'd.7', n, 'y'); o.birles(q); kulah(o, 9.2, 1.0, 3.3, y, '#8f9a9f'); return o
 yaz('ahsapminare', ahsapminare(True), .4, ahsapminare(False), 18, keskin=30)
+# ---------------- caminin duvarındaki yuvarlak kemerli ahşap pencere; y=0 denizlik, z=0 duvar yüzü
+def camipen(y):
+    o = Orgu(); W, H, K, C = .42, .92, '#8a5c43', '#222d35'; n = 14 if y else 6
+    kem = lambda r, a, z: [(-r, a, z)] + [(-r * math.cos(pi * i / n), H + r * math.sin(pi * i / n), z) for i in range(n + 1)] + [(r, a, z)]
+    def halka_(r0, r1, z, z0, c):  # kemerli çerçeve: ön yüz, dış yan, iç yan
+        a, b, d, e = kem(r0, 0, z), kem(r1, 0, z), kem(r0, 0, z0), kem(r1, 0, z0); m = len(a); o.ekle(a + b + d + e, [f for i in range(m - 1) for f in ((i, i + m, i + m + 1, i + 1), (i, i + 1, i + 2 * m + 1, i + 2 * m), (i + m, i + 3 * m, i + 3 * m + 1, i + m + 1))], c, 'd.6')
+    halka_(W + .035, W, .012, .0, '#cfcabf'); halka_(W, W - .07, .045, .0, K); q = kem(W - .06, 0, .008); o.ekle(q, [tuple(range(len(q)))[::-1]], C, 'd.12')
+    b = .004 if y else 0; o.kutu((0, .035, .024), (2 * W, .07, .044), K, 'd.6', b); o.kutu((0, H, .022), (2 * W - .08, .05, .034), K, 'd.6', b); o.kutu((0, H / 2, .024), (.075, H, .04), K, 'd.6', b)
+    [o.kutu((e * .19, .5, .018), (.3, .028, .024), K, 'd.6') for e in (-1, 1)]
+    for a in (pi / 3, pi / 2, 2 * pi / 3) if y else (pi / 2,): o.cubuk((0, H, .018), ((W - .05) * math.cos(a), H + (W - .05) * math.sin(a), .018), .014, K, 'd.6', 6)
+    o.kutu((0, -.02, .03), (2 * W + .1, .04, .07), '#d8d3c8', 'd.85', b); return o
+yaz('camipen', camipen(True), .3, camipen(False), 16, keskin=35)
 
 # ---------------- genel kubbeli camiler: kubbe yarıçapı 6 m (oyunda ölçeklenir), köşe kubbesi, tek şerefeli minare
 def camikubbe(y):
@@ -204,6 +216,6 @@ yaz('kaymgiris', kaymgiris(True), .5, kaymgiris(False), 20, keskin=35)
 print({o.name: ucgen([o]) for o in obs}); disa('yapi', obs, True)
 if '--resim' in sys.argv:
     d = sys.argv[sys.argv.index('--resim') + 1]; g = {o.name: o for o in obs}; sec = [a[2:] for a in sys.argv if a.startswith('m:')]
-    for ad, l, goz, bak, k in (('p1', 'sahilkubbe', (22, 14, 30), (0, 3, 0), dict(mercek=42)), ('p2', 'sahilminare', (14, 30, 24), (0, 24, 0), dict(en=700, boy=1000, mercek=62)), ('p2b', 'sahilminare', (8, 4, 14), (0, 5, 0), dict(en=700, boy=1000, mercek=45)), ('p3', 'ahsapminare', (6, 9, 13), (0, 6, 0), dict(en=700, boy=1000, mercek=42)), ('p4', 'camikubbe', (12, 8, 17), (0, 2.4, 0), dict(mercek=45)), ('p5', 'hamamkubbe', (7, 6.5, 10), (0, 1.6, 0), dict(mercek=45)), ('p6', 'aevgiris', (4.5, 2.2, 7), (0, 1, 1), dict(mercek=45)), ('p7', 'kaymgiris', (5, 2.6, 9), (0, 1.5, 1), dict(mercek=45)), ('p1u', 'sahilkubbe_u', (22, 14, 30), (0, 3, 0), dict(mercek=42))):
+    for ad, l, goz, bak, k in (('p1', 'sahilkubbe', (22, 14, 30), (0, 3, 0), dict(mercek=42)), ('p2', 'sahilminare', (14, 30, 24), (0, 24, 0), dict(en=700, boy=1000, mercek=62)), ('p2b', 'sahilminare', (8, 4, 14), (0, 5, 0), dict(en=700, boy=1000, mercek=45)), ('p3', 'ahsapminare', (6, 9, 13), (0, 6, 0), dict(en=700, boy=1000, mercek=42)), ('p8', 'camipen', (.6, 1, 3), (0, .6, 0), dict(mercek=50)), ('p4', 'camikubbe', (12, 8, 17), (0, 2.4, 0), dict(mercek=45)), ('p5', 'hamamkubbe', (7, 6.5, 10), (0, 1.6, 0), dict(mercek=45)), ('p6', 'aevgiris', (4.5, 2.2, 7), (0, 1, 1), dict(mercek=45)), ('p7', 'kaymgiris', (5, 2.6, 9), (0, 1.5, 1), dict(mercek=45)), ('p1u', 'sahilkubbe_u', (22, 14, 30), (0, 3, 0), dict(mercek=42))):
         if sec and ad not in sec: continue
         goruntu(os.path.join(d, ad + '.png'), [g[l]], goz, bak, **{'en': 900, 'boy': 700, **k})

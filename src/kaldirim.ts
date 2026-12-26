@@ -44,20 +44,24 @@ export class Kaldirim {
     } bitir(); }
   }
 
-  /** r yolunun iki yanına kaldırım arar. rows: köşe başına [nx, nz, s, köprü yüksekliği, yarı genişlik], kom: uçlarına eklenen yollar, off: yol yüzünün zeminden yüksekliği */
-  yol(r: Yol, rows: Satir[], off: number, town: (i: number) => any, kom: (Yol | undefined)[]) {
-    const { D } = this, p = r.p, n = rows.length;
+  /** r yolunun iki yanına kaldırım arar. p: U dönüşünde köşesi iki kez yazılmış yol, eskol: yolun öbür koluna uzaklık. rows: köşe başına [nx, nz, s, köprü yüksekliği, yarı genişlik], kom: uçlarına eklenen yollar, off: yol yüzünün zeminden yüksekliği */
+  yol(r: Yol, rows: Satir[], off: number, town: (i: number) => any, kom: (Yol | undefined)[], p: number[] = r.p, eskol?: (x: number, z: number, i: number) => { d: number } | null) {
+    const { D } = this, n = rows.length;
     for (const sd of [-1, 1]) {
+      // keskin dönüşün iç yanında kenar geriye katlanır: o parça çizilmez, iki kol köşede birleşir
+      const geri = (i: number) => { if (i < 0 || i > n - 2) return false; const A = rows[i], B = rows[i + 1], dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1]; if (Math.abs(dx) + Math.abs(dz) < 1e-6) return true; return (dx + (B[0] * B[4] - A[0] * A[4]) * sd) * dx + (dz + (B[1] * B[4] - A[1] * A[4]) * sd) * dz < 0; };
       // t: köşe sırası (kesirli). Yer uygun değilse null
       const kesit = (t: number): Kesit | null => {
-        const i = Math.min(n - 2, Math.floor(t)), f = t - i, A = rows[i], B = rows[i + 1], hw = lerp(A[4], B[4], f); if (A[3] != null || B[3] != null) return null;
+        const i = Math.min(n - 2, Math.floor(t)), f = t - i, A = rows[i], B = rows[i + 1], hw = lerp(A[4], B[4], f); if (A[3] != null || B[3] != null || geri(i) || f === 0 && geri(i - 1) || f === 1 && geri(i + 1)) return null;
         const X = lerp(p[i * 2], p[i * 2 + 2], f), Z = lerp(p[i * 2 + 1], p[i * 2 + 3], f), mx = lerp(A[0], B[0], f) * sd, mz = lerp(A[1], B[1], f) * sd, L = Math.hypot(mx, mz) || 1, nx = mx / L, nz = mz / L, x = X + mx * hw, z = Z + mz * hw;
+        const kd = D.roadIdx.near(x, z, hw, a => a.r === r); if (kd && kd.d < hw - .08) return null; // kenar yolun öbür kolunun üstüne taşıyor
+        const ek = eskol?.(x + nx * .75, z + nz * .75, i); if (ek && ek.d < r.w / 2 + 1.75) return null;
         const q = D.roadIdx.near(x + nx * .75, z + nz * .75, 9, a => a.r !== r && a.r.w > 2 && a.r !== kom[0] && a.r !== kom[1]); if (q) { const c = Math.abs(q.dx * nx + q.dz * nz) / (Math.hypot(q.dx, q.dz) || 1); if (q.d < q.ref.r.w / 2 + (c < .4 ? .85 : 1.75)) return null; }
         if (meydancikta(D, x + nx * .75, z + nz * .75) || this.refujDisi(x, z, nx, nz, r, kom)) return null; const w = GENIS.find(w => !D.bIdx.at(x + nx * w, z + nz * w) && !D.bIdx.at(x + nx * w * .5, z + nz * w * .5)); if (!w) return null;
         const g = (k: number) => { const u = rows[k]; return D.G.at(p[k * 2] + u[0] * sd * u[4], p[k * 2 + 1] + u[1] * sd * u[4]) + off; }, y = lerp(g(i), g(i + 1), f); return { x, z, nx, nz, y, yo: this.dis(x, z, nx, nz, w, y), s: lerp(A[2], B[2], f), w, h: 1 };
       };
       let l: Kesit[] = [], t0 = 0; const bitir = () => { if (l.length > 1 && l[l.length - 1].s - l[0].s > 1.2) this.ekle(l, r, sd); l = []; }, var_ = (i: number) => town(i * 2) && D.G.at(p[i * 2], p[i * 2 + 1]) < 40;
-      const sinir = (a: number, b: number) => { let k = kesit(a)!; for (let q = 0; q < 4; q++) { const m = (a + b) / 2, e = kesit(m); if (e) { a = m; k = e; } else b = m; } return k; }; // a uygun, b değil
+      const sinir = (a: number, b: number) => { const ince = [a, b].some(t => geri(t) || geri(t - 1)) || a > 1 && geri(a - 2) || geri(a + 1) ? 8 : 4; let k = kesit(a)!; for (let q = 0; q < ince; q++) { const m = (a + b) / 2, e = kesit(m); if (e) { a = m; k = e; } else b = m; } return k; }; // a uygun, b değil
       for (let i = 0; i < n; i++) { const k = var_(i) ? kesit(i) : null; if (k) { if (!l.length && i && var_(i - 1)) { const e = sinir(i, i - 1); if (k.s - e.s > .15) l.push(e); } l.push(k); } else if (l.length) { if (var_(i)) { const e = sinir(t0, i); if (e.s - l[l.length - 1].s > .15) l.push(e); } bitir(); } t0 = i; } bitir();
     }
   }
@@ -74,6 +78,10 @@ export class Kaldirim {
     for (const [d, i, j] of aday) {
       const a = uc[i], b = uc[j]; if (a.bagli || b.bagli) continue; const c = a.tx * b.tz - a.tz * b.tx, dx = b.k.x - a.k.x, dz = b.k.z - a.k.z; let px = (a.k.x + b.k.x) / 2, pz = (a.k.z + b.k.z) / 2, dolgu = false;
       if (Math.abs(c) > .2) { const m = (dx * b.tz - dz * b.tx) / c, q = (dx * a.tz - dz * a.tx) / c; if (m < -.3 || q < -.3 || m > 9 || q > 9) continue; px = a.k.x + a.tx * m; pz = a.k.z + a.tz * m; dolgu = m > .2 && q > .2; }
+      const cn = a.k.nx * b.k.nx + a.k.nz * b.k.nz; if (d < .5 && cn < .9 && cn > -.9) { // keskin dönüşün iç köşesi: iki kol açıortayda gönyeli birleşir
+        const x = (a.k.x + b.k.x) / 2, z = (a.k.z + b.k.z) / 2, L = Math.hypot(a.k.nx + b.k.nx, a.k.nz + b.k.nz), nx = (a.k.nx + b.k.nx) / L, nz = (a.k.nz + b.k.nz) / L, w0 = Math.min(a.k.w, b.k.w), w = w0 / Math.max(.5, Math.sqrt((1 + cn) / 2)), y = (a.k.y + b.k.y) / 2, yo = this.dis(x, z, nx, nz, w, y);
+        for (const u of [a, b]) { const l = u.hat, y1 = u.bas ? 1 : -2; while (l.length > 2) { const k = l.at(y1)!; if ((k.x - x) * -u.tx + (k.z - z) * -u.tz > w0 * 1.1) break; l.splice(u.bas ? 1 : l.length - 2, 1); } Object.assign(u.k, { x, z, nx, nz, y, yo, w }); u.bagli = true; } continue;
+      }
       const N = Math.max(1, Math.min(7, Math.round(d / .6))), l: Kesit[] = []; let ok = true;
       for (let e = 0; e <= N && ok; e++) {
         const t = e / N, u = 1 - t, x = u * u * a.k.x + 2 * u * t * px + t * t * b.k.x, z = u * u * a.k.z + 2 * u * t * pz + t * t * b.k.z; let ux = u * (px - a.k.x) + t * (b.k.x - px), uz = u * (pz - a.k.z) + t * (b.k.z - pz); const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L; const nx = -uz * a.yon, nz = ux * a.yon, w = lerp(a.k.w, b.k.w, t), y = lerp(a.k.y, b.k.y, t);

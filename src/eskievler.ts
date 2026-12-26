@@ -45,10 +45,16 @@ export function kizil(): Vitrin {
 }
 export function kizilyan(): Vitrin { const t = tezgah(); ikili(t.g, 'dk_kizilyan', 45, 0, 1, 4); t.ic.push(kt(2.2, 3.1, 1.2, 1.21, -.12, -.1, '#1d2830')); return { ...t.bitir(), ust: ustKur(t.g, 'kizilyan', 2), kutular: [], x0: 0, x1: OZEL.kizilyan.boy, sag: null, derin: az, yuk: .02, yaya: 0 }; }
 
-/** Caminin sokağa bakan duvarının önündeki şadırvan (duvarı değiştirmez) */
+/** Caminin sokağa bakan duvarının önündeki şadırvan (duvarı değiştirmez); yerini ve boyunu ozel.ts duvarla kaldırım arasına göre bulur */
 export function sadirvan(): Vitrin {
   const t = tezgah(), X = 3.1, Z = 4.7; t.ic.push(kt(X - .1, X + .1, .9, .95, Z - .1, Z + .1, '#cfcabf')); const k = new T.Group(); ikili(k, 'dk_sadirvan', 60); t.g.add(k); t.mallar.push({ g: k, x: X, z: Z }); const d = [-2.05, 0, 2.05], dir = d.flatMap(a => d.map(b => [a, b])).filter(([a, b]) => a || b).map(([a, b]) => [X + a - .12, X + a + .12, Z + b - .12, Z + b + .12, 2.4]);
-  return { ...t.bitir(), kutular: [[X - .8, X + .8, Z - .8, Z + .8, 1.2], ...dir], x0: X - 1, x1: X + 1, sag: null, derin: az, yuk: .05, yaya: 0 };
+  return { ...t.bitir(), kutular: [[X - .8, X + .8, Z - .8, Z + .8, 1.2], ...dir], x0: X - 1, x1: X + 1, sag: null, derin: az, yuk: .05, yaya: 0, orta: [X, Z, 2.85] };
+}
+
+/** Caminin kapısının önündeki revak: sağ ucu duvarın köşesinde durur, arkasındaki duvarı değiştirmez */
+export function revak(): Vitrin {
+  const t = tezgah(); ikili(t.g, 'dk_revak', 45); t.ic.push(kt(3, 3.7, .64, .655, .3, .9, '#5d4f49')); t.levha(2, 3.27, 3.87, 2.6, 2.84, 2.108, (c, w, h, s) => { c.fillStyle = '#8f5a41'; c.fillRect(0, 0, w, h); ortala(c, s, w / 2, h * .54, h * .72, w * .9, '#f0b45a'); }, 200);
+  return { ...t.bitir(), kutular: [[0, 7, 0, 2.15, 3], [-1.6, 0, 0, 1.05, .65]], x0: 0, x1: OZEL.revak.boy, sag: OZEL.revak.boy, derin: az, yuk: .02, yaya: 0 };
 }
 
 /* ---- köşedeki beyaz bina ve yanındaki alçak bina ---- */

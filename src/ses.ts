@@ -1,9 +1,16 @@
+import { Alan, type Bolge, type Model, Gecis, SesKalitesi, type TrafikSesi, type Zemin } from './ses-alan';
+export { model, zemin } from './ses-alan';
+export type KareSes = {
+  v:number; pedaling:boolean; crank?:number; effort?:number; egim?:number;
+  fren?:boolean; x:number; z:number; sagX:number; sagZ:number;
+  model:Model; surus:boolean; bisiklet:boolean; ic:boolean;
+  devir:number; gaz:number; vites:number; kayma:number; rough:number; zemin:Zemin;
+};
 // Yer her okumada dinleyiciye göre güncel uzaklığı (metre) ve yönü verir.
 export type Yer = () => { d: number; yan: number };
-type Arac = { no: number; d: number; yan: number; v: number };
-type Yol = 'cevre' | 'arac' | 'oyuncu' | 'olay';
+type Yol = 'cevre' | 'arac' | 'oyuncu' | 'olay' | 'trafik';
 type Dongu = { sure: number; devir?: number };
-const PAY = .25, SINIR = 24;
+const PAY = .25;
 const sinir = (x: number, alt = 0, ust = 1) => Math.max(alt, Math.min(ust, x));
 const rastgele = (genislik: number) => (2 * Math.random() - 1) * genislik;
 
@@ -34,10 +41,39 @@ const TEK: Record<string, number> = {
   'araba/kapi_kapa': .72, 'olay/cakmak': .63, 'olay/durak': .6, 'adim/yuru': .64,
   'adim/kos': .72, 'olay/alkis': .86, 'olay/carpma': .76, 'cevre/marti': .22, 'cevre/guvercin': .47,
 };
+const EK = ['golf','clio','doblo'] as const;
+const ORTAM = ['liman','dere','orman','pazar','kahve'];
+for (const [i,ad] of ORTAM.entries()) DONGULER['v2/alan/'+ad]={sure:[8.6,7.5,10.5,8.3,6][i]};
+for (const ad of EK) {
+  for (const [i,d] of MOTOR.entries()) {
+    const oran = ad==='golf' ? 1 : ad==='clio' ? 1.10 : .92;
+    DONGULER['v2/'+ad+'/'+d.slice(6)]={sure:[2.45,2.35,2.2][i],devir:DONGULER[d].devir*oran};
+  }
+  for (const [k,v] of Object.entries({ac:.58,kapa:.72,mars:.59,korna:.78})) TEK['v2/'+ad+'/'+k]=v;
+}
+Object.assign(TEK,{'v2/doblo/ray':.42,'v2/araba/vites':.33,'v2/bisiklet/esik':.43,
+ 'v2/bisiklet/fren':.48,'v2/bisiklet/pedal':.20,'v2/darbe/bisiklet':.64,'v2/darbe/araba':.75});
+Object.assign(CESIT,{'v2/bisiklet/fren':2,'v2/bisiklet/pedal':2,'v2/darbe/bisiklet':2,'v2/darbe/araba':2});
+for(const mat of ['tas','toprak','ot']) {
+  TEK['v2/adim/'+mat]=.68;
+  CESIT['v2/adim/'+mat]=3;
+}
+const motorlar:Record<Model,string[]>={toros:MOTOR,golf:[],clio:[],doblo:[]};
+for(const ad of EK) motorlar[ad]=MOTOR.map(a=>'v2/'+ad+'/'+a.slice(6));
+CESIT['v2/sokak/havlama']=2;
+TEK['v2/sokak/havlama']=.19;
 const vuruslar = Object.keys(TEK).flatMap(ad => CESIT[ad]
   ? Array.from({ length: CESIT[ad] }, (_, i) => ad + '_' + (i + 1)) : [ad]);
 export const SESLER = [...vuruslar, ...Object.keys(DONGULER)];
-const ilk = ['bisiklet/zil', ...SESLER.filter(ad => ad.startsWith('adim/') || ad.includes('/lastik_'))];
+const ilk = ['bisiklet/zil',...vuruslar.filter(a=>a.startsWith('adim/')),...Object.keys(DONGULER).filter(a=>a.startsWith('bisiklet/'))];
+const ortak = vuruslar.filter(a=>!ilk.includes(a) && !EK.some(m=>a.startsWith('v2/'+m+'/')));
+const boy = (b:AudioBuffer)=>b.length*b.numberOfChannels*4;
+const baslangic = () => {
+  if (typeof navigator==='undefined') return 2;
+  const ram=(navigator as Navigator & {deviceMemory?:number}).deviceMemory || 8;
+  const cekirdek=navigator.hardwareConcurrency || 8;
+  return ram<=2 || cekirdek<=2 ? 0 : ram<=4 || cekirdek<=4 ? 1 : 2;
+};
 
 interface Kaynak {
   s: AudioScheduledSourceNode;
@@ -100,13 +136,20 @@ export class Ses {
     this.dis = c.createBiquadFilter();
     this.dis.frequency.value = 19000;
     this.dis.Q.value = -.8;
-    this.dis.connect(this.m);
-    this.yollar = { cevre: c.createGain(), arac: c.createGain(), oyuncu: c.createGain(), olay: c.createGain() };
+    this.disSes=c.createGain();
+    this.dis.connect(this.disSes).connect(this.m);
+    this.disFiltre=c.createBiquadFilter();
+    this.disFiltre.frequency.value=19000;
+    this.disFiltre.Q.value=-.7;
+    this.icGain=c.createGain();
+    this.disFiltre.connect(this.icGain).connect(this.m);
+    this.yollar={cevre:c.createGain(),arac:c.createGain(),oyuncu:c.createGain(),olay:c.createGain(),trafik:c.createGain()};
     this.yollar.cevre.connect(this.dis);
+    this.yollar.trafik.connect(this.dis);
     this.yollar.oyuncu.connect(this.dis);
-    this.yollar.arac.connect(this.m);
+    this.yollar.arac.connect(this.disFiltre);
     this.yollar.olay.connect(this.m);
-    this.yuklendi = this.yukle(ilk).then(() => this.yukle(SESLER.filter(ad => !ilk.includes(ad))));
+    this.yuklendi=this.yukle(ilk).then(()=>this.yukle(ortak));
   }
 
   // Arama, kilit veya uygulama değişiminden sonra ilk dokunuşta yeniden aç.
@@ -123,40 +166,124 @@ export class Ses {
     this.m.gain.setTargetAtTime(acik ? .8 : 0, this.c.currentTime, .05);
     if (!acik) {
       for (const ses of this.tekrar.values()) this.sondur(ses, .14);
-      this.yakin.clear();
+      this.yakin.clear();this.iz.sifirla();this.ortamSure=0;
     }
   }
 
   get yuklenen() { return this.kayit.size; }
 
-  private async yukle(liste: string[]) {
-    const c = this.c;
-    let i = 0;
-    // Büyük ortam kayıtlarını aynı anda çözerek telefonu meşgul etme.
-    const isci = async () => {
-      while (i < liste.length) {
-        const ad = liste[i++];
-        const kontrol = new AbortController();
-        const zaman = window.setTimeout(() => kontrol.abort(), 18000);
+  // Bir örnek yalnızca bir kez çözülür. Kısa ortak olaylar hazır, uzun döngüler gerektikçe.
+  readonly kalite = new SesKalitesi(baslangic());
+  private alan?:Alan;
+  private bolge?:Bolge;
+  private iz = new Gecis();
+  private sure=0;
+  private ortamSure=0;
+  private sonPedal=-1;
+  private sonVites=-1;
+  private sonZemin?:Zemin;
+  private frenT=0;
+  private esikT=0;
+  private sokakT=13+Math.random()*18;
+  private onbellekSayaci=0;
+  private oncekiModel:Model='toros';
+  private aktifModel:Model='toros';
+  private bekleyen=new Map<string,Promise<void>>();
+  private hata=new Map<string,number>();
+  private kuyruk:(()=>Promise<void>)[]=[];
+  private isci=0;
+  private son=new Map<string,number>();
+  private pcm=0;
+  private bosaltT=0;
+  private alanlar = new Set<string>();
+  private icGain: GainNode;
+  private disSes: GainNode;
+  private disFiltre: BiquadFilterNode;
+  private rejim: 'yaya'|'bisiklet'|'araba'='yaya';
+  harita(...p:ConstructorParameters<typeof Alan>){this.alan=new Alan(...p);this.ortamSure=0;}
+  get durum(){
+    return {ses:this.etkin.size, dongu:[...this.tekrar.keys()],adet:this.kayit.size,pcm:this.pcm,
+      hata:[...this.hata.keys()], yukleniyor:this.bekleyen.size, seviye:this.kalite.seviye,
+      sinir:this.kalite.butce.ses, model:this.aktifModel, kabin:this.ic, bolge:this.bolge};
+  }
+  private pompa(){
+    const n=this.kalite.seviye===0?1:2;
+    while(this.isci<n && this.kuyruk.length){
+      this.isci++;
+      this.kuyruk.shift()!().finally(()=>{this.isci--;this.pompa();});
+    }
+  }
+  private iste(ad:string, acil=false):Promise<void> {
+    if(!this.c || this.kayit.has(ad) || (this.hata.get(ad)??0)>performance.now())return Promise.resolve();
+    const eski=this.bekleyen.get(ad);
+    if(eski)return eski;
+    const gorev=new Promise<void>(bitti=>{
+      const yukle=async()=>{
+        const kontrol=new AbortController();
+        // Ağ zaman aşımı için ana iş parçacığının yanıt verdiği süreyi say.
+        // Uzun bir WebGL karesi bittiğinde bekleyen ağ olayı iptalden önce işlenebilsin.
+        const ilkAn=performance.now();
+        let tik=ilkAn, kalan=18000;
+        const zaman=window.setInterval(()=>{
+          const t=performance.now();
+          kalan-=Math.min(1500,t-tik);
+          tik=t;
+          if(kalan<=0 || t-ilkAn>=60000)kontrol.abort();
+        },1000);
         try {
-          const r = await fetch('ses/' + ad + '.mp3', { signal: kontrol.signal });
-          if (r.ok) this.kayit.set(ad, await c.decodeAudioData(await r.arrayBuffer()));
-        } catch { /* Eksik veya bozuk tek bir kayıt diğerlerini engellemez. */ }
-        finally { clearTimeout(zaman); }
-      }
-    };
-    await Promise.all([isci(), isci(), isci()]);
+          const r=await fetch('ses/'+ad+'.mp3',{signal:kontrol.signal});
+          if(!r.ok) throw Error('MP3');
+          const data=await r.arrayBuffer();
+          clearInterval(zaman); // Ağ süresi ile tarayıcının çözme sırasını ayır.
+          const b=await this.c.decodeAudioData(data);
+          if(DONGULER[ad] && b.duration < DONGULER[ad].sure+PAY-.002)throw Error('Kısa döngü');
+          this.kayit.set(ad,b);
+          this.pcm+=boy(b);
+          this.hata.delete(ad);
+          this.son.set(ad,performance.now());
+        } catch {
+          // Kısa bir kesintide bir süre mevcut ses bankasına dön. Yeniden deneme
+          // aralığı dolunca yalnızca hâlâ ihtiyaç duyulan sesleri geri getir.
+          this.hata.set(ad,performance.now()+(kontrol.signal.aborted?4000:30000));
+        }
+        finally {clearInterval(zaman); this.bekleyen.delete(ad); bitti();}
+      };
+      if(acil)this.kuyruk.unshift(yukle); else this.kuyruk.push(yukle);
+    });
+    this.bekleyen.set(ad,gorev);this.pompa();return gorev;
+  }
+  private async yukle(liste:string[]){ await Promise.all(liste.map(a=>this.iste(a))); }
+  async onYukle(ad:string) { if(SESLER.includes(ad))await this.iste(ad,true); }
+  async hazirla(m:Model) {
+    if(!this.on || !this.c)return;
+    if(m!=='toros')await this.yukle(['ac','kapa','mars','korna',...(m==='doblo'?['ray']:[])].map(s=>'v2/'+m+'/'+s));
+    await this.yukle(motorlar[m]);
+  }
+  private bosalt(){
+    const t=performance.now(), limit=this.kalite.butce.pcm*1048576;
+    const calan=new Set([...this.tekrar.values()].map(k=>k.s.buffer));
+    // Kısa olaylar, çalan sesler ve aktif aracın iki devir arasındaki geçişi korunur.
+    for(const [ad,z] of [...this.son].sort((a,b)=>a[1]-b[1])){
+      const b=this.kayit.get(ad);
+      if(!b || !DONGULER[ad] || calan.has(b) || this.araba && motorlar[this.aktifModel].includes(ad))continue;
+      if(t-z < 1800 || (this.pcm<limit && t-z < 14000))continue;
+      this.pcm-=boy(b);this.kayit.delete(ad);this.son.delete(ad);
+    }
+  }
+  olc(fps:number){
+    this.kalite.olc(fps);
+    if(this.etkin.size>this.kalite.butce.ses)this.yerAc(-1);
   }
 
-  // Sessizleşenler ve eski düşük öncelikli vuruşlar önce yer açar.
-  private yerAc(oncelik: number) {
-    if (this.etkin.size < SINIR) return true;
-    let aday: Kaynak | undefined;
-    for (const k of this.etkin)
-      if (!aday || k.oncelik < aday.oncelik) aday = k;
-    if (!aday || aday.oncelik > oncelik) return false;
-    aday.s.stop();
-    aday.temizle();
+  private yerAc(oncelik:number) {
+    const limit=this.kalite.butce.ses;
+    const hedef=oncelik<0 ? limit : limit-1;
+    while(this.etkin.size>hedef){
+      let aday:Kaynak|undefined;
+      for(const k of this.etkin)if(!aday || k.oncelik<aday.oncelik)aday=k;
+      if(!aday || oncelik>=0 && aday.oncelik>oncelik)return false;
+      aday.s.stop();aday.temizle();
+    }
     return true;
   }
 
@@ -166,6 +293,7 @@ export class Ses {
     const s = c.createBufferSource(), g = c.createGain();
     const f = konumlu || yol === 'arac' || ad === 'cevre/ruzgar' ? c.createBiquadFilter() : undefined;
     const p = konumlu ? c.createStereoPanner?.() : undefined;
+    this.son.set(ad,performance.now());
     s.buffer = b;
     g.gain.value = 0;
     if (f) {
@@ -173,7 +301,7 @@ export class Ses {
       f.Q.value = -.8;
       s.connect(f).connect(g);
     } else s.connect(g);
-    if (p) g.connect(p).connect(this.yollar[yol]);
+    if (p) g.connect(p).connect(this.yollar[yol==='olay'?'trafik':yol]);
     else g.connect(this.yollar[yol]);
 
     const k: Calan = {
@@ -224,7 +352,11 @@ export class Ses {
       if (k) this.sondur(k, sure);
       return;
     }
-    const oncelik = yan == null ? 3 : 2;
+    if(!k && !this.kayit.has(ad)){
+      if(!this.bekleyen.has(ad))void this.iste(ad);
+      return;
+    }
+    const oncelik = yol==='trafik' || ad.startsWith('v2/alan/') ? 1 : ad==='cevre/ruzgar'?2:3;
     const yeni = !k;
     k ||= this.baslat(ad, yol, oncelik, yan != null, anahtar);
     if (!k) return;
@@ -246,9 +378,9 @@ export class Ses {
     if (k.p) {
       const pan = .9 * sinir(yan, -1, 1);
       if (yeni) k.p.pan.value = pan;
-      else k.p.pan.setTargetAtTime(pan, t, .04);
+      else if(Math.abs(k.p.pan.value-pan)>.008) k.p.pan.setTargetAtTime(pan, t, .04);
     }
-    if (Math.abs(k.hedef - duzey) > .0001) this.gecis(k, duzey, sure);
+    if (Math.abs(k.hedef - duzey) > .00065 || yeni) this.gecis(k, duzey, sure);
   }
 
   private uzaktan(k: Calan, yer: Yer, yari: number, son: number, duzey: number) {
@@ -279,14 +411,15 @@ export class Ses {
     g.setTargetAtTime(1, this.kisikSon, .16);
   }
 
-  private vur(ad: string, yol: Yol, yer?: Yer, yari = 0, son = 0, carpan = 1) {
+  private vur(ad: string, yol: Yol, yer?: Yer, yari = 0, son = 0, carpan = 1, oran = 1) {
     if (!this.on || !this.c || (yer && yer().d >= son)) return false;
+    if(!this.kayit.has(ad) && this.hata.has(ad))void this.iste(ad);
     const grup = ad.replace(/_\d+$/, '');
-    const belirgin = ad === 'bisiklet/zil' || ad === 'araba/korna';
-    const k = this.baslat(ad, yol, belirgin ? 4 : 1, !!yer);
+    const belirgin = ad === 'bisiklet/zil' || ad.endsWith('/korna');
+    const k = this.baslat(ad, yol, belirgin || /\/(darbe|mars|kapi_|ac$|kapa|durak)/.test(ad) ? 4 : 2, !!yer);
     if (!k) return false;
-    const v = TEK[grup] * carpan * 10 ** (rastgele(1.15) / 20);
-    k.s.playbackRate.value = 1 + rastgele(.035);
+    const v = (TEK[grup]??.55) * carpan * 10 ** (rastgele(1.15) / 20);
+    k.s.playbackRate.value = oran*(1 + rastgele(.035));
     if (yer) this.uzaktan(k, yer, yari, son, v);
     else k.g.gain.value = v;
     if (belirgin && (!yer || yer().d < yari)) this.oneAl(k.s.buffer.duration);
@@ -294,104 +427,243 @@ export class Ses {
     return true;
   }
 
-  private cesit(grup: string, yol: Yol, yer?: Yer, yari = 0, son = 0, carpan = 1) {
+  private cesit(grup: string, yol: Yol, yer?: Yer, yari = 0, son = 0, carpan = 1, oran = 1) {
     const n = CESIT[grup], once = this.sonSecim.get(grup);
     let i = Math.floor(Math.random() * n);
     for (let j = 0; j < n; j++) {
       i = i % n + 1;
-      if (i === once || !this.kayit.has(grup + '_' + i)) continue;
-      if (this.vur(grup + '_' + i, yol, yer, yari, son, carpan)) this.sonSecim.set(grup, i);
+      if (i === once && j<n-1) continue;
+      const ad=grup+'_'+i;
+      if(!this.kayit.has(ad)){
+        if(this.hata.has(ad))void this.iste(ad);
+        continue;
+      }
+      if (this.vur(grup + '_' + i, yol, yer, yari, son, carpan, oran)) this.sonSecim.set(grup, i);
       break;
     }
   }
 
   zil(yer?: Yer) { this.vur('bisiklet/zil', 'olay', yer, 18, 170); }
-  korna(yer?: Yer) { this.vur('araba/korna', 'olay', yer, 45, 450); }
+  korna(yer?: Yer, m:Model=this.aktifModel) {
+    const ad='v2/'+m+'/korna';
+    this.vur(!yer && this.kayit.has(ad)?ad:'araba/korna','olay',yer,45,450);
+  }
   alkis(yer?: Yer) { this.cesit('olay/alkis', 'olay', yer, 9, 90); }
-  adim(v: number) { this.cesit(v < 2.5 ? 'adim/yuru' : 'adim/kos', 'oyuncu'); }
+  adim(v:number, mat:Zemin='asfalt'){
+    const hiz=Math.abs(v);
+    const ad='v2/adim/'+mat, kos=hiz>=2.5;
+    if(mat!=='asfalt' && this.kayit.has(ad+'_1'))
+      this.cesit(ad,'oyuncu',undefined,0,0,kos?1.16:.85,kos?1.13:.97);
+    else this.cesit(kos?'adim/kos':'adim/yuru','oyuncu');
+  }
   kanat(d: number) { this.cesit('cevre/guvercin', 'cevre', undefined, 0, 0, 1 / (1 + .06 * d)); }
-  mars() { this.vur('araba/mars', 'arac'); }
-  kapiSes(ac: boolean) { this.vur(ac ? 'araba/kapi_ac' : 'araba/kapi_kapa', 'arac'); }
-  carp() { this.cesit('olay/carpma', 'olay'); }
+  mars(m:Model='toros') {
+    this.aktifModel=m;
+    void this.hazirla(m);
+    if(m==='toros' || !this.vur('v2/'+m+'/mars','arac'))this.vur('araba/mars','arac');
+  }
+  kapiSes(ac:boolean, m:Model='toros', arka=false) {
+    const ad='v2/'+m+(ac?'/ac':'/kapa');
+    if(m==='toros' || !this.vur(ad,'arac'))this.vur(ac?'araba/kapi_ac':'araba/kapi_kapa','arac');
+    if(m==='doblo' && arka)this.vur('v2/doblo/ray','arac',undefined,0,0,.84,ac?1:.86);
+  }
+  carp(w=5, araba=true, mat:Zemin='asfalt'){
+    const ad=araba?'v2/darbe/araba':'v2/darbe/bisiklet';
+    const enerji=sinir((Math.abs(w)-1.6)/(araba?10:6));
+    const katsayi=mat==='ot'?.65:mat==='toprak'?.79:mat==='tas'?1.04:1;
+    this.cesit(this.kayit.has(ad+'_1')?ad:'olay/carpma','olay',undefined,0,0,
+      (.29+.84*Math.sqrt(enerji))*katsayi,1.08-.18*enerji-(1-katsayi)*.3);
+  }
   bul() { this.vur('olay/durak', 'olay'); }
   cakmak() { this.vur('olay/cakmak', 'olay'); }
-
-  motor(acik: boolean, devir: number, gaz: number, kayma: number, ic: boolean) {
-    if (!this.c || !this.on || (!acik && !this.araba)) return;
-    this.araba = acik;
-    if (this.ic !== (acik && ic)) {
-      this.ic = acik && ic;
-      this.dis.frequency.setTargetAtTime(this.ic ? 2100 : 19000, this.c.currentTime, .08);
+  private kabin(ic:boolean) {
+    if(this.ic===ic)return;
+    this.ic=ic;
+    this.iz.sifirla();
+    const t=this.c.currentTime;
+    this.dis.frequency.setTargetAtTime(ic?1820:19000,t,.095);
+    this.disSes.gain.setTargetAtTime(ic?.49:1,t,.085);
+    this.disFiltre.frequency.setTargetAtTime(ic?2750:19000,t,.09);
+    this.icGain.gain.setTargetAtTime(ic?.71:1,t,.08);
+  }
+  motor(acik:boolean,devir:number,gaz:number,kayma:number,ic:boolean,m:Model='toros',fren=false) {
+    if(!this.c || !this.on || (!acik && !this.araba))return;
+    this.araba=acik;
+    this.sonRpm=devir;
+    this.sonGaz=gaz;
+    this.kabin(ic && acik);
+    if(acik)this.aktifModel=m;
+    const aday=motorlar[m];
+    const kullan=acik && aday.every(a=>this.kayit.has(a)) ? m : 'toros';
+    if(kullan!==this.oncekiModel || !acik){
+      for(const ad of motorlar[this.oncekiModel]){
+        const k=this.tekrar.get(ad);
+        if(k)this.sondur(k,.115);
+      }
+      this.oncekiModel=kullan;
     }
-    const rpm = sinir(devir, 850, 5500), yuk = sinir(gaz);
-    // Katmanlar ancak her iki kaydın da doğal aralığında kesişir.
-    const aci = (i: number) => {
-      const alt = .6 * DONGULER[MOTOR[i+1]].devir, ust = 1.7 * DONGULER[MOTOR[i]].devir;
-      return sinir((rpm-alt)/(ust-alt)) * Math.PI / 2;
+    if(!acik){
+      this.dongu('araba/lastik_yol','arac',0);
+      this.dongu('araba/lastik_kayma','arac',0);
+      return;
+    }
+    const rpm=sinir(devir,850,5500),yuk=sinir(gaz);
+    const l=motorlar[kullan];
+    const aci=(i:number)=>{
+      const alt=.6*DONGULER[l[i+1]].devir,ust=1.7*DONGULER[l[i]].devir;
+      return sinir((rpm-alt)/(ust-alt))*Math.PI/2;
     };
-    const a = aci(0), b = aci(1);
-    const duzey = acik ? (.28 + .21*yuk + .08*rpm/5500) * (ic ? .78 : 1) : 0;
-    const hz = (1200 + 6800*yuk + .4*rpm) * (ic ? .44 : 1);
-    for (let i = 0; i < MOTOR.length; i++) {
-      const ad = MOTOR[i], oran = sinir(rpm / DONGULER[ad].devir, .6, 1.7);
-      const k = i === 0 ? Math.cos(a) : i === 1 ? Math.sin(a)*Math.cos(b) : Math.sin(b);
-      this.dongu(ad, 'arac', duzey*k, oran, .07, hz);
+    const a=aci(0),b=aci(1);
+    const kes=yuk<.09 && rpm>1550;
+    const duzey=(.275+.23*yuk+.08*rpm/5500)*(ic?.84:1)*(kes?.78:1);
+    const kesim=(1380+6600*yuk+.42*rpm)*(ic?.46:1)*(fren?.78:1);
+    for(let i=0;i<l.length;i++){
+      const ad=l[i],oran=sinir(rpm/DONGULER[ad].devir,.6,1.7);
+      const k=i===0?Math.cos(a):i===1?Math.sin(a)*Math.cos(b):Math.sin(b);
+      this.dongu(ad,'arac',duzey*k,oran,.08,kesim);
     }
-    this.dongu('araba/lastik_kayma', 'arac', acik ? sinir(kayma)*.29 : 0, 1, .07, ic ? 2600 : 7000);
-    if (!acik) this.dongu('araba/lastik_yol', 'arac', 0, 1, .12);
+    this.dongu('araba/lastik_kayma','arac',sinir(kayma)*(ic?.18:.29),.93+.12*kayma,.085,ic?2280:7100);
   }
-
-  update(dt: number, r: { v: number; pedaling: boolean }, seaD: number, rough: number) {
-    if (!this.c || !this.on) return;
-    const kiyi = Math.exp(-Math.max(0, seaD) / 130), v = Math.abs(r.v);
-    const hiz = this.araba ? 0 : v;
-    this.dongu('cevre/deniz', 'cevre', kiyi * .37, 1, .35);
-    this.dongu('cevre/ruzgar', 'cevre', .07 + .23*sinir(hiz*hiz/190), 1, .22, 1200 + sinir(hiz/14)*4600);
-    this.dongu('cevre/kasaba_gunduz', 'cevre', this.gece ? 0 : (1-kiyi)*.24, 1, .7);
-    this.dongu('cevre/gece', 'cevre', this.gece ? .055 + (1-kiyi)*.07 : 0, 1, .7);
-    this.martiT -= dt;
-    if (this.martiT <= 0) {
-      this.martiT = 6 + Math.random() * 12;
-      if (!this.gece && kiyi > .22) this.cesit('cevre/marti', 'cevre', undefined, 0, 0, .45 + .55*kiyi);
+  private ortam(dt:number,r:KareSes,metre?:number){
+    this.ortamSure-=dt;
+    this.martiT-=dt;
+    this.sokakT-=dt;
+    this.bosaltT-=dt;
+    if(this.bosaltT<=0){this.bosalt();this.bosaltT=2;}
+    if(this.ortamSure>0)return;
+    this.ortamSure=1/this.kalite.butce.bolge;
+    const b=this.bolge=this.alan?.oku(r,r.sagX,r.sagZ);
+    const kiyi=Math.exp(-Math.max(0,metre??b?.metre??1040)/130);
+    const gece=this.gece;
+    const orman=b?.orman??0, pazar=b?.carsi??0;
+    this.dongu('cevre/deniz','cevre',kiyi>.003?kiyi*.37:0,1,.44,14900,'cevre/deniz',b?.deniz??0);
+    this.dongu('cevre/kasaba_gunduz','cevre',gece?0:(1-kiyi)*(.17+.07*pazar)*(1-.87*orman),1,.72);
+    this.dongu('cevre/gece','cevre',gece?.047+(1-kiyi)*(.055+.035*orman):0,1,.75);
+    if(this.martiT<=0){
+      this.martiT=6+Math.random()*12;
+      if(!gece && kiyi>.22)this.cesit('cevre/marti','cevre',undefined,0,0,.45+.55*kiyi);
     }
-
-    const lastik = sinir(hiz/8)**.72, oran = sinir(.67 + hiz*.049, .67, 1.55);
-    const a = sinir((rough-.08)/.42) * Math.PI/2, b = sinir((rough-.5)/.3) * Math.PI/2;
-    const sure = hiz ? .21 : .055;
-    this.dongu('bisiklet/lastik_asfalt', 'oyuncu', .17*lastik*Math.cos(a), oran, sure);
-    this.dongu('bisiklet/lastik_parke', 'oyuncu', .24*lastik*Math.sin(a)*Math.cos(b), oran, sure);
-    this.dongu('bisiklet/lastik_toprak', 'oyuncu', .27*lastik*Math.sin(b), oran, sure);
-    this.dongu('bisiklet/zincir', 'oyuncu', r.pedaling ? .115*lastik : 0, oran, .09);
-    this.dongu('bisiklet/disli', 'oyuncu', !r.pedaling && hiz > .8 ? .18*lastik : 0, sinir(hiz/6, .4, 1.9), .09);
-    this.dongu('araba/lastik_yol', 'arac', this.araba ? .27*sinir(v/22) : 0,
-      sinir(.64 + v*.024, .65, 1.5), v ? .18 : .055, this.ic ? 1750 : 12000);
+    if(!b)return;
+    // Seyrek ve uzaktaki bir sokak sesi. Orman, kıyı ve çarşıda susar.
+    if(this.sokakT<=0 && r.zemin!=='ot' && b.metre>180 && b.metre<840 &&
+        Math.max(orman,pazar,b.kahve,b.akarsu)<.18 && Math.abs(r.v)<9) {
+      const yan=rastgele(.9);
+      this.cesit('v2/sokak/havlama','cevre',()=>({d:47,yan}),32,145,gece?.86:.61);
+      this.sokakT=39+Math.random()*67;
+    }
+    // Harmason, liman ve kahvehane tekil kaynaklar, orman ve çarşı alansal.
+    const liste:[string,number,number,number][]=[
+      ['liman',b.iskele*.245,b.iskelePan*.72,10500],
+      ['dere',b.akarsu*.255,b.suPan*.69,10600],
+      ['orman',orman*(gece?.044:.275),0,gece?1050:11200],
+      ['pazar',pazar*(gece?.018:.141)*(1-.81*b.kahve),0,1550],
+      ['kahve',b.kahve*(gece?.144:.264),b.kahvePan*.7,1440],
+    ];
+    const yeni=new Set<string>();
+    for(const [ad,v,yan,hz] of liste.filter(e=>e[1]>.008).sort((a,b)=>b[1]-a[1]).slice(0,this.kalite.butce.katman)){
+      const id='v2/alan/'+ad;
+      yeni.add(id);
+      this.dongu(id,'cevre',v,1,.65,hz,id,yan);
+    }
+    for(const id of this.alanlar)if(!yeni.has(id))this.dongu(id,'cevre',0,1,.72);
+    this.alanlar=yeni;
   }
-
-  // Menü ya da düzenleyici açıkken oyun ilerlemez: harekete bağlı sesler sönsün, çevre sürsün.
+  private mekanik(dt:number,r:KareSes){
+    const v=Math.abs(r.v);
+    this.frenT-=dt;
+    this.esikT-=dt;
+    if(r.bisiklet){
+      const yarim=Math.floor((r.crank??0)/Math.PI);
+      if(r.pedaling && this.sonPedal>=0 && yarim!==this.sonPedal && v>.4 && this.kalite.seviye>0)
+        this.cesit('v2/bisiklet/pedal','oyuncu',undefined,0,0,.55+sinir(r.effort??0));
+      this.sonPedal=r.pedaling?yarim:-1;
+      if(r.fren && v>1.45 && this.frenT<=0){
+        this.cesit('v2/bisiklet/fren','oyuncu',undefined,0,0,sinir(v/7,.32,1));
+        this.frenT=.79;
+      }
+      if(this.sonZemin && r.zemin!==this.sonZemin && v>1.35 && this.esikT<=0){
+        this.vur('v2/bisiklet/esik','oyuncu',undefined,0,0,sinir(v/6,.24,1));
+        this.esikT=.34;
+      }
+      this.sonZemin=r.zemin;
+    }else{ this.sonZemin=undefined; this.sonPedal=-1; }
+    if(r.surus && this.sonVites!==-1 && r.vites!==this.sonVites)
+      this.vur('v2/araba/vites','arac',undefined,0,0,r.ic?1.16:.71);
+    this.sonVites=r.surus?r.vites:-1;
+  }
+  kare(dt:number,r:KareSes,metre?:number) {
+    if(!this.c || !this.on)return;
+    this.mekanik(dt,r);
+    this.ortam(dt,r,metre);
+    const hal=r.surus?'araba':r.bisiklet?'bisiklet':'yaya';
+    this.sure+=dt;
+    const per=1/this.kalite.butce.hz;
+    const degisti=this.rejim!==hal || this.ic!==r.ic || r.surus && this.aktifModel!==r.model;
+    if(!degisti && this.sure+1e-7<per)return;
+    this.sure=degisti?0:Math.max(0,this.sure-per);
+    this.onbellekSayaci-=per;
+    if(r.surus && (degisti || this.onbellekSayaci<=0)){
+      if(degisti || !motorlar[r.model].every(ad=>this.kayit.has(ad)))void this.hazirla(r.model);
+      else if(this.hata.size)for(const [ad,t] of this.hata){
+        if(ad.startsWith('v2/'+r.model+'/') && performance.now()>=t)void this.iste(ad);
+      }
+      this.onbellekSayaci=4;
+    }
+    this.rejim=hal;
+    this.motor(r.surus,r.devir,r.gaz,r.kayma,r.ic,r.model,r.fren);
+    const v=Math.abs(r.v),h=r.bisiklet?v:0;
+    const hava=sinir(h/14);
+    this.dongu('cevre/ruzgar','cevre',.064+.23*hava*hava,.99+.06*hava,.19,1290+hava*4680);
+    const teker=sinir(h/8)**.72,oran=sinir(.67+h*.049,.67,1.55);
+    const a=sinir((r.rough-.08)/.42)*Math.PI/2,b=sinir((r.rough-.5)/.3)*Math.PI/2;
+    const sure=h?.19:.068;
+    this.dongu('bisiklet/lastik_asfalt','oyuncu',.17*teker*Math.cos(a),oran,sure);
+    this.dongu('bisiklet/lastik_parke','oyuncu',.24*teker*Math.sin(a)*Math.cos(b),oran,sure);
+    this.dongu('bisiklet/lastik_toprak','oyuncu',.27*teker*Math.sin(b),oran,sure);
+    const yuk=sinir(.78*(r.effort??.4)+Math.max(0,r.egim??0)*2.7);
+    const kadans=sinir(h/.35/2.5,2.2,9.5);
+    const darbe=.91+.09*Math.cos(2*(r.crank??0));
+    this.dongu('bisiklet/zincir','oyuncu',r.pedaling?(.075+.084*yuk)*teker*darbe:0,.52+.087*kadans,.085);
+    this.dongu('bisiklet/disli','oyuncu',!r.pedaling && h>.8?.18*teker:0,sinir(h/6,.4,1.9),.09);
+    const puruz=sinir(r.rough);
+    this.dongu('araba/lastik_yol','arac',r.surus?(.24+.12*puruz)*sinir(v/22)*(r.ic?.71:1):0,
+      sinir(.64+v*.024,.65,1.5)*(1-.13*puruz),v?.17:.055,(r.ic?1730:11900)*(1-.43*puruz));
+  }
+  // Eski dinleme aracının çağrıları da çalışır.
+  update(dt:number,r:{v:number;pedaling:boolean},seaD:number,rough:number) {
+    this.kare(dt,{...r,x:0,z:0,sagX:1,sagZ:0,model:this.aktifModel,surus:this.araba,bisiklet:!this.araba,
+      ic:this.ic,devir:this.sonRpm,gaz:this.sonGaz,vites:0,kayma:0,rough,zemin:'asfalt'},seaD);
+  }
+  private sonRpm=850;
+  private sonGaz=0;
   dur() {
-    if (!this.c || !this.on) return;
-    this.motor(false, 850, 0, 0, false);
-    for (const [ad, k] of this.tekrar) if (ad.startsWith('bisiklet/')) this.sondur(k, .15);
+    if(!this.c || !this.on)return;
+    this.motor(false,850,0,0,false);
+    this.iz.sifirla();
+    this.sonPedal=this.sonVites=-1;
+    this.sonZemin=undefined;
+    this.ortamSure=0;
+    this.dongu('cevre/ruzgar','cevre',.064,1,.22,1290);
+    for(const [ad,k] of this.tekrar)if(ad.startsWith('bisiklet/'))this.sondur(k,.15);
   }
-
-  trafik(l: Arac[]) {
-    if (!this.on || !this.c) return;
-    const secilen = l.filter(o => o.d < 60).sort((a, b) => a.d - b.d).slice(0, 4);
-    const yeni = new Set<string>();
-    for (const o of secilen) {
-      const d = Math.max(0, o.d), v = Math.abs(o.v), k = (1-d/60) * 13/(13+d);
-      const hz = (14500 - 11700*d/60) * (this.ic ? .36 : 1);
-      const ad = v < .4 ? 'araba/rolanti' : 'araba/gecis';
-      const anahtar = o.no + '/' + ad;
+  trafik(l:TrafikSesi[],dt=.1) {
+    if(!this.on || !this.c)return;
+    const yeni=new Set<string>();
+    for(const o of this.iz.sec(l,dt,this.kalite.butce.arac)){
+      const d=o.d,v=Math.abs(o.v),k=(1-d/60)*13/(13+d);
+      const hz=(14500-11700*d/60)*(o.hiz<0?.78:1);
+      const ad=v<.4?'araba/rolanti':'araba/gecis';
+      const anahtar='trafik/'+o.no+'/'+ad;
+      const ton=o.model==='doblo'?.88:o.model==='clio'?1.09:o.model==='golf'?.98:1;
       yeni.add(anahtar);
-      this.dongu(ad, 'arac', k * (v < .4 ? .055 : .16 + .18*sinir(v/14)),
-        v < .4 ? 1 : sinir(.72 + v*.024, .74, 1.45), .3, hz, anahtar, o.yan);
+      this.dongu(ad,'trafik',k*(v<.4?.055:.16+.18*sinir(v/14)),
+        (v<.4?1:sinir(.72+v*.024,.74,1.45))*o.doppler*ton,.14,hz,anahtar,o.yan);
     }
-    for (const ad of this.yakin) {
-      const k = this.tekrar.get(ad);
-      if (k && !yeni.has(ad)) this.sondur(k, .3);
+    for(const ad of this.yakin){
+      const k=this.tekrar.get(ad);
+      if(k && !yeni.has(ad))this.sondur(k,.3);
     }
-    this.yakin = yeni;
+    this.yakin=yeni;
   }
 
   // Dinleme sayfası da oyunun çözdüğü tamponları ve aynı düğümleri kullanır.
@@ -411,6 +683,9 @@ export class Ses {
       k.temizle();
     }
     this.kisikSon = 0;
+    this.iz.sifirla();this.yakin.clear();this.ortamSure=0;this.sonVites=this.sonPedal=-1;
+    if(this.c)this.kabin(false);
+    this.araba=false;this.rejim='yaya';this.alanlar.clear();this.sonZemin=undefined;
     if (this.c) {
       this.yollar.cevre.gain.cancelScheduledValues(this.c.currentTime);
       this.yollar.cevre.gain.setValueAtTime(1, this.c.currentTime);

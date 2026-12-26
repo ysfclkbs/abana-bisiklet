@@ -119,6 +119,25 @@ def kiremit(s, K, n):  # kırma çatı: K = eteğin dört köşesi, M = mahyanı
     for a, b, c, d in ((D_[0], D_[1], M[1], M[0]), (D_[1], D_[2], M[1], M[1]), (D_[2], D_[3], M[0], M[1]), (D_[3], D_[0], M[0], M[0])):
         a, b, c, d = (A(*p) for p in (a, b, c, d))
         for i in range(n): p, q, r, t = [u + (v - u) * k for u, v, k in ((a, d, i / n), (b, c, i / n), (b, c, (i + 1) / n), (a, d, (i + 1) / n))]; h = A(0, .035 if s.y else 0, 0); s.o.ekle([p + h, q + h, r, t, p, q], [(0, 1, 2, 3), (4, 5, 1, 0)], renk('#a5533a') * R.uniform(.86, 1.12), 'd.9')
+def alaturka(s, P0, P1, E0, E1, R, w=.2, boy=.3):
+    """Oluklu (alaturka) kiremit örtü: P0-P1 saçak, E0-E1 mahya. Sıralar saçağa dik iner, kırma kenarda kesilir"""
+    P0, P1, E0, E1 = (A(*p) for p in (P0, P1, E0, E1)); W = np.linalg.norm(P1 - P0); ux = (P1 - P0) / W; a, b = float((E0 - P0) @ ux), float((E1 - P0) @ ux); h = E0 - P0 - ux * a; H = np.linalg.norm(h); uy = h / H; n_ = np.cross(ux, uy); n_ = n_ if n_[1] > 0 else -n_; T = ['#c48a6c', '#cf9678', '#b57a5f', '#d8a488', '#a6705a', '#bd8467']
+    s.o.ekle([P0, P1, E1, E0], [(0, 1, 2, 3)], '#7d5443' if s.y else '#b98164', 'd.92')
+    if not s.y: return
+    m = max(1, round(W / w)); w = W / m
+    for i in range(m):
+        u = (i + .5) * w; L = H * min(1, u / a if a > 1e-6 else 1, (W - u) / (W - b) if W - b > 1e-6 else 1); k = max(1, math.ceil(L / boy - .15))
+        for j in range(k):
+            v0, v1 = j * boy - (.05 if j == 0 else .03), min(L, (j + 1) * boy); r0, r1 = w * .47, w * .4; Q = []
+            for v, r, y0 in ((v0, r0, .03), (v1, r1, .008)):
+                for q in range(6): t = pi * q / 5; Q.append(P0 + ux * (u + r * math.cos(t)) + uy * v + n_ * (y0 + r * .72 * math.sin(t)))
+            s.o.ekle(Q, [(q, q + 6, q + 7, q + 1) for q in range(5)], renk(R.choice(T)) * R.uniform(.86, 1.12), 'd.9')
+def alaturkacati(s, D_, M, R, c='#bb7f63', arka=True):  # kırma çatı: D_ eteğin dört köşesi (ön sol, ön sağ, arka sağ, arka sol), M mahyanın sol ve sağ ucu
+    for q, (a, b, e, f) in enumerate(((D_[0], D_[1], M[0], M[1]), (D_[1], D_[2], M[1], M[1]), (D_[2], D_[3], M[1], M[0]), (D_[3], D_[0], M[0], M[0]))):
+        if q != 2 or arka: alaturka(s, a, b, e, f, R)
+    for a, b in ((M[0], M[1]), (D_[0], M[0]), (D_[1], M[1]), *(((D_[2], M[1]), (D_[3], M[0])) if arka else ())):  # mahya kiremitleri
+        a, b = A(*a), A(*b); n = max(1, round(np.linalg.norm(b - a) / .32)) if s.y else 1
+        for i in range(n): p, q = a + (b - a) * i / n, a + (b - a) * (i + 1.08) / n if i < n - 1 else b; s.o.cubuk(tuple(p + A(0, .045, 0)), tuple(q + A(0, .03, 0)), .085, renk(c) * R.uniform(.88, 1.12), 'd.9', 8 if s.y else 4)
 def bolum(o, x0, x1):  # yüzlerin ortasına göre duvarın bir parçası
     V, C, M = np.vstack(o.v), np.vstack(o.c), []; X = [V[list(f), 0].mean() for f in o.f]; k = [i for i, x in enumerate(X) if x0 <= x < x1]; no = sorted({j for i in k for j in o.f[i]}); y = {j: i for i, j in enumerate(no)}; q = Orgu(); q.v, q.c, q.n, q.f, q.m = [V[no]], [C[no]], len(no), [tuple(y[j] for j in o.f[i]) for i in k], [o.m[i] for i in k]; return q
 def dosya(ad, RESIM):

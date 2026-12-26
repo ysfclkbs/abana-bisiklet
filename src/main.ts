@@ -21,7 +21,9 @@ import { OTO } from './oto-tur';
 import { cubukKur } from './cubuk';
 import { buildMeydancik } from './meydancik';
 import { Arayuz, drawMap } from './arayuz';
-import { Ses } from './ses';
+import { Ses, model as sesModeli, zemin as sesZemini } from './ses';
+import { SegIndex } from './geo';
+import type { TrafikSesi } from './ses-alan';
 import { Google3D } from './google';
 import { setAniso } from './tex';
 import type { Engel } from './trafik';
@@ -100,6 +102,7 @@ async function kur() {
   // ogit: sandalyeye yürüyor, otur: sandalyede. ou: 0 önünde ayakta … 1 oturuyor; sg: sigaranın süresi (-1: yok), yan: yanma süresi; cayBek: yeniden çay söylemeye kalan süre
   let sira = 0, ou = 0, kalkiyor = false, sg = -1, yan = 0, atilacak = false, cayBek = 0; const sigara = new Sigara();
   const ses = new Ses(), goog = new Google3D(scene, cam, ren, D);
+  ses.harita(D, SegIndex, ocak);
   const boyut = () => { const w = innerWidth, h = innerHeight; ren.setPixelRatio(Math.min(devicePixelRatio || 1, KAL[q].pr) * coz.pr); ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   // doku süzme ve gölge yumuşaklığı piksel başına pahalıdır: kaliteye göre seçilir
   function dokuKalite(ani: number, gt: T.ShadowMapType) {
@@ -154,12 +157,12 @@ async function kur() {
     koltuk = k; const q = arac.kapida(k); yaya.koy(q.x, q.z, arac.h); yaya.dist = arac.dist; yaya.bak = ch; if (!koltuk) arac.park(); fareDon = false; hal = 'tin'; ag = 1;
   }
   // u: binme hareketinin yeni anı; kapı sesleri açılıp kapandığı anda çalar
-  function kapiAn(u: number) { const o = ag; ag = clamp(u, 0, 1); arac.kapi[koltuk] = kapiAcik(ag); const gecti = (n: number) => (o < n) !== (ag < n); if (gecti(.1)) ses.kapiSes(ag > o); if (gecti(.915)) ses.kapiSes(ag < o); }
+  function kapiAn(u: number) { const o = ag; ag = clamp(u, 0, 1); arac.kapi[koltuk] = kapiAcik(ag); const gecti = (n: number) => (o < n) !== (ag < n); if (gecti(.1)) ses.kapiSes(ag > o, sesModeli(arac.o), koltuk >= 2); if (gecti(.915)) ses.kapiSes(ag < o, sesModeli(arac.o), koltuk >= 2); }
   // boş koltuk: direksiyon boşsa orası, doluysa en yakın yolcu kapısı; -1: araba dolu
   function koltukSec() { if (!cev.dolu(0)) return 0; const l = [1, 2, 3].filter(k => !cev.dolu(k)); if (!l.length) return -1; const u = (k: number) => { const q = arac.kapida(k); return Math.hypot(q.x - yaya.x, q.z - yaya.z) + (arac.kapiBos(k) ? 0 : 99); }; return l.reduce((a, b) => u(b) < u(a) ? b : a); }
   const gidiyor = () => Math.abs(arac.v) > .4;
   // zil ve korna: çevredeki oyuncular da duyar
-  const cal = () => { arabada() ? ses.korna() : ses.zil(); if (zilT <= -.25) zilT = .35; };
+  const cal = () => { arabada() ? ses.korna(undefined, sesModeli(arac.o)) : ses.zil(); if (zilT <= -.25) zilT = .35; };
   const jestTus = (n: number) => {
     if (acik() || duz.acik || jk || arabada()) return; if (hal === 'otur') { ui.toast('Önce ayağa kalk', '', 1800); return; }
     if (hal !== 'bin' && hal !== 'yaya') return; if (n === 2 && hal === 'bin' && Math.abs(sur.v) > .4) { ui.toast('Alkış için dur', 'İki elin gidonda.', 1800); return; }
@@ -169,7 +172,7 @@ async function kur() {
   const emojiTus = (n: number) => { if (acik() || duz.acik || arabada() || emoBek > 0) return; cev.emoji(n); emoN = n; emoBek = 1.2; };
   const fTus = () => {
     if (acik() || duz.acik) return; if (hal === 'bin' || hal === 'toros') { inecek = !inecek; if (inecek && koltuk && gidiyor()) ui.toast(ADI() + ' durunca ineceksin', '', 2000); return; }
-    if (hal === 'tgit') { hal = 'yaya'; return; } if (hal === 'yaya' && torosYakin()) { const k = koltukSec(); if (k < 0) ui.toast(ADI() + ' dolu', 'Dört koltukta da biri var.', 2400); else if (k && gidiyor()) ui.toast(ADI() + ' gidiyor', 'Durunca yanına gelip binebilirsin.', 2400); else { koltuk = k; hal = 'tgit'; yakT = 0; } return; }
+    if (hal === 'tgit') { hal = 'yaya'; return; } if (hal === 'yaya' && torosYakin()) { const k = koltukSec(); if (k < 0) ui.toast(ADI() + ' dolu', 'Dört koltukta da biri var.', 2400); else if (k && gidiyor()) ui.toast(ADI() + ' gidiyor', 'Durunca yanına gelip binebilirsin.', 2400); else { koltuk = k; void ses.hazirla(sesModeli(arac.o)); hal = 'tgit'; yakT = 0; } return; }
     if (hal === 'ogit') { hal = 'yaya'; return; } if (hal === 'otur') { if (ou >= 1) { kalkiyor = true; if (sg >= 0 && sg < ATMA) atilacak = true; } return; }
     if (hal === 'yaya' && oturakYakin() >= 0) { sira = oturakYakin(); hal = 'ogit'; yakT = 0; return; }
     if (hal === 'yaya') { const u = uzaklik(); if (u < BIN_UZAK) { hal = 'yak'; yakT = 0; } else ui.toast('Bisikletin ' + Math.round(u) + ' m uzakta', 'Haritada kırmızı bisiklet simgesiyle görünüyor. R ile bisikletinle birlikte yola dönebilirsin.', 3200); } else if (hal === 'yak') hal = 'yaya';
@@ -263,8 +266,8 @@ async function kur() {
   // öteki oyuncuların zili, kornası ve alkışı geldiği yönden duyulur
   // yakından geçen arabalar ve başkasının sürdüğü Toros: saniyede on kez uzaklık, yön ve hız
   const TOROS_SES = 1000; let dural = false; const trafikSes = () => {
-    const e = cam.matrixWorld.elements, l: { no: number; d: number; yan: number; v: number }[] = [], ek = (no: number, x: number, z: number, v: number) => { const a = x - cam.position.x, b = z - cam.position.z, d = Math.hypot(a, b); if (d < 60) l.push({ no, d, yan: (a * e[0] + b * e[2]) / Math.max(3, d), v }); };
-    for (const m of esya.trafik.l) ek(m.no, m.x, m.z, m.v); for (const a of cev.surulen()) if (a !== arac || hal !== 'toros') ek(TOROS_SES + a.no, a.x, a.z, Math.abs(a.v)); ses.trafik(l);
+    const e = cam.matrixWorld.elements, l: TrafikSesi[] = [], ek = (no: number, x: number, z: number, v: number, model: TrafikSesi['model']) => { const a = x - cam.position.x, b = z - cam.position.z, d = Math.hypot(a, b); if (d < 60) l.push({ no, d, model, yan: (a * e[0] + b * e[2]) / Math.max(3, d), v }); };
+    for (const m of esya.trafik.l) ek(m.no, m.x, m.z, m.v, sesModeli(OTO[m.tur])); for (const a of cev.surulen()) if (a !== arac || hal !== 'toros') ek(TOROS_SES + a.no, a.x, a.z, Math.abs(a.v), sesModeli(a.o)); ses.trafik(l, 6 * ADIM);
   };
   cev.duyur = (tur, yer) => { const y = () => { const q = yer(), e = cam.matrixWorld.elements, x = q.x - cam.position.x, z = q.z - cam.position.z, d = Math.hypot(x, z); return { d, yan: (x * e[0] + z * e[2]) / Math.max(3, d) }; }; ses[tur](y); };
   cev.cay = () => { cayBek = Math.max(cayBek, 5); cayCal(); };
@@ -298,7 +301,7 @@ async function kur() {
       else if (hal === 'cik') { gec = Math.max(0, gec - dt / 1.15); if (gec <= 0) { bindir(); dur = 1; } }
       else if (hal === 'yaya') ev = cubuk.sol || cubuk.ileri ? yaya.step(dt, cubuk.sol, cubuk.ileri, cubuk.kos, oy, sur) : yaya.step(dt, (K.sol ? 1 : 0) - (K.sag ? 1 : 0), (K.git ? 1 : 0) - (K.fren ? 1 : 0), !!K.hiz, oy, sur, fareDon);
       else if (hal === 'tgit') { yakT += dt; if (cev.dolu(koltuk) || koltuk && !cev.dolu(0)) koltuk = koltukSec(); const vardi = koltuk >= 0 && yaya.yanas(dt, arac, kapiYeri(arac.o, koltuk)); if (koltuk < 0 || koltuk && gidiyor() || yakT > 9) { hal = 'yaya'; koltuk = 0; } else if (vardi) { if (arac.kapiBos(koltuk)) { yaya.v = 0; hal = 'tbin'; ag = 0; } else { hal = 'yaya'; ui.toast('Kapı açılmıyor', (arac.no ? 'Arabanın ' : 'Toros’un ') + (koltuk % 2 ? 'sağ' : 'sol') + ' yanı kapalı. R ile yola dönebilirsin.', 2600); } } }
-      else if (hal === 'tbin') { kapiAn(ag + dt / BINME); if (ag >= 1) { hal = 'toros'; if (!koltuk) { arac.dist = yaya.dist; arac.kalk(); ses.mars(); } inecek = false; dur = 0; onceGit = !!K.git; } }
+      else if (hal === 'tbin') { kapiAn(ag + dt / BINME); if (ag >= 1) { hal = 'toros'; if (!koltuk) { arac.dist = yaya.dist; arac.kalk(); ses.mars(sesModeli(arac.o)); } inecek = false; dur = 0; onceGit = !!K.git; } }
       else if (hal === 'tin') { kapiAn(ag - dt / INME); if (ag <= 0) { hal = 'yaya'; koltuk = 0; } }
       else if (hal === 'ogit') { yakT += dt; if (cev.oturan(sira) || yakT > 7) { hal = 'yaya'; ui.toast(yakT > 7 ? 'Sandalyeye ulaşılamıyor' : 'Sandalye kapıldı', 'Başka bir sandalyeyi dene.', 2200); } else if (yaya.git(dt, onu(oturaklar[sira]))) { yaya.v = yaya.adimV = 0; hal = 'otur'; ou = 0; kalkiyor = atilacak = false; sg = -1; fareDon = false; } }
       else if (hal === 'otur') {
@@ -307,13 +310,24 @@ async function kur() {
         else if (!kalkiyor) ou = Math.min(1, ou + dt / OTURMA); else if (sg < 0) { ou = Math.max(0, ou - dt / OTURMA); if (!ou) { hal = 'yaya'; yaya.bak = ch; yaya.h = o.h; } }
       }
       else { yakT += dt; if (yaya.yaklas(dt, sur) || yakT > 5) { const q = Yaya.yani(sur); if (yakT > 5) yaya.koy(q.x, q.z, sur.h); yaya.v = 0; hal = 'cik'; gec = 1; } }
-      if (ev.adim) ses.adim(yaya.v);
+      if (ev.adim) ses.adim(yaya.v, sesZemini(yaya.onRoad, yaya.near ? yaya.near.d - yaya.near.ref.r.w * .5 : Infinity));
     }
     // arabanın içinden geçilmez: oyuncu en yakın yanından dışarıda kalır
     if (hal === 'bin' || hal === 'yaya') { const c = esya.trafik.it(o.x, o.z, hal === 'bin' ? .4 : .28), x = c && o.x + c[0], z = c && o.z + c[1]; if (c && (hal === 'bin' ? !sur.blocked(x, z) : yaya.uygun(x, z))) { o.x = x; o.z = z; if (hal === 'bin') { if (Math.abs(sur.v) + c[2] > 3 && sur.hitT <= 0) { ev.hit = 3; sur.hitT = .6; } sur.v *= .9; } } sur.hitT = Math.max(0, sur.hitT - dt); }
     if (meydan.guv.adim(dt, o.x, o.z)) ses.kanat(Math.hypot(o.x - meydan.guv.X, o.z - meydan.guv.Z));
-    mesaj -= dt; if (ev.hit) ses.carp(); if (mesaj < 0) { if (ev.sea) { mesaj = 5; hal === 'toros' ? ui.toast('Karadeniz’e arabayla girilmez', 'Geri gitmek için S, yola dönmek için R.', 2600) : hal === 'bin' ? ui.toast('Karadeniz’e bisikletle girilmez', 'Geri dönmek için S, yola dönmek için R.', 2600) : ui.toast('Su burada derinleşiyor', 'Kıyıdan yürümeye devam et.', 2600); } else if (ev.edge) { mesaj = 5; ui.toast('Haritanın sonu', 'Yol oyunda buraya kadar. R ile yola dönebilirsin.', 2600); } }
-    const bn = hal === 'bin', ta = hal === 'toros'; ses.motor(ta, arac.devir, arac.gaz, ev.kayma || 0, km === 2); ses.update(dt, bn ? sur : { v: ta ? arac.v : 0, pedaling: true }, Math.max(0, o.z + 230), ev.rough || 0); ui.hud(bn ? sur : ta ? arac : { x: yaya.x, y: yaya.y, z: yaya.z, v: yaya.v, dist: yaya.dist, pitch: 0, near: yaya.near, onRoad: yaya.onRoad, h: yaya.bak + oy }, dt); ipucu();
+    mesaj -= dt; if (ev.hit) ses.carp(ev.hit, hal === 'toros', sesZemini(hal === 'toros' ? arac.onRoad : sur.onRoad)); if (mesaj < 0) { if (ev.sea) { mesaj = 5; hal === 'toros' ? ui.toast('Karadeniz’e arabayla girilmez', 'Geri gitmek için S, yola dönmek için R.', 2600) : hal === 'bin' ? ui.toast('Karadeniz’e bisikletle girilmez', 'Geri dönmek için S, yola dönmek için R.', 2600) : ui.toast('Su burada derinleşiyor', 'Kıyıdan yürümeye devam et.', 2600); } else if (ev.edge) { mesaj = 5; ui.toast('Haritanın sonu', 'Yol oyunda buraya kadar. R ile yola dönebilirsin.', 2600); } }
+    const bn = hal === 'bin', ta = hal === 'toros';
+    const sesYol = ta ? arac.onRoad : bn ? sur.onRoad : yaya.onRoad, mat = sesZemini(sesYol);
+    const sag = cam.matrixWorld.elements;
+    ses.kare(dt, {
+      x: o.x, z: o.z, sagX: sag[0], sagZ: sag[2], surus: ta, bisiklet: bn, ic: ta && km === 2,
+      v: ta ? arac.v : bn ? sur.v : yaya.v, pedaling: bn && sur.pedaling,
+      crank: sur.crank, effort: sur.effort, egim: sur.egim, fren: ta ? arac.frende : !!inp.brake,
+      model: sesModeli(arac.o), devir: arac.devir, gaz: arac.gaz, vites: arac.vites,
+      kayma: ta && ev.kayma ? Math.min(1, Math.max(.32, Math.abs(arac.kayma) * 3, K.el ? .72 : 0)) : 0,
+      zemin: mat, rough: mat === 'tas' ? .5 : ev.rough ?? (mat === 'asfalt' ? .08 : .8)
+    });
+    ui.hud(bn ? sur : ta ? arac : { x: yaya.x, y: yaya.y, z: yaya.z, v: yaya.v, dist: yaya.dist, pitch: 0, near: yaya.near, onRoad: yaya.onRoad, h: yaya.bak + oy }, dt); ipucu();
     for (const s of stops) if (!s.ok && Math.hypot(s.x - o.x, s.z - o.z) < 7) { s.ok = true; s.m.visible = false; kal('durak', stops.filter(q => q.ok).map(q => q.n).join('|')); ses.bul(); const left = stops.filter(q => !q.ok).length; siradaki(); ui.toast(s.n, left ? s.a : 'Son durak buydu. Abana turunu tamamladın!', left ? 5200 : 9000); }
   }
   /* t anındaki sahneyi çizer; p: bisiklet. Kamera önceden kurulmuş olmalı */
@@ -355,8 +369,8 @@ async function kur() {
     if (!oyun || document.hidden || duz.acik || acik()) { fpsT = fpsN = agirKare = 0; return; }
     if (Math.abs(ham - 1) < .04) { fpsT = fpsN = agirKare = 0; return; } // pencere arkada kalınca tarayıcı saniyede tek kare verir; cihazın yavaşlığı değildir
     // tek tük takılma sayılmaz; art arda çok uzun kareler ise cihazın hiç yetişemediğini gösterir
-    if (ham > .25) { if (++agirKare < 5) return; agirKare = 0; if (oto && otk.olc(4, true, false)) boyBekle = true; fpsT = fpsN = 0; return; } agirKare = 0;
-    fpsT += ham; fpsN++; if (fpsT > 2.5) { const f = fpsN / fpsT; fpsT = fpsN = 0; if (oto && otk.olc(f, coz.dar, coz.pr === 1) || coz.olc(f)) boyBekle = true; }
+    if (ham > .25) { if (++agirKare < 5) return; agirKare = 0; ses.olc(4); if (oto && otk.olc(4, true, false)) boyBekle = true; fpsT = fpsN = 0; return; } agirKare = 0;
+    fpsT += ham; fpsN++; if (fpsT > 2.5) { const f = fpsN / fpsT; ses.olc(f); fpsT = fpsN = 0; if (oto && otk.olc(f, coz.dar, coz.pr === 1) || coz.olc(f)) boyBekle = true; }
   }
   /* film: her kare yalnızca t'den kurulur */
   const fk = filmKur(D);
