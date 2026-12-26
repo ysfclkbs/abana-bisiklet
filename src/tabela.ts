@@ -4,15 +4,17 @@ import type { Bina, DukkanKaydi } from './tipler';
 import BOSLUK from './cadde.json';
 export const GN = ['MARKET', 'FIRIN', 'MANAV', 'BERBER', 'KASAP', 'ÇAY OCAĞI', 'BALIKÇI', 'KIRTASİYE', 'LOKANTA', 'PASTANE', 'BAKKAL', 'TERZİ', 'KURUYEMİŞ', 'ÇİÇEKÇİ', 'HIRDAVAT', 'BÜFE'];
 export const GC = ['#a51d24', '#7a4a1f', '#2f6d3a', '#1f3f73', '#8d1c1c', '#5b3a20', '#1a5f7d', '#53307a', '#9a3d14', '#a33a62', '#1d5a3b', '#3a3a3a', '#80510f', '#3d7a42', '#444c55', '#b0651a'];
-export type OzelTur = 'celikbas' | 'kahve' | 'kahveyan' | 'carsi' | 'sira' | 'yorganci' | 'bufe' | 'yufka' | 'karsi';
+export type OzelTur = 'celikbas' | 'kahve' | 'kahveyan' | 'carsi' | 'sira' | 'yorganci' | 'bufe' | 'yufka' | 'karsi' | 'hali' | 'sari' | 'yan' | 'arka';
 // ust: üst katların pencerelerini de vitrin çizer. pay: duvarda vitrinden artması gereken en az uzunluk (varsayılan 0,4). boy: vitrinin duvarda kapladığı uzunluk; bas: duvarın hangi ucunda durduğu (true = başı, caddeden bakınca sağ köşe)
-export const OZEL: Record<OzelTur, { boy: number; bas: boolean; ust?: boolean; pay?: number }> = { celikbas: { boy: 8, bas: true }, kahve: { boy: 12.6, bas: false }, kahveyan: { boy: 10.2, bas: true }, carsi: { boy: 21.2, bas: false, ust: true }, sira: { boy: 18, bas: false }, yorganci: { boy: 15.2, bas: false }, bufe: { boy: 15.6, bas: false, ust: true, pay: 8 }, yufka: { boy: 14.4, bas: false, ust: true, pay: 0 }, karsi: { boy: 27.5, bas: false, ust: true, pay: 0 } };
+export const OZEL: Record<OzelTur, { boy: number; bas: boolean; ust?: boolean; pay?: number }> = { celikbas: { boy: 8, bas: true }, kahve: { boy: 12.6, bas: false }, kahveyan: { boy: 10.2, bas: true }, carsi: { boy: 21.2, bas: false, ust: true }, sira: { boy: 18, bas: false }, yorganci: { boy: 15.2, bas: false }, bufe: { boy: 15.6, bas: false, ust: true, pay: 8 }, yufka: { boy: 14.4, bas: false, ust: true, pay: 0 }, karsi: { boy: 27.5, bas: false, ust: true, pay: 0 }, hali: { boy: 15, bas: false, ust: true, pay: 0 }, sari: { boy: 17.5, bas: false, ust: true, pay: 0 }, yan: { boy: 25, bas: false, ust: true, pay: 0 }, arka: { boy: 25, bas: false, ust: true, pay: 0 } };
 // bina anahtarı → vitrin ve duvarın başlangıç köşesinin sırası
-export const OZEL_YER: Record<string, { tur: OzelTur; i: number }[]> = { '-150.1_-15.5': [{ tur: 'celikbas', i: 6 }, { tur: 'bufe', i: 6 }], '-135.9_-12.5': [{ tur: 'yufka', i: 6 }], '-144.9_-50.5': [{ tur: 'karsi', i: 2 }], '-109_-36.2': [{ tur: 'kahve', i: 2 }, { tur: 'kahveyan', i: 4 }], n22: [{ tur: 'carsi', i: 4 }], n13: [{ tur: 'sira', i: 6 }], '37.1_31.3': [{ tur: 'yorganci', i: 4 }] };
+export const OZEL_YER: Record<string, { tur: OzelTur; i: number }[]> = { '-150.1_-15.5': [{ tur: 'celikbas', i: 6 }, { tur: 'bufe', i: 6 }], '-135.9_-12.5': [{ tur: 'yufka', i: 6 }], '-144.9_-50.5': [{ tur: 'karsi', i: 2 }], '-121.1_-9.7': [{ tur: 'hali', i: 6 }], '-90.7_-5.1': [{ tur: 'sari', i: 6 }, { tur: 'yan', i: 4 }], '-93.2_26.2': [{ tur: 'arka', i: 4 }], '-109_-36.2': [{ tur: 'kahve', i: 2 }, { tur: 'kahveyan', i: 4 }], n22: [{ tur: 'carsi', i: 4 }], n13: [{ tur: 'sira', i: 6 }], '37.1_31.3': [{ tur: 'yorganci', i: 4 }] };
 /** fotoğraftaki sıva rengi: kullanıcı renk seçmediyse */
-export const BINA_RENK: Record<string, string> = { '-150.1_-15.5': '#d9c9ac', '-135.9_-12.5': '#a8a59d', '-144.9_-50.5': '#b7b7b3' };
+export const BINA_RENK: Record<string, string> = { '-150.1_-15.5': '#d9c9ac', '-135.9_-12.5': '#a8a59d', '-144.9_-50.5': '#b7b7b3', '-121.1_-9.7': '#f1ddd0', '-90.7_-5.1': '#f3e4a0', '-93.2_26.2': '#f3e4a0' };
+/** aynı üst katları kullanan cepheler */
+const UST_ES: Partial<Record<OzelTur, OzelTur>> = { arka: 'yan' };
 /** f. katta vitrinin duvarda açtığı boşluklar: [x0, x1, y0, y1], x caddeden bakınca vitrinin solundan, y 2,95 m'lik kata göre */
-export const bosluk = (t: OzelTur, f: number): number[][] => { const l = (BOSLUK as Record<string, number[][][]>)[t]; return l ? l[ustNo(f, l.length)] : []; };
+export const bosluk = (t: OzelTur, f: number): number[][] => { const l = (BOSLUK as Record<string, number[][][]>)[UST_ES[t] || t]; return l ? l[ustNo(f, l.length)] : []; };
 export const ustNo = (f: number, n: number) => f <= n ? f - 1 : n - 1 - (f - n) % 2;
 export interface Ozel { tur: OzelTur; u0: number; u1: number; }
 /** Duvardaki vitrinler, duvarın başından sonuna sıralı */
@@ -29,6 +31,9 @@ export const YAZI: Partial<Record<OzelTur, Yazi[]>> = {
   bufe: [{ q: 3, ad: 'Büfe tabelası', tn: 'BÜFE', x: [10.4, 15.7] }, { q: 4, ad: 'Temsilcilik tabelası', tn: 'İLÇE BAŞKANLIĞI', x: [7, 10.4] }],
   yufka: [{ q: 2, ad: 'Yufkacı levhası', tn: 'YUFKACI', x: [6.4, 9.5] }, { q: 3, ad: 'Koyu tabela', tn: 'İNŞAAT', x: [1.9, 6.4] }],
   karsi: [{ q: 2, ad: 'Ahşap çıtalı tabela', tn: 'TEKNOLOJİ', x: [0, 11.5] }, { q: 3, ad: 'Mavi tente yazısı', tn: '', x: [11.5, 15.4] }, { q: 4, ad: 'Makyaj stüdyosu tabelası', tn: 'MAKYAJ STÜDYOSU', x: [15.4, 21.2] }],
+  hali: [{ q: 2, ad: 'Şarküteri cam yazısı', tn: 'ŞARKÜTERİ', x: [0, 4.9] }, { q: 3, ad: 'Halıcı cam yazısı', tn: '', x: [6.2, 15.1] }],
+  sari: [{ q: 2, ad: 'Köşe dükkânın yazısı', tn: '', x: [12.9, 17.6] }, { q: 3, ad: 'Orta dükkânın yazısı', tn: '', x: [9.3, 12.9] }],
+  arka: [{ q: 2, ad: 'Mavi tabela', tn: 'TESİSAT', x: [4.9, 8.9] }, { q: 3, ad: 'Lacivert tabela', tn: 'ELEKTRİK', x: [12.6, 16.7] }],
   yorganci: [{ q: 2, ad: 'Yeşil tabela', tn: 'YORGANCI', x: [6.4, 10.6] }, { q: 3, ad: 'Köşe dükkân tabelası', tn: 'BAKKAL', x: [10.6, 16] }],
 };
 export const yaziSk = (s: Duvar, y: Yazi) => s.i + '_' + y.q;

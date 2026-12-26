@@ -1,7 +1,7 @@
 import type { Dunya } from './tipler';
 // Araba sürme: fizik, çarpışma, arabaya binme ve inme duruşları. Durum yalnızca adım sayısına ve girdilere bağlıdır.
 import * as T from 'three';
-import { ACIKLIK, AKS, ARKASI, DUMEN, EN, IZ, ONU, TEKER, koseler, zemin, type Durus, type Toros } from './toros';
+import { ACIKLIK, DUMEN, koseler, zemin, type Durus, type KapiOlcu, type Olcu, type Toros } from './toros';
 import { tekerPay, type DortTeker } from './zemin';
 import { izle, type Yol } from './iz';
 import type { Insan, Surus } from './insan';
@@ -9,15 +9,17 @@ import { clamp, lerp, smooth } from './geo';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), fark = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 /* ---- fizik ---- */
-/** Koltuklar: 0 sürücü, 1 sağ ön, 2 sol arka, 3 sağ arka. KAPI: o koltuğun kapısının yanında durulan yer (araba eksenlerinde; x>0 sol) */
-export const KAPI = [{ x: 1.2, z: -.38 }, { x: -1.2, z: -.38 }, { x: 1.2, z: -1.22 }, { x: -1.2, z: -1.22 }];
-/** Koltukta oturanın göz yeri */
-export const GOZ = [[.36, 1.17, -.2], [-.36, 1.17, -.2], [.36, 1.17, -.9], [-.36, 1.17, -.9]];
-const ARKA = -.93; // arka kapı ön kapının bu kadar gerisindedir
+// Koltuklar: 0 sürücü, 1 sağ ön, 2 sol arka, 3 sağ arka. Sayılar Toros içindir, öbür arabalarda ölçülerine göre kayar (Olcu).
+// KAPI: o koltuğun kapısının yanında durulan yer (araba eksenlerinde; x>0 sol); GOZ: koltukta oturanın göz yeri
+const KAPI = [{ x: 1.2, z: -.38 }, { x: -1.2, z: -.38 }, { x: 1.2, z: -1.22 }, { x: -1.2, z: -1.22 }];
+const GOZ = [[.36, 1.17, -.2], [-.36, 1.17, -.2], [.36, 1.17, -.9], [-.36, 1.17, -.9]];
+const kayma = (o: Olcu, k: number) => k > 1 ? o.dzr : o.dz;
+export const kapiYeri = (o: Olcu, k: number) => { const [a, b] = o.kapi[k >> 1].dis; return { x: KAPI[k].x + (k % 2 ? -a : a), z: KAPI[k].z + kayma(o, k) + b }; };
+export const gozYeri = (o: Olcu, k: number): [number, number, number] => [GOZ[k][0], GOZ[k][1] + o.dy, GOZ[k][2] + kayma(o, k)];
 export const BINME = 3.1, INME = 2.7; // saniye
-const DINGIL = 2 * AKS, SEHIR = 14, HIZLI = 25, GERI = 5, VITES = [8, 14, 21, 32];
+const SEHIR = 14, HIZLI = 25, GERI = 5, VITES = [8, 14, 21, 32];
 // çarpışma için arabayı örten daireler: [yan, boy, yarıçap]
-const DAIRE = [[0, ONU - .82, .82], [0, .36, .82], [0, -.6, .82], [0, ARKASI + .82, .82], [EN - .25, ONU - .25, .25], [.25 - EN, ONU - .25, .25], [EN - .25, ARKASI + .25, .25], [.25 - EN, ARKASI + .25, .25]];
+const daireler = ({ en, onu, arkasi }: Olcu) => { const r = en - .02; return [[0, onu - r, r], [0, .36, r], [0, -.6, r], [0, arkasi + r, r], [en - .25, onu - .25, .25], [.25 - en, onu - .25, .25], [en - .25, arkasi + .25, .25], [.25 - en, arkasi + .25, .25]]; };
 export interface Tekerlekli { x?: number; z?: number; fx?: number; fz?: number; }
 export interface Girdi { git: number; fren: number; el: number; steer: number; hizli: number; }
 export class Arac {
@@ -26,23 +28,30 @@ export class Arac {
   /** ilk park yeri; oynadi: oyuncu yerinden oynattı, düzenleme sonrasında da olduğu yerde kalır */
   yer: { x: number; z: number } | null = null; oynadi = false; kullanan = false; uzakta = ''; // uzakta: süren öteki oyuncunun adı
   private bV = 0; private yV = 0; private iz: any = null; private vurT = 0;
-  constructor(private D: Dunya, public toros: Toros) { }
+  readonly o: Olcu; private DAIRE: number[][];
+  /** no: 0 Toros, öbürleri park yerindeki sırası (garaj.ts) */
+  constructor(private D: Dunya, public toros: Toros, readonly no = 0) { this.o = toros.olcu; this.DAIRE = daireler(this.o); }
   get var() { return this.x < 1e8; }
   /** Bina ve yollar yeniden kurulunca: araba park yerine ya da bırakıldığı yere oturur */
   yerles(p: { x: number; z: number; h: number } | null) { if (this.iz) this.D.bSeg.cikar(this.iz); this.iz = null; this.yer = p; if (!this.oynadi) { if (p) this.koy(p.x, p.z, p.h); else this.x = this.z = 1e9; this.toros.goster(!!p); } else { this.koy(this.x, this.z, this.h); if (!this.kullanan && this.degiyor()) this.toRoad(this.x, this.z); } if (this.var && !this.kullanan) this.park(); this.toros.ciz(this.durus()); }
-  koy(x: number, z: number, h: number) { Object.assign(this, { x, z, h, v: 0, steer: 0, burun: 0, yat: 0, kayma: 0, bV: 0, yV: 0 }); const g = zemin(this.D, x, z, h); this.y = g.y; this.pitch = g.pitch; this.roll = g.roll; this.bas(g); }
+  koy(x: number, z: number, h: number) { Object.assign(this, { x, z, h, v: 0, steer: 0, burun: 0, yat: 0, kayma: 0, bV: 0, yV: 0 }); const g = zemin(this.D, x, z, h, this.o); this.y = g.y; this.pitch = g.pitch; this.roll = g.roll; this.bas(g); }
   // tekerler zemine tam basar; gövde yumuşak izler, aradaki farkı yaylar alır
-  private bas(g: DortTeker) { const p = tekerPay(g, this.y, this.pitch, this.roll, IZ, AKS, -AKS); this.y += p.kalk; this.tek = p.t; }
+  private bas(g: DortTeker) { const p = tekerPay(g, this.y, this.pitch, this.roll, this.o.iz, this.o.aks, -this.o.aks); this.y += p.kalk; this.tek = p.t; }
   /** Park edince çarpışma çizgileri konur, sürerken kalkar */
-  park() { this.kalk(); this.v = 0; this.kullanan = false; this.frende = false; this.iz = { solid: 1, arac: 1, toros: 1, top: this.y + 1.45 }; this.D.bSeg.addLine(koseler(this.x, this.z, this.h), this.iz, true); }
+  park() { this.kalk(); this.v = 0; this.kullanan = false; this.frende = false; this.izle(); }
+  private izle() { this.iz = { solid: 1, arac: 1, toros: 1, top: this.y + 1.45 }; this.D.bSeg.addLine(koseler(this.x, this.z, this.h, this.o), this.iz, true); }
+  /** Çarpışma çizgilerini dışarıdan alır ya da verir: park hâlindeki arabaya yaklaşınca çizgileri yeniden kurulmaz */
+  get cizgi() { return this.iz; } set cizgi(r: any) { this.iz = r; }
   kalk() { if (this.iz) this.D.bSeg.cikar(this.iz); this.iz = null; this.kullanan = true; }
   durus(): Durus { const { x, y, z, h, pitch, roll, steer, teker, burun, yat, kapi, tek } = this; return { x, y, z, h, pitch, roll, steer, teker, burun, yat, kapi: [...kapi], tek, fren: this.frende }; }
   /** Araba eksenlerindeki noktanın dünyadaki yeri */
   nokta(a: number, b: number) { const s = Math.sin(this.h), c = Math.cos(this.h); return { x: this.x + a * c + b * s, z: this.z - a * s + b * c }; }
   /** Noktanın arabanın kenarına uzaklığı */
-  uzaklik(px: number, pz: number) { if (!this.var) return 1e9; const s = Math.sin(this.h), c = Math.cos(this.h), dx = px - this.x, dz = pz - this.z, a = Math.abs(dx * c - dz * s) - EN, b0 = dx * s + dz * c, b = Math.max(b0 - ONU, ARKASI - b0); return Math.hypot(Math.max(0, a), Math.max(0, b)); }
+  uzaklik(px: number, pz: number) { if (!this.var) return 1e9; const s = Math.sin(this.h), c = Math.cos(this.h), dx = px - this.x, dz = pz - this.z, a = Math.abs(dx * c - dz * s) - this.o.en, b0 = dx * s + dz * c, b = Math.max(b0 - this.o.onu, this.o.arkasi - b0); return Math.hypot(Math.max(0, a), Math.max(0, b)); }
+  /** Koltuğun kapısının yanında durulan yer (dünya) */
+  kapida(koltuk: number) { const k = kapiYeri(this.o, koltuk); return this.nokta(k.x, k.z); }
   /** Koltuğun kapısının açılacağı yer boş mu */
-  kapiBos(koltuk = 0) { const { D } = this; return [[1.25, .5], [1.6, .32]].every(([a, b]) => { const p = this.nokta(koltuk % 2 ? -a : a, b + (koltuk > 1 ? ARKA : 0)), q = D.bSeg.near(p.x, p.z, .12, r => (r.top ?? 99) > this.y + .3 && r !== this.iz); return !q && !D.bIdx.at(p.x, p.z); }); }
+  kapiBos(koltuk = 0) { const { D } = this, K = this.o.kapi[koltuk >> 1], en = K.x - .808; return (K.kay ? [[1.2, -.3], [1.2, -.75]] : [[1.25, -.285], [1.6, -.465]]).every(([a, b]) => { const p = this.nokta((a + en) * (koltuk % 2 ? -1 : 1), b + K.z), q = D.bSeg.near(p.x, p.z, .12, r => (r.top ?? 99) > this.y + .3 && r !== this.iz); return !q && !D.bIdx.at(p.x, p.z); }); }
   toRoad(x: number, z: number) {
     const D = this.D; let q = null; for (const R of [15, 40, 90, 200, 500]) if (q = D.roadIdx.near(x, z, R, a => a.r.w >= 4.5)) break; if (!q) return false;
     // sağ şeride, gidiş yönüne en yakın doğrultuda konur; orası doluysa yol boyunca boş yer aranır
@@ -50,14 +59,14 @@ export class Arac {
     for (const boy of [0, 3, -3, 6, -6, 10, -10]) for (const e of [yan, 0]) { this.koy(q.x - uz * e + ux * boy, q.z + ux * e + uz * boy, h); if (!this.degiyor()) return true; } this.koy(q.x, q.z, h); return true;
   }
   private engel = (r: any) => (r?.top ?? 99) > this.y + .35;
-  degiyor() { return DAIRE.some(([a, b, r]) => { const p = this.nokta(a, b); return !!this.D.bIdx.at(p.x, p.z) || !!this.D.bSeg.near(p.x, p.z, r, this.engel); }); }
+  degiyor() { return this.DAIRE.some(([a, b, r]) => { const p = this.nokta(a, b); return !!this.D.bIdx.at(p.x, p.z) || !!this.D.bSeg.near(p.x, p.z, r, this.engel); }); }
   // duvardan, çitten, ağaçtan ve öteki arabalardan dışarı iter; vuruş hızını döndürür
   private coz(bis: { x: number; z: number; h: number } | null) {
     const { D } = this; let vur = 0; const yakin = !!D.bSeg.near(this.x, this.z, 3.4, this.engel), T2 = this.trafik.filter(m => m.x != null && Math.hypot(m.x - this.x, m.z! - this.z) < 6), agac = this.agac && !this.onRoad;
     if (!yakin && !T2.length && !agac && !bis) return 0;
     for (let tur = 0; tur < 3; tur++) {
       let oynadi = false;
-      for (const [a, b, r] of DAIRE) {
+      for (const [a, b, r] of this.DAIRE) {
         const p = this.nokta(a, b), it = (qx: number, qz: number, R: number) => {
           const dx = p.x - qx, dz = p.z - qz, d = Math.hypot(dx, dz); if (d >= R || d < 1e-4) return; const nx = dx / d, nz = dz / d, pen = R - d, ox = p.x - this.x, oz = p.z - this.z;
           this.x += nx * pen; this.z += nz * pen; p.x += nx * pen; p.z += nz * pen; oynadi = true; // köşeden itilince döner
@@ -76,16 +85,16 @@ export class Arac {
   /** Yayların, direksiyonun ve zemine oturmanın adımı; ivme: ileri, yan */
   private yay(dt: number, ivme: number, yan: number) {
     this.bV += (-(this.burun - clamp(-ivme * .0075, -.05, .06)) * 110 - this.bV * 12) * dt; this.burun += this.bV * dt; this.yV += (-(this.yat - clamp(yan * .0085, -.065, .065)) * 95 - this.yV * 11) * dt; this.yat += this.yV * dt;
-    const g = zemin(this.D, this.x, this.z, this.h), k = 1 - Math.exp(-dt * 20); this.y = Math.abs(this.y - g.y) > .6 ? g.y : lerp(this.y, g.y, k); this.pitch = lerp(this.pitch, g.pitch, k); this.roll = lerp(this.roll, g.roll, k); this.bas(g);
+    const g = zemin(this.D, this.x, this.z, this.h, this.o), k = 1 - Math.exp(-dt * 20); this.y = Math.abs(this.y - g.y) > .6 ? g.y : lerp(this.y, g.y, k); this.pitch = lerp(this.pitch, g.pitch, k); this.roll = lerp(this.roll, g.roll, k); this.bas(g);
   }
   /** Sürücü yokken ya da kapıdayken */
-  dinlen(dt: number) { this.v = 0; this.frende = false; this.gaz = 0; this.vitT += dt; this.steer = lerp(this.steer, 0, 1 - Math.exp(-dt * 2)); this.devir = lerp(this.devir, this.kullanan ? 850 : 0, 1 - Math.exp(-dt * 5)); this.yay(dt, 0, 0); }
+  dinlen(dt: number) { this.v = 0; this.frende = false; this.gaz = 0; this.vitT += dt; if (this.oynadi) this.steer = lerp(this.steer, 0, 1 - Math.exp(-dt * 2)); this.devir = lerp(this.devir, this.kullanan ? 850 : 0, 1 - Math.exp(-dt * 5)); this.yay(dt, 0, 0); }
   /** Başka bir oyuncu sürerken: konum ağdan gelir */
-  uzaktan(dt: number, x: number, z: number, h: number, v: number, steer: number) { const m = Math.hypot(x - this.x, z - this.z), v0 = this.v, h0 = this.h; if (m < 6) { this.teker += m * (v < 0 ? -1 : 1) / TEKER; } this.oynadi = true; this.x = x; this.z = z; this.h = h; this.v = v; this.steer = steer; const d = Math.max(dt, 1e-3); this.frende = v0 - v > dt * 3 && v > .5; if (dt > 0) this.yay(Math.min(dt, .03), clamp((v - v0) / d, -9, 5), clamp(v * fark(h, h0) / d, -7, 7)); this.dist += m < 6 ? m : 0; this.gaz = lerp(this.gaz, v - v0 > dt * .3 ? 1 : 0, 1 - Math.exp(-dt * 4)); this.disli(dt); }
+  uzaktan(dt: number, x: number, z: number, h: number, v: number, steer: number) { const m = Math.hypot(x - this.x, z - this.z), v0 = this.v, h0 = this.h; if (m < 6) { this.teker += m * (v < 0 ? -1 : 1) / this.o.R; } this.oynadi = true; this.x = x; this.z = z; this.h = h; this.v = v; this.steer = steer; const d = Math.max(dt, 1e-3); this.frende = v0 - v > dt * 3 && v > .5; if (dt > 0) this.yay(Math.min(dt, .03), clamp((v - v0) / d, -9, 5), clamp(v * fark(h, h0) / d, -7, 7)); this.dist += m < 6 ? m : 0; this.gaz = lerp(this.gaz, v - v0 > dt * .3 ? 1 : 0, 1 - Math.exp(-dt * 4)); this.disli(dt); }
   /** Vites ve devir (motor sesi ve vites kolu için) */
   private disli(dt: number) { const n = this.v; this.vitT += dt; if (n > VITES[this.vites] * .9 && this.vites < 3) { this.vites++; this.vitT = 0; } else if (this.vites && n < VITES[this.vites - 1] * .6) { this.vites--; this.vitT = 0; } const dv = 850 + Math.abs(n) / VITES[this.vites] * 4300 * (n < 0 ? 1.4 : 1) + this.gaz * 350; this.devir = lerp(this.devir, this.vitT < .25 && this.gaz > .3 ? dv * .7 : dv, 1 - Math.exp(-dt * 9)); }
   step(dt: number, inp: Girdi, bis: { x: number; z: number; h: number } | null) {
-    const D = this.D, ev: any = {}; this.oynadi = true; D.surface(this.x, this.z); const yol = this.onRoad = D.onRoad, dirt = !!yol && yol.k === 'dirt'; this.near = D.lastRoad;
+    const D = this.D, { aks: AKS, onu: ONU, arkasi: ARKASI } = this.o, DINGIL = 2 * AKS, ev: any = {}; this.oynadi = true; D.surface(this.x, this.z); const yol = this.onRoad = D.onRoad, dirt = !!yol && yol.k === 'dirt'; this.near = D.lastRoad;
     const v0 = this.v, git = clamp(inp.git, 0, 1), fr = clamp(inp.fren, 0, 1), top = (inp.hizli ? HIZLI : SEHIR) * (yol ? dirt ? .7 : 1 : .5); let v = this.v, frende = false;
     // gaz, fren, geri vites
     if (git && v > -.15) v += 4.3 * git * clamp((top - v) / (top * .55), 0, 1) * dt; else if (git) { v = Math.min(0, v + 8 * dt); frende = true; }
@@ -101,8 +110,8 @@ export class Arac {
     const w = this.coz(bis); this.vurT -= dt; if (w > 1.8 && this.vurT < 0) { ev.hit = w; this.vurT = .35; }
     const geri = () => { this.x = x0; this.z = z0; this.h = h0; this.v = 0; }, uc = [ONU, ARKASI].map(b => this.nokta(0, b)), eski = [ONU, ARKASI].map(b => ({ x: x0 + Math.sin(h0) * b, z: z0 + Math.cos(h0) * b })), tasma = (p: { x: number; z: number }) => Math.max(D.grid.x0 + 45 - p.x, p.x - D.x1 + 45, p.z - D.z1 + 45, D.grid.z0 + 45 - p.z), dik = (q: { pitch: number; roll: number }) => Math.max(Math.abs(q.pitch), Math.abs(q.roll));
     // dışarıda ya da dik yerdeyse yalnızca daha kötüye gidiş engellenir, geri dönebilir
-    if (uc.some((p, i) => tasma(p) > 0 && tasma(p) > tasma(eski[i]) + 1e-6)) { geri(); ev.edge = true; } else if (dik(zemin(D, this.x, this.z, this.h)) > Math.max(.55, dik(zemin(D, x0, z0, h0)))) geri(); else if (uc.some(p => D.surface(p.x, p.z) < .28)) { geri(); ev.sea = true; } else if (DAIRE.slice(0, 4).some(([p, q]) => { const n = this.nokta(p, q); return D.bIdx.at(n.x, n.z); })) geri();
-    const m = Math.hypot(this.x - x0, this.z - z0); this.dist += m; if (m < Math.abs(this.v) * dt * .3) this.v = Math.sign(this.v) * m / dt; this.teker += (inp.el ? 0 : Math.min(m, Math.abs(this.v) * dt) * Math.sign(this.v)) / TEKER; this.frende = frende || !!inp.el; this.gaz = lerp(this.gaz, git || (fr && this.v < -.1 ? .5 : 0), 1 - Math.exp(-dt * 8));
+    if (uc.some((p, i) => tasma(p) > 0 && tasma(p) > tasma(eski[i]) + 1e-6)) { geri(); ev.edge = true; } else if (dik(zemin(D, this.x, this.z, this.h, this.o)) > Math.max(.55, dik(zemin(D, x0, z0, h0, this.o)))) geri(); else if (uc.some(p => D.surface(p.x, p.z) < .28)) { geri(); ev.sea = true; } else if (this.DAIRE.slice(0, 4).some(([p, q]) => { const n = this.nokta(p, q); return D.bIdx.at(n.x, n.z); })) geri();
+    const m = Math.hypot(this.x - x0, this.z - z0); this.dist += m; if (m < Math.abs(this.v) * dt * .3) this.v = Math.sign(this.v) * m / dt; this.teker += (inp.el ? 0 : Math.min(m, Math.abs(this.v) * dt) * Math.sign(this.v)) / this.o.R; this.frende = frende || !!inp.el; this.gaz = lerp(this.gaz, git || (fr && this.v < -.1 ? .5 : 0), 1 - Math.exp(-dt * 8));
     this.yay(dt, clamp((this.v - v0) / dt, -9, 5), clamp(this.v * don, -7, 7));
     this.disli(dt);
     ev.rough = yol ? yol.k === 'parke' ? .5 : dirt ? .8 : .08 : 1; ev.kayma = Math.abs(this.v) > 3 && (inp.el || Math.abs(this.kayma) > .12) ? 1 : 0; return ev;
@@ -126,9 +135,11 @@ const A_SAG: Yol = [[0, 1.06, .004, -1.106], [.17, 1.06, .004, -1.106], [.27, 1.
 const A_SOL: Yol = [[0, 1.334, .004, -1.106], [.08, 1.334, .004, -1.106], [.13, 1.29, .07, -.92], [.19, 1.22, .004, -.76], [.56, 1.22, .004, -.76], [.64, 1.12, .24, -.64], [.71, .86, .5, -.5], [.78, .6, .46, -.42], [.86, .46, .345, -.37], [1, .46, .335, -.37]];
 /** Kapının açıklığı (0–1) */
 export const kapiAcik = (u: number) => smooth(.1, .27, u) * (1 - smooth(.77, .92, u));
-const MENTESE = V(.808, 0, .785), GOBEK = V(.36, .895, .36), EGIM = .5, HALKA = .19, WX = new T.Vector3(1, 0, 0);
+/** Kapının çizimdeki hareketi: menteşede dönme ve sürgülü kapının kayması (dışa, geriye) */
+export const kapiHareketi = (K: KapiOlcu, k: number) => K.kay ? { don: 0, yan: .075 * smooth(0, .22, k), geri: K.kay * smooth(.12, 1, k) } : { don: k * ACIKLIK, yan: 0, geri: 0 };
+const GOBEK = V(.36, .895, .36), EGIM = .5, HALKA = .19, WX = new T.Vector3(1, 0, 0);
 // kapının üstündeki nokta: r menteşeden uzaklık, d dışa doğru
-const kapida = (k: number, r: number, y: number, d: number, arka = false) => { const a = k * ACIKLIK, s = Math.sin(a), c = Math.cos(a); if (arka) r -= .09; return V(MENTESE.x + s * r + c * d, y, MENTESE.z + (arka ? ARKA : 0) - c * r + s * d); };
+const kapida = (K: KapiOlcu, k: number, r: number, y: number, d: number) => { const m = kapiHareketi(K, k), s = Math.sin(m.don), c = Math.cos(m.don); return V(K.x + s * r + c * d + m.yan, y, K.z - c * r + s * d - m.geri); };
 type El = [T.Vector3, T.Vector3, T.Vector3]; const elKar = (a: El, b: El, k: number): El => [a[0].clone().lerp(b[0], k), a[1].clone().lerp(b[1], k).normalize(), a[2].clone().lerp(b[2], k).normalize()];
 // tutulan noktadan bileği bulur: d parmak yönü, a avuç içi
 const tut = (p: T.Vector3, d: T.Vector3, a: T.Vector3): El => { d.normalize(); a.addScaledVector(d, -a.dot(d)).normalize(); return [p.clone().addScaledVector(d, -.085).addScaledVector(a, -.03), d, a]; };
@@ -142,29 +153,34 @@ const dizde = (x: number, arka: boolean): El => tut(V(x, .72, arka ? -.715 : .02
 export const YOLCU: Sofor = { dumen: 0, fren: false, vit: 0, gaz: 0 };
 /** Kişiyi arabada çizer. dis: u<1 iken yanında durduğu yer (dünya); koltuk: bkz. KAPI */
 export function aractaCiz(kisi: Insan, toros: Toros, u: number, t: number, s: Sofor, dis: { x: number; y: number; z: number } | null, koltuk = 0) {
-  const yolcu = koltuk > 0, arka = koltuk > 1, sagda = koltuk % 2 === 1, KP = KAPI[koltuk];
-  const kok = kisi.kok; if (kok.parent !== toros.kabin) toros.kabin.add(kok); kok.position.set(0, 0, 0); kok.quaternion.identity();
+  const yolcu = koltuk > 0, arka = koltuk > 1, sagda = koltuk % 2 === 1, o = toros.olcu, KP = KAPI[koltuk], K = o.kapi[koltuk >> 1], OF = V(0, o.dy, kayma(o, koltuk));
+  const kok = kisi.kok; if (kok.parent !== toros.kabin) toros.kabin.add(kok); kok.position.copy(OF); kok.quaternion.identity();
   const k = kapiAcik(u), g = izle(K_GOVDE, u), nefes = Math.sin(t * 1.7) * .006, oturan = smooth(.85, 1, u);
   const q: Surus = { kalca: izle(arka ? A_KALCA : K_KALCA, u), egim: g.x + nefes, sag: g.y, bakis: lerp(.35 * smooth(.02, .1, u) * (1 - smooth(.3, .4, u)), yolcu ? Math.sin(t * .23 + koltuk * 2.1) * .3 + Math.sin(t * .61 + koltuk) * .08 : clamp(-s.dumen * .22, -.5, .5) + Math.sin(t * .37) * .05, oturan), bas: lerp(.25 * smooth(.3, .45, u) * (1 - smooth(.6, .75, u)), .05, oturan), el: [], taban: [], kalcaDon: { don: g.z, yat: 0, one: 0 } };
   // ayaklar: sağ ayak gazda, fren yaparken ortadaki pedalda
   const sag = izle(arka ? A_SAG : yolcu ? Y_SAG : K_SAG, u), sol = izle(arka ? A_SOL : K_SOL, u), pd = oturan * (s.fren ? 1 : 0), yerde = (v: number) => 1 - smooth(.004, .2, v); sag.x += pd * .09; sag.z += oturan * (s.gaz * .025 + pd * .02);
   q.taban.push({ p: sag, egim: lerp(-.35, 0, yerde(sag.y)) * (1 - oturan) - oturan * (arka ? 0 : yolcu ? .1 : .62 - s.gaz * .12 - pd * .1), acik: lerp(-.25 * smooth(.2, .3, u), .08, smooth(.45, .6, u)) }, { p: sol, egim: lerp(-.3, 0, yerde(sol.y)) * (1 - oturan) - oturan * (arka ? 0 : yolcu ? .1 : .32), acik: lerp(.45 * smooth(.08, .19, u) * (1 - smooth(.62, .78, u)), .1, oturan) }); if (arka) for (const x of q.taban) x.diz = lerp(.25, 1.5, smooth(.4, .6, u));
+  // kapının dışında durduğu yer arabaya göre değişir: gövde ve her ayak, kendi adımını atarken Toros'taki yoluna girer
+  const kay = (p: T.Vector3, w: number) => { p.x += K.dis[0] * w; p.z += K.dis[1] * w; }; kay(q.kalca, 1 - smooth(.14, .36, u)); kay(sag, 1 - smooth(.17, .28, u)); kay(sol, 1 - smooth(.08, .19, u));
+  // eller arabanın eksenlerinde hesaplanır; koltuktaki yerler sürücü köşesiyle birlikte kayar
+  const ic_ = (e: El): El => { e[0].add(OF); return e; }, KR = K.kay ? .02 : K.r - .02, KI = K.kay ? .13 : K.r - .27;
   // sağ el: kapı kolu → direksiyon (vites değişirken vites kolu)
-  let r = elKar(tut(kapida(k, .82, .8, .045, arka), V(-.35, -.35, .85), V(-.85, .2, -.3)), yolcu ? dizde(.27, arka) : dumende(-1, s.dumen), smooth(.26, .5, u)); if (s.vit > 0) r = elKar(r, tut(V(0, .72, .2), V(.1, -.35, .9), V(.1, -1, -.1)), s.vit * oturan);
+  let r = elKar(tut(kapida(K, k, K.r, K.y, .045), V(-.35, -.35, .85), V(-.85, .2, -.3)), ic_(yolcu ? dizde(.27, arka) : dumende(-1, s.dumen)), smooth(.26, .5, u)); if (s.vit > 0) r = elKar(r, ic_(tut(V(0, .72, .2), V(.1, -.35, .9), V(.1, -1, -.1))), s.vit * oturan);
   // sol el: kapının üst kenarı → iç kolu → direksiyon
-  const ust = tut(kapida(k, .8, .955, .0, arka), V(.5, -.35, .75), V(.2, -.95, -.2)), ic = tut(kapida(k, .55, .8, -.09, arka), V(.45, .1, .9), V(.95, -.1, -.2)), l = elKar(elKar(ust, ic, smooth(.6, .74, u)), yolcu ? dizde(.45, arka) : dumende(1, s.dumen), smooth(.9, 1, u));
+  const ust = tut(kapida(K, k, KR, K.y + .155 - (K.y > 1 ? .12 : 0), .0), V(.5, -.35, .75), V(.2, -.95, -.2)), ic = tut(kapida(K, k, KI, Math.min(K.y, .92), -.09), V(.45, .1, .9), V(.95, -.1, -.2)), l = elKar(elKar(ust, ic, smooth(.6, .74, u)), ic_(yolcu ? dizde(.45, arka) : dumende(1, s.dumen)), smooth(.9, 1, u));
   q.el.push(r, l);
   if (sagda) { // sağ kapıdan binen: bütün duruş aynalanır, eller ve ayaklar yer değiştirir
     q.sag *= -1; q.bakis *= -1; q.kalcaDon!.don *= -1; q.el.reverse(); q.taban.reverse(); for (const p of [q.kalca, ...q.el.flat(), ...q.taban.map(x => x.p)]) p.x *= -1;
   }
   if (u < 1 && dis) {
     // dışarıda dik durur ve yaya olarak bastığı yerdedir; oturdukça arabanın eğimine geçer
-    const e = 1 - smooth(.12, .5, u), kb = toros.kabin; kb.updateWorldMatrix(true, false); const w = kb.getWorldQuaternion(new T.Quaternion), dik = w.clone().invert().multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), toros.durus.h)), yer = kb.worldToLocal(V(dis.x, dis.y, dis.z)).sub(V(KP.x, 0, KP.z).applyQuaternion(dik));
-    kok.quaternion.slerp(dik, e); kok.position.copy(yer).multiplyScalar(e); const ters = kok.quaternion.clone().invert(); for (const x of q.el) { x[0].sub(kok.position).applyQuaternion(ters); x[1].applyQuaternion(ters); x[2].applyQuaternion(ters); }
+    const e = 1 - smooth(.12, .5, u), kb = toros.kabin; kb.updateWorldMatrix(true, false); const w = kb.getWorldQuaternion(new T.Quaternion), dik = w.clone().invert().multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), toros.durus.h)), yer = kb.worldToLocal(V(dis.x, dis.y, dis.z)).sub(V(KP.x + (sagda ? -1 : 1) * K.dis[0], 0, KP.z + K.dis[1]).applyQuaternion(dik));
+    kok.quaternion.slerp(dik, e); kok.position.lerp(yer, e);
   }
+  { const ters = kok.quaternion.clone().invert(); for (const x of q.el) { x[0].sub(kok.position).applyQuaternion(ters); x[1].applyQuaternion(ters); x[2].applyQuaternion(ters); } }
   // koltukta omurga çöker: beden %5 kısalır, tutunduğu noktalar aynı kalır
   const boy = lerp(1, .95, smooth(.5, .68, u)); kok.scale.setScalar(boy); for (const n of [q.kalca, ...q.el.map(x => x[0]), ...q.taban.map(x => x.p)]) n.divideScalar(boy);
   kisi.surus(q);
-  if (u < .4) { const gv = 1 - smooth(0, .13, u), sagK = 1 - smooth(0, .09, u), solK = 1 - smooth(.24, .38, u), ba = 1 - smooth(0, .08, u), kol = /^(kopru|ustkol|onkol|el|p\d\d)_(\d)/, bac = /^(uyluk|baldir|ayak|uc)_/; kisi.karistir(t, ad => { const m = kol.exec(ad); return m ? (m[2] === '0') !== sagda ? sagK : solK : bac.test(ad) ? ba : gv; }, V(KP.x, 0, KP.z)); }
+  if (u < .4) { const gv = 1 - smooth(0, .13, u), sagK = 1 - smooth(0, .09, u), solK = 1 - smooth(.24, .38, u), ba = 1 - smooth(0, .08, u), kol = /^(kopru|ustkol|onkol|el|p\d\d)_(\d)/, bac = /^(uyluk|baldir|ayak|uc)_/; kisi.karistir(t, ad => { const m = kol.exec(ad); return m ? (m[2] === '0') !== sagda ? sagK : solK : bac.test(ad) ? ba : gv; }, V(KP.x + (sagda ? -1 : 1) * K.dis[0], 0, KP.z + K.dis[1])); }
 }
 export const sofor = (d: Durus, vitT: number, gaz: number): Sofor => ({ dumen: -d.steer * DUMEN, fren: d.fren, vit: smooth(0, .16, vitT) * (1 - smooth(.42, .62, vitT)), gaz });

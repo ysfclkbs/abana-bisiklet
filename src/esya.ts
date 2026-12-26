@@ -8,7 +8,7 @@ import { canvas, tex, woodTexture } from './tex';
 import { dukkanlari } from './tabela';
 import { vitrin, onunde, dolas, type Bolge } from './ozel';
 import { parkYeri, torosKur } from './toros'; import { dortZemin, type DortTeker } from './zemin';
-import { Arac } from './arac';
+import { Arac } from './arac'; import { Garaj } from './garaj';
 import { Trafik } from './trafik'; import { Filo, type Oto } from './filo'; import { OTO } from './oto-tur';
 import { dizi, diziYerleri, orgu, parcaBak, ORTAK, ORTAK2 } from './parca';
 import type { Isik } from './gece';
@@ -51,9 +51,10 @@ export function buildProps(scene, D: Dunya, U, bld) {
   const parkZemin = (c: number[], tur: number) => { const o = OTO[tur]; return dortZemin(D, c[0], c[1], c[2], o.iz, o.aks, -o.aks, o.R); }, burul = (g: DortTeker) => Math.abs(g.t[0] - g.t[1] - g.t[2] + g.t[3]) / 4;
   const duzBas = (c: number[], tur: number) => { let en = c, p = 1e9; for (const s of [0, .15, -.15, .3, -.3, .45, -.45, .6, -.6, .8, -.8, 1, -1]) { const q = [c[0] + Math.cos(c[2]) * s, c[1] - Math.sin(c[2]) * s, ...c.slice(2)]; if (s && (D.bIdx.at(q[0], q[1]) || D.bSeg.near(q[0], q[1], 1))) continue; const g = parkZemin(q, tur), u = burul(g) + Math.max(0, g.kenar - .025) + Math.max(0, Math.abs(g.roll) - .06) * .4 + Math.abs(s) * .008; if (u < p) { p = u; en = q; } if (!s && u < .012) break; } return en; };
   const boya = OTO.map(o => o.renk.map(c => new T.Color(c))), renkSec = (tur: number, k: number) => boya[tur][k % boya[tur].length];
-  const araclar = () => { const turu = (c: number[], i: number) => (c[4] === undefined ? i % 4 === 0 : !!c[4]) ? 2 : (c[3] * 2 + i) % 5 < 2 ? 1 : 0, ham = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)).concat(bolge.flatMap(b => b.park)), cars = ham.map((c, i) => duzBas(c, turu(c, i)));
-  filo.parkKur(cars.map((c, i) => { const tur = turu(ham[i], i), g = parkZemin(c, tur); return { tur, renk: renkSec(tur, c[3] + i * 3), x: c[0], y: g.y + burul(g) / 2, z: c[1], h: c[2], pitch: g.pitch, roll: g.roll, tk: [0, 0, 0, 0], tek: i * .7, steer: ((i * 37) % 11 - 5) * .03, fren: 0, no: -1 }; }));
-  cars.forEach(c => { const s = Math.sin(c[2]), k = Math.cos(c[2]), p = []; for (const [a, b] of [[-.85, -2], [.85, -2], [.85, 2], [-.85, 2]]) p.push(c[0] + k * a + s * b, c[1] - s * a + k * b); const o = { solid: 1, arac: 1, top: G.at(c[0], c[1]) + 1.4 }; D.bSeg.addLine(p, o, true); }); };
+  const araclar = () => { const sira = new Map(D.cars.map((c, i) => [c, i + 1])), turu = (c: number[], i: number) => (c[4] === undefined ? i % 4 === 0 : !!c[4]) ? 2 : (c[3] * 2 + i) % 5 < 2 ? 1 : 0, ham = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)).concat(bolge.flatMap(b => b.park)), cars = ham.map((c, i) => duzBas(c, turu(c, i))); let ek = 600;
+  // sürücü kapısı duvara dayanmışsa ve öbür yan açıksa araba ters yöne bakar: hepsine binilebilsin
+  const acik = (c: number[], y: number) => [[1.25, .5], [1.6, .2], [1.27, -.4]].every(([a, b]) => { const s = Math.sin(c[2]), k = Math.cos(c[2]), x = c[0] + k * a * y + s * b * y, z = c[1] - s * a * y + k * b * y; return !D.bIdx.at(x, z) && !D.bSeg.near(x, z, .2, (r: any) => (r?.top ?? 99) > D.surface(c[0], c[1]) + .3); }); for (const c of cars) if (!acik(c, 1) && acik(c, -1)) c[2] += Math.PI;
+  garaj.kur(cars.map((c, i) => { const tur = turu(ham[i], i); return { no: sira.get(ham[i]) ?? ek++, tur, renk: renkSec(tur, c[3] + i * 3), x: c[0], z: c[1], h: c[2], tek: i * .7, steer: ((i * 37) % 11 - 5) * .03 }; })); };
   // sokak tabelaları + bina adları (tek atlas)
   const plm = new T.MeshStandardMaterial({ roughness: .45, side: T.DoubleSide }); let atK = null, pos = {};
   const tabelalar = () => {
@@ -126,11 +127,12 @@ export function buildProps(scene, D: Dunya, U, bld) {
   // yolun iki ucu arasında gidip gelme: t → [yol üstündeki yer, yön]
   const gidis = (m, t: number, L: number) => { const u = (((m.dir < 0 ? 2 * L - m.s : m.s) + m.v * t) % (2 * L) + 2 * L) % (2 * L); return u < L ? [u, 1] : [2 * L - u, -1]; };
   // insan arabanın yolundan yana çekilir: yalnızca arabanın o anki yerine ve hızına bağlıdır, taraf ilk yaklaşmada seçilir
-  const cekil = (p, x: number, z: number): [number, number] => { const d = toros.durus, dx = x - d.x, dz = z - d.z; if (Math.abs(dx) + Math.abs(dz) > 45 || !arac.oynadi) return [x, z]; const s = Math.sin(d.h), c = Math.cos(d.h), a = dx * c - dz * s, b = dx * s + dz * c, on = 2.6 + Math.max(0, arac.v) * 1.1, ar = -2.8 + Math.min(0, arac.v) * 1.1, w = smooth(on + 1.5, 2.4, b) * smooth(ar - 1.2, -2.6, b), en = 1.35; if (!w || Math.abs(a) > en) { if (!w) p.taraf = 0; return [x, z]; } p.taraf ||= a < 0 ? -1 : 1; const e = (p.taraf * en - a) * w; return [x + c * e, z - s * e]; };
+  const cekil = (p, x: number, z: number): [number, number] => { for (const a of gezen) { const q = cekil1(p, x, z, a); if (q) return q; } p.taraf = 0; return [x, z]; };
+  let gezen: Arac[] = []; const cekil1 = (p, x: number, z: number, arac: Arac): [number, number] | null => { const d = arac.toros.durus, dx = x - d.x, dz = z - d.z; if (Math.abs(dx) + Math.abs(dz) > 45) return null; const s = Math.sin(d.h), c = Math.cos(d.h), a = dx * c - dz * s, b = dx * s + dz * c, on = 2.6 + Math.max(0, arac.v) * 1.1, ar = -2.8 + Math.min(0, arac.v) * 1.1, w = smooth(on + 1.5, 2.4, b) * smooth(ar - 1.2, -2.6, b), en = 1.35; if (!w) return null; if (Math.abs(a) > en) return [x, z]; p.taraf ||= a < 0 ? -1 : 1; const e = (p.taraf * en - a) * w; return [x + c * e, z - s * e]; };
   // martılar
   const gl = [], gm = new T.MeshStandardMaterial({ color: 0xf6f6f4, side: T.DoubleSide, roughness: .8 }), wing = new T.BufferGeometry(); wing.setAttribute('position', new T.Float32BufferAttribute([0, 0, .12, 0, 0, -.1, .38, .06, .1, .38, .06, -.08, .8, 0, -.1], 3)); wing.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]); wing.computeVertexNormals(); for (let i = 0; i < 12; i++) { const g = new T.Group(), b = new T.Mesh(Sp(.1, 8, 6).scale(.8, .8, 2.6), gm), a = new T.Mesh(wing, gm), c = new T.Mesh(wing, gm); c.scale.x = -1; g.add(b, a, c); g.scale.setScalar(1.25); grp.add(g); gl.push({ g, a, c, x: -200 + r() * 1300, z: -230 - r() * 160, y: 9 + r() * 16, R: 14 + r() * 30, w: (.18 + r() * .16) * (r() < .5 ? -1 : 1), t: r() * 9 }); }
 
-  arac.trafik = mv; yenile();
+  const garaj = new Garaj(D, filo, arac, mv, grp); arac.trafik = mv; yenile();
   // uzaktaki araba, lamba ve benzerleri gölge haritasına çizilmez: yakındakiler listenin başına alınır, gölgede yalnızca onlar sayılır
    
   const ayir = (px: number, pz: number) => { gx = px; gz = pz; grp.traverse((m: any) => {
@@ -140,10 +142,10 @@ export function buildProps(scene, D: Dunya, U, bld) {
   }); };
   const Q = new T.Quaternion, E = new T.Euler, S1 = V(1, 1, 1), P0 = V(0, 0, 0), M2 = new T.Matrix4, M3 = new T.Matrix4;
   return {
-    grp, trafik, filo, ppl, toros, arac, yenile, isiklar, get isikNo() { return isikNo; }, gam, gecici: [deg, ozg],
+    grp, trafik, filo, garaj, ppl, toros, arac, yenile, isiklar, get isikNo() { return isikNo; }, gam, gecici: [deg, ozg],
     // bütün konumlar yalnızca t'ye bağlıdır; arabalar oyunda adım adım yürür (a: son iki adımın arasındaki yer), filmde (a: null) onlar da t'den hesaplanır
     update(t: number, px: number, pz: number, a: number | null, kx = px, kz = pz) {
-      if (Math.hypot(px - gx, pz - gz) > 25) ayir(px, pz); parcaBak(px, pz); toros.bak(px, pz);
+      if (Math.hypot(px - gx, pz - gz) > 25) ayir(px, pz); parcaBak(px, pz); toros.bak(px, pz); garaj.bak(px, pz); gezen = a === null ? [] : garaj.gezen();
       if (a === null) trafik.film(t); else trafik.yerles(a, px, pz);
       mv.forEach((m, i) => { const o = otolar[i] ||= { tur: m.tur, renk: renkSec(m.tur, i * 5 + (i >> 1)), x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, tk: m.tk, tek: 0, steer: 0, fren: 0, no: i }; o.x = m.x; o.y = m.y; o.z = m.z; o.h = m.h; o.pitch = m.pitch; o.roll = m.roll; o.tk = m.tk; o.tek = a === null ? m.s : m.tek; o.steer = m.steer; o.fren = a === null ? 0 : m.fren; }); otolar.length = mv.length; filo.ciz(otolar, t, px, pz, kx, kz);
       // yalnızca yakındaki insanlar çizilir

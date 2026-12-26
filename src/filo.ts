@@ -5,7 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { OTO, type OtoTur } from './oto-tur';
 import { orgu, orguVar, ortakMat, parcaCarpan } from './parca';
 import { gorus } from './gorus';
-import { DUMEN } from './toros';
+import { DUMEN, type Durus, type Toros } from './toros';
+import { kapiHareketi } from './arac';
 import { Kalabalik, SURUCU, YOLCU, type YayaKare, type YayaKimlik } from './kalabalik';
 export interface Oto { tur: number; renk: T.Color; x: number; y: number; z: number; h: number; pitch: number; roll: number; /** tekerlerin gövdeye göre oynaması, dönüşü (m) ve ön tekerlerin açısı (sola +) */ tk: number[]; tek: number; steer: number; fren: number; /** sürücülü arabanın sırası; park hâlinde -1 */ no: number; }
 const YAKIN = 15, ORTA = 46, GOLGE = 80, NY = 24, NO = 72, NU = 640, DON = 1.15 /* ellerin direksiyonla birlikte döndüğü en büyük açı */, BOY = .95, EGIM = .5;
@@ -20,7 +21,36 @@ const mat = ortakMat({ envMapIntensity: 1.15 }, s => {
 const birlestir = (t: OtoTur, ek: string) => { const l: T.BufferGeometry[] = []; for (const p of ['govde', 'kapi_on_sol', 'kapi_on_sag', 'kapi_arka_sol', 'kapi_arka_sag']) { if (!orguVar(`${t.ad}_${p}${ek}`)) continue; const q = orgu(`${t.ad}_${p}${ek}`), { x, y, z } = q.userData.yer as T.Vector3; l.push(q.clone().translate(x, y, z)); } const g = mergeGeometries(l)!; l.forEach(q => q.dispose()); return g; };
 const golgeli = (m: T.InstancedMesh) => m.userData as { ciz: number; golge: number };
 
+const KAPILAR = ['on_sol', 'on_sag', 'arka_sol', 'arka_sag'], ayri = (g0: T.BufferGeometry) => { const g = new T.BufferGeometry; g.setIndex(g0.index); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); return g; };
+interface Gorsel extends Toros { tur: number; renk(c: T.Color): void; }
 export class Filo {
+  private bosta: Gorsel[] = [];
+  /** Kapıları açılan, binilebilen araba. Aynı örgü ve malzemeyle, tek örnekli çizilir: toplu çizimden buna geçerken görüntü değişmez */
+  gorsel(tur: number, renk: T.Color, ust: T.Object3D): Toros {
+    const b = this.bosta.findIndex(g => g.tur === tur); if (b >= 0) { const g = this.bosta.splice(b, 1)[0]; g.renk(renk); g.goster(true); return g; }
+    const tr = OTO[tur], renkli: T.InstancedMesh[] = [], isik: T.InstancedBufferAttribute[] = [], birim = new T.Matrix4, tekli = (g0: T.BufferGeometry, m: T.Material, boyali: boolean) => {
+      const g = ayri(g0); if (m === mat) { const f = new T.InstancedBufferAttribute(new Float32Array(1), 1); g.setAttribute('iFren', f); isik.push(f); } const q = new T.InstancedMesh(g, m, 1); q.setMatrixAt(0, birim); if (boyali) { q.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3), 3); renkli.push(q); } q.frustumCulled = false; q.receiveShadow = m !== cam; if (m === cam) q.renderOrder = 2; return q;
+    };
+    const kok = new T.Group, yakin = new T.Group, kabin = new T.Group, kapi = KAPILAR.map(() => new T.Group), yer = kapi.map((_, i) => (orgu(`${tr.ad}_kapi_${KAPILAR[i]}`).userData.yer as T.Vector3));
+    for (const [e, m] of [['', mat], ['_cam', cam]] as [string, T.Material][]) { kabin.add(tekli(orgu(`${tr.ad}_govde${e}`), m, !e)); KAPILAR.forEach((k, i) => { if (orguVar(`${tr.ad}_kapi_${k}${e}`)) kapi[i].add(tekli(orgu(`${tr.ad}_kapi_${k}${e}`), m, !e)); }); }
+    const golge = tekli(orgu(tr.ad + '_o'), mat, true); golge.castShadow = true; golge.onBeforeShadow = () => { golge.count = 1; }; golge.onAfterShadow = () => { golge.count = 0; }; golge.count = 0;
+    const dumen = tekli(orgu('direksiyon'), mat, false), egim = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), EGIM), Z = new T.Vector3(0, 0, 1), dq = new T.Quaternion; dumen.position.set(.36, .895 + tr.dy, .36 + tr.dz);
+    const teker = [0, 1, 2, 3].map(w => { const m = tekli(orgu('teker_' + tr.jant), mat, false); m.castShadow = true; m.rotation.order = 'YXZ'; m.scale.setScalar(tr.R / .316); m.position.set((w % 2 ? -1 : 1) * tr.iz, tr.R, w < 2 ? tr.aks : -tr.aks); return m; });
+    const uzak = tekli(this.u[tur].geometry, mat, true); uzak.castShadow = true; uzak.visible = false; kabin.add(...kapi, dumen, golge); yakin.add(kabin, ...teker); kok.add(yakin, uzak); kok.rotation.order = 'YXZ'; ust.add(kok);
+    const t: Gorsel = {
+      tur, olcu: tr, kok, kabin, durus: { x: 1e9, y: 0, z: 1e9, h: 0, pitch: 0, roll: 0, steer: 0, teker: 0, burun: 0, yat: 0, kapi: [0, 0, 0, 0], tek: [0, 0, 0, 0], fren: false },
+      renk(c) { for (const q of renkli) { q.setColorAt(0, c); q.instanceColor!.needsUpdate = true; } },
+      ciz(d: Durus = t.durus) {
+        t.durus = d; kok.position.set(d.x, d.y, d.z); kok.rotation.set(-d.pitch, d.h, d.roll); kabin.rotation.set(d.burun, 0, d.yat);
+        teker.forEach((k, i) => { const s = i % 2 ? -1 : 1; k.rotation.set(d.teker * s, (s > 0 ? 0 : Math.PI) + (i < 2 ? d.steer : 0), 0); k.position.y = tr.R + d.tek[i]; }); dumen.quaternion.copy(egim).multiply(dq.setFromAxisAngle(Z, -d.steer * DUMEN));
+        kapi.forEach((k, i) => { const s = i % 2 ? -1 : 1, h = kapiHareketi(tr.kapi[i >> 1], d.kapi[i]), y = yer[i]; k.position.set(y.x + s * h.yan, y.y, y.z - h.geri); k.rotation.y = -s * h.don; }); const f = d.fren ? 1 : 0; for (const q of isik) if (q.getX(0) !== f) { q.setX(0, f); q.needsUpdate = true; } kok.updateMatrixWorld(true);
+      },
+      bak(px, pz) { const k = Math.hypot(px - t.durus.x, pz - t.durus.z) < ORTA; yakin.visible = k; uzak.visible = !k; },
+      goster(g) { kok.visible = g; },
+    };
+    t.renk(renk); return t;
+  }
+  birak(t: Toros) { t.goster(false); this.bosta.push(t as Gorsel); }
   private y: T.InstancedMesh[]; private o: T.InstancedMesh[]; private c: T.InstancedMesh[]; private u: T.InstancedMesh[]; private tk: Record<string, [T.InstancedMesh, T.InstancedMesh]> = {}; private d: T.InstancedMesh; private kisi: Kalabalik; private park: { a: Oto; M: T.Matrix4 }[] = [];
   private M = new T.Matrix4; private M2 = new T.Matrix4; private M3 = new T.Matrix4; private q = new T.Quaternion; private e = new T.Euler(0, 0, 0, 'YXZ'); private v = new T.Vector3; private s = new T.Vector3(1, 1, 1);
   /** adet: sürücülü araba sayısı; kim: önce sürücüler, sonra aynı sırayla ön yolcular (yoksa null) */

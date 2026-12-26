@@ -7,6 +7,7 @@ import { celikbas } from './celikbas';
 import { kahve, kahveyan } from './kahve';
 import { carsi, sira, yorganci } from './carsi';
 import { bufe, yufka, karsi } from './cadde';
+import { hali, sari, yan, arka } from './apartman';
 import type { Dunya, DukkanKaydi } from './tipler';
 import { ocak, oturaklar } from './oturma';
 import { ozelKaydi, yazisi, type Duvar, type OzelTur } from './tabela';
@@ -14,7 +15,7 @@ import { ozelKaydi, yazisi, type Duvar, type OzelTur } from './tabela';
 /** önünde duran araç: x'i, rengi (esya.ts renk sırası), ticari mi, ters yöne mi bakar */
 export interface Park { x: number; renk: number; ticari?: boolean; ters?: boolean; }
 export interface Vitrin { g: T.Group; mallar: { g: T.Object3D; x: number; z: number }[]; kutular: number[][]; x0: number; x1: number; sag: number | null; derin: (yolaKadar: number) => number; yuk: number; yaya: number; park?: Park[]; /** oturulabilen sandalyeler */ oturak?: [number, number][]; /** içerideki çay ocağı */ ocak?: [number, number]; yaz?: (d: DukkanKaydi, oku: (q: number) => string) => void; ust?: (kat: number, fh: number) => void; }
-const KUR: Record<OzelTur, () => Vitrin> = { celikbas, kahve, kahveyan, carsi, sira, yorganci, bufe, yufka, karsi }, hazir: Partial<Record<OzelTur, Vitrin>> = {}; let beton: T.Material | null = null;
+const KUR: Record<OzelTur, () => Vitrin> = { celikbas, kahve, kahveyan, carsi, sira, yorganci, bufe, yufka, karsi, hali, sari, yan, arka }, hazir: Partial<Record<OzelTur, Vitrin>> = {}; let beton: T.Material | null = null;
 const betonM = () => beton ||= new T.MeshStandardMaterial({ map: tex(canvas(256, 256, c => { c.fillStyle = '#b9b5ab'; c.fillRect(0, 0, 256, 256); let h = 9; const r = () => (h = Math.imul(h, 48271) & 0x7fffffff) / 0x7fffffff; for (let i = 0; i < 2600; i++) { const l = 150 + r() * 70; c.fillStyle = `rgba(${l},${l - 3},${l - 10},.35)`; const s = 1 + r() * 5; c.fillRect(r() * 256, r() * 256, s, s); } c.strokeStyle = 'rgba(80,76,68,.5)'; c.lineWidth = 2; c.strokeRect(0, 0, 256, 256); })), roughness: .93, side: T.DoubleSide });
 
 export interface Bolge { s: Duvar; boy: number; u0: number; yaya: number; on: number; park: number[][]; }

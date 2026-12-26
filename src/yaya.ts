@@ -2,7 +2,7 @@
 import type { Dunya } from './tipler';
 import { turBoyu } from './insan';
 import { clamp, lerp } from './geo';
-import { ONU, ARKASI } from './toros';
+import type { Olcu } from './toros';
 export const YURUME = 1.5, KOSMA = 3.9, R = .3;
 /** Bisikletten inince durulan yer (bisiklet eksenlerinde; x>0 bisikletin solu) */
 export const YANI = { x: .45, z: -.15 };
@@ -60,9 +60,9 @@ export class Yaya {
     this.adimV = lerp(this.adimV, Math.min(.8, Math.abs(a) / dt * .3), 1 - Math.exp(-dt * 8)); this.faz += this.adimV * dt / turBoyu(this.adimV); return d < .03 && Math.abs(fark(q.h, this.h)) < .05;
   }
   /** Arabanın bir kapısına kendi yürür (gerekirse önünden ya da arkasından dolanır); vardığında true. k: kapının yeri, araba eksenlerinde */
-  yanas(dt: number, o: { x: number; z: number; h: number }, kp: { x: number; z: number }) {
+  yanas(dt: number, o: { x: number; z: number; h: number; o: Olcu }, kp: { x: number; z: number }) {
     const y = Math.sign(kp.x), k = { x: Math.abs(kp.x), z: kp.z }; // sağ kapılar için yanlar ters çevrilir
-    const s = Math.sin(o.h), c = Math.cos(o.h), dx = this.x - o.x, dz = this.z - o.z, a = y * (dx * c - dz * s), b = dx * s + dz * c, P = 1.35, on = ONU + .55, ar = ARKASI - .55, yol = (u: number) => Math.hypot(a + P, b - u) + 2 * P + Math.hypot(P - k.x, u - k.z), uc = b > on - .15 ? on : b < ar + .15 ? ar : yol(on) < yol(ar) ? on : ar;
+    const s = Math.sin(o.h), c = Math.cos(o.h), dx = this.x - o.x, dz = this.z - o.z, a = y * (dx * c - dz * s), b = dx * s + dz * c, P = o.o.en + .51, on = o.o.onu + .55, ar = o.o.arkasi - .55, yol = (u: number) => Math.hypot(a + P, b - u) + 2 * P + Math.hypot(P - k.x, u - k.z), uc = b > on - .15 ? on : b < ar + .15 ? ar : yol(on) < yol(ar) ? on : ar;
     const son = a > .95, [ga, gb] = son ? [k.x, k.z] : b > on - .15 || b < ar + .15 ? [P, uc] : [-P, uc], ux = o.x + y * ga * c + gb * s - this.x, uz = o.z - y * ga * s + gb * c - this.z, d = Math.hypot(ux, uz);
     if (son && d < .3) { this.v = lerp(this.v, 0, 1 - Math.exp(-dt * 12)); const q = 1 - Math.exp(-dt * 9); this.x += ux * q; this.z += uz * q; this.h += fark(o.h, this.h) * q; this.y = lerp(this.y, this.D.surface(this.x, this.z), q); return d < .03 && Math.abs(fark(o.h, this.h)) < .06; }
     this.adimV = 0; this.ilerle(dt, YURUME, Math.atan2(ux, uz), null); return false;
