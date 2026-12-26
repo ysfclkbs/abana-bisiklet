@@ -168,13 +168,13 @@ def golgele(nesneler, uzak=.25, guc=.75, isin=28):
         d = Vector([r.gauss(0, 1) for _ in range(3)])
         if d.length > .01: D.append(d.normalized())
     for o in nesneler:
-        c = o.data.color_attributes['Renk'].data; R = o.matrix_world.to_3x3()
-        for x in o.data.vertices:
-            n = (R @ x.normal).normalized(); p = o.matrix_world @ x.co + n * .0025; h = w = 0
+        c = o.data.color_attributes['Renk'].data; R = o.matrix_world.to_3x3(); K = [((R @ x.normal).normalized(), o.matrix_world @ x.co) for x in o.data.vertices]  # önden okunur: renk yazınca normaller her seferinde baştan hesaplanıyor
+        for i, (n, p) in enumerate(K):
+            p = p + n * .0025; h = w = 0
             for d in D:
                 k = d.dot(n); e = d if k > 0 else -d; k = abs(k); w += k; q = agac.ray_cast(p, e, uzak)
                 if q[0] is not None: h += k * (1 - q[3] / uzak)
-            s = 1 - guc * h / max(w, 1e-6); q = c[x.index].color; c[x.index].color = (q[0] * s, q[1] * s, q[2] * s, q[3])
+            s = 1 - guc * h / max(w, 1e-6); q = c[i].color; c[i].color = (q[0] * s, q[1] * s, q[2] * s, q[3])
 def uzak(ob, oran):  # uzaktan bakış için sadeleştirilmiş eş (ad_u)
     k = ob.copy(); k.data = ob.data.copy(); k.name = ob.name + '_u'; bpy.context.scene.collection.objects.link(k); m = k.modifiers.new('sade', 'DECIMATE'); m.ratio = oran
     bpy.context.view_layer.objects.active = k; bpy.ops.object.modifier_move_to_index(modifier='sade', index=0); bpy.ops.object.modifier_apply(modifier='sade'); k.data.set_sharp_from_angle(angle=math.radians(60)); return k

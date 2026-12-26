@@ -9,7 +9,7 @@ import { dukkanlari } from './tabela';
 import { vitrin, onunde, dolas, type Bolge } from './ozel';
 import { parkYeri, torosKur } from './toros'; import { dortZemin, type DortTeker } from './zemin';
 import { Arac } from './arac';
-import { Trafik } from './trafik';
+import { Trafik } from './trafik'; import { Filo, type Oto } from './filo'; import { OTO } from './oto-tur';
 import { dizi, diziYerleri, orgu, parcaBak, ORTAK, ORTAK2 } from './parca';
 import type { Isik } from './gece';
 import { Kalabalik, yayaTuru, type YayaKare } from './kalabalik';
@@ -47,11 +47,12 @@ export function buildProps(scene, D: Dunya, U, bld) {
   // lambalar
   const lambalar = () => dizi(hedef, 'lamba', D.lamps.filter(l => !onunde(bolge, l[0], l[1], .5)).map(l => at(l[0], G.at(l[0], l[1]), l[1], 0, l[2], 0)), { R: 40, golgeUzak: 200 });
   // park etmiş araçlar
-  const CC = ['#f4f4f2', '#eeeeec', '#9aa0a4', '#c9cccd', '#3a3f45', '#a3202a', '#23518c', '#e8e4da', '#1c2740', '#a8141d', '#25344f'].map(c => new T.Color(c));
   // park arabasının tekerleri gövdeye bağlıdır: biri basamağın üstünde kalıyorsa araba yana kaydırılıp düz bastığı yere alınır
-  const parkZemin = (c: number[], ticari: boolean) => ticari ? dortZemin(D, c[0], c[1], c[2], .765, 1.32, -1.3, .315) : dortZemin(D, c[0], c[1], c[2], .745, 1.27, -1.26, .31), burul = (g: DortTeker) => Math.abs(g.t[0] - g.t[1] - g.t[2] + g.t[3]) / 4;
-  const duzBas = (c: number[]) => { let en = c, p = 1e9; for (const s of [0, .15, -.15, .3, -.3, .45, -.45, .6, -.6, .8, -.8, 1, -1]) { const q = [c[0] + Math.cos(c[2]) * s, c[1] - Math.sin(c[2]) * s, ...c.slice(2)]; if (s && (D.bIdx.at(q[0], q[1]) || D.bSeg.near(q[0], q[1], 1))) continue; const g = parkZemin(q, false), u = burul(g) + Math.max(0, g.kenar - .025) + Math.max(0, Math.abs(g.roll) - .06) * .4 + Math.abs(s) * .008; if (u < p) { p = u; en = q; } if (!s && u < .012) break; } return en; };
-  const araclar = () => { const cars = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)).concat(bolge.flatMap(b => b.park)).map(duzBas); for (const v of [0, 1]) { const l = cars.filter((c, i) => (c[4] === undefined ? i % 4 === 0 : !!c[4]) === !!v), a = l.map(c => { const g = parkZemin(c, !!v); return at(c[0], g.y + burul(g) / 2, c[1], -g.pitch, c[2], g.roll); }); dizi(hedef, v ? 'ticari' : 'otomobil', a, { renk: l.map(c => CC[c[3]]), R: 28, golgeUzak: 200 }); }
+  const parkZemin = (c: number[], tur: number) => { const o = OTO[tur]; return dortZemin(D, c[0], c[1], c[2], o.iz, o.aks, -o.aks, o.R); }, burul = (g: DortTeker) => Math.abs(g.t[0] - g.t[1] - g.t[2] + g.t[3]) / 4;
+  const duzBas = (c: number[], tur: number) => { let en = c, p = 1e9; for (const s of [0, .15, -.15, .3, -.3, .45, -.45, .6, -.6, .8, -.8, 1, -1]) { const q = [c[0] + Math.cos(c[2]) * s, c[1] - Math.sin(c[2]) * s, ...c.slice(2)]; if (s && (D.bIdx.at(q[0], q[1]) || D.bSeg.near(q[0], q[1], 1))) continue; const g = parkZemin(q, tur), u = burul(g) + Math.max(0, g.kenar - .025) + Math.max(0, Math.abs(g.roll) - .06) * .4 + Math.abs(s) * .008; if (u < p) { p = u; en = q; } if (!s && u < .012) break; } return en; };
+  const boya = OTO.map(o => o.renk.map(c => new T.Color(c))), renkSec = (tur: number, k: number) => boya[tur][k % boya[tur].length];
+  const araclar = () => { const turu = (c: number[], i: number) => (c[4] === undefined ? i % 4 === 0 : !!c[4]) ? 2 : (c[3] * 2 + i) % 5 < 2 ? 1 : 0, ham = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)).concat(bolge.flatMap(b => b.park)), cars = ham.map((c, i) => duzBas(c, turu(c, i)));
+  filo.parkKur(cars.map((c, i) => { const tur = turu(ham[i], i), g = parkZemin(c, tur); return { tur, renk: renkSec(tur, c[3] + i * 3), x: c[0], y: g.y + burul(g) / 2, z: c[1], h: c[2], pitch: g.pitch, roll: g.roll, tk: [0, 0, 0, 0], tek: i * .7, steer: ((i * 37) % 11 - 5) * .03, fren: 0, no: -1 }; }));
   cars.forEach(c => { const s = Math.sin(c[2]), k = Math.cos(c[2]), p = []; for (const [a, b] of [[-.85, -2], [.85, -2], [.85, 2], [-.85, 2]]) p.push(c[0] + k * a + s * b, c[1] - s * a + k * b); const o = { solid: 1, arac: 1, top: G.at(c[0], c[1]) + 1.4 }; D.bSeg.addLine(p, o, true); }); };
   // sokak tabelaları + bina adları (tek atlas)
   const plm = new T.MeshStandardMaterial({ roughness: .45, side: T.DoubleSide }); let atK = null, pos = {};
@@ -112,13 +113,15 @@ export function buildProps(scene, D: Dunya, U, bld) {
   for (const n of ['Abana Kaymakamlığı', 'İnönü Anadolu Lisesi', 'Atatürk İlkokulu', 'Abana Limanı']) { const p = D.pois.find(q => q.n === n); if (!p) continue; const [X, Z] = placeFree(p.x + 8, p.z + 8), f = flag(U, ft, 8.5); f.position.set(X, G.at(X, Z), Z); grp.add(f); }
 
   /* --- hareketli araçlar --- */
-  const trafik = new Trafik(D), mv = trafik.l, N = 2 * trafik.adet, mb = hareketli('otomobil_govde', Array.from({ length: N }, (_, i) => CC[(i * 7 + (i >> 1) * 3) % CC.length]), 60), mw = new T.InstancedMesh(orgu('teker'), ORTAK, N * 4); mw.castShadow = mw.receiveShadow = true; mw.frustumCulled = false; mw.userData.dizi = 1; grp.add(mw);
+  const trafik = new Trafik(D), mv = trafik.l, N = 2 * trafik.adet, otolar: Oto[] = [];
   /* --- insanlar --- */
   const walkR = D.roads.filter(q => /footway|pedestrian|living|residential|tertiary|service/.test(q.c) && q.p.length > 24 && Math.abs(q.p[0]) < 700 && q.p[1] < 200 && G.at(q.p[0], q.p[1]) < 20), NP = 44, ppl = [];
   for (let i = 0; i < NP; i++) { const q = walkR[Math.floor(r() * walkR.length)]; ppl.push({ q, s: r() * q.p.length * 2.4, v: 1 + r() * .5, dir: r() < .5 ? 1 : -1, o: (r() < .5 ? 1 : -1) * (q.w >= 5 ? q.w / 2 + .85 : .5), h: .92 + r() * .16, t: r() * 9, sc: r() < .25, k: [r(), r(), r(), r()] }); }
   // kişi türü ve giysi renkleri: her türün kendi dokusu ya da boyanmış hâli
   const UST = [['#5b6b4a', '#6b4a5c', '#3d4a63', '#8a7a5c', '#4b4b50', null], ['#7a3a3a', '#38506b', '#6f6f74', '#a08a63', null], ['#3a3f4a', '#5a4a3a', '#6b6b66', null], ['#b9c7d6', '#d9d4c6', '#7f9a86', '#a3524a', '#e6e6e2', null], ['#8fa3b8', '#5d7360', '#a98f6a', '#c9c4b6', '#6a3f3f', null], ['#b8322e', '#2d6d4a', '#e0b04a', '#7a7d85', null], ['#e4a13a', '#3f86a8', '#d9d9d6', '#7a5a9a', null]], ALT = [[null], ['#23262b', '#2f3a4a', '#4a4038', null], ['#2a2c30', '#4a4438', '#2f3a4a', null], ['#2a3346', '#54493a', '#6b6b66', null], ['#3a3f4a', '#6b5d45', null], ['#2f4058', '#4d4a42', null], ['#33445e', '#5a5560', null]], sec = (a: (string | null)[], x: number) => { const c = a[Math.floor(x * a.length)]; return c ? new T.Color(c) : null; };
   const kisiler = ppl.map(p => { const [a, b, c] = p.k, t = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6][Math.floor(a * 12)]; if (t > 4) p.v *= .86; p.h = .95 + (p.h - .92) * .7; p.tur = yayaTuru(t) * p.h; return { tip: t, ust: sec(UST[t], b), alt: sec(ALT[t], c) }; }), kalabalik = new Kalabalik(grp, kisiler);
+  // sürücüler ve ön yolcular: yayaların yetişkinleri, koltukta
+  const filo = (() => { const k = rng(41), biri = () => { const t = Math.floor(k() * 5); return { tip: t, ust: sec(UST[t], k()), alt: sec(ALT[t], k()) }; }, s = Array.from({ length: N }, biri), y = Array.from({ length: N }, () => k() < .4 ? biri() : null); return new Filo(grp, N, [...s, ...y]); })();
   const along = (q, s) => { const p = q.p; let i = 0; for (; i + 3 < p.length; i += 2) { const L = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); if (s <= L) return [lerp(p[i], p[i + 2], s / L), lerp(p[i + 1], p[i + 3], s / L), (p[i + 2] - p[i]) / L, (p[i + 3] - p[i + 1]) / L]; s -= L; } return null; }, len = q => q.L ||= (() => { let s = 0; for (let i = 0; i + 3 < q.p.length; i += 2) s += Math.hypot(q.p[i + 2] - q.p[i], q.p[i + 3] - q.p[i + 1]); return s; })();
   // yolun iki ucu arasında gidip gelme: t → [yol üstündeki yer, yön]
   const gidis = (m, t: number, L: number) => { const u = (((m.dir < 0 ? 2 * L - m.s : m.s) + m.v * t) % (2 * L) + 2 * L) % (2 * L); return u < L ? [u, 1] : [2 * L - u, -1]; };
@@ -137,12 +140,12 @@ export function buildProps(scene, D: Dunya, U, bld) {
   }); };
   const Q = new T.Quaternion, E = new T.Euler, S1 = V(1, 1, 1), P0 = V(0, 0, 0), M2 = new T.Matrix4, M3 = new T.Matrix4;
   return {
-    grp, trafik, ppl, toros, arac, yenile, isiklar, get isikNo() { return isikNo; }, gam, gecici: [deg, ozg],
+    grp, trafik, filo, ppl, toros, arac, yenile, isiklar, get isikNo() { return isikNo; }, gam, gecici: [deg, ozg],
     // bütün konumlar yalnızca t'ye bağlıdır; arabalar oyunda adım adım yürür (a: son iki adımın arasındaki yer), filmde (a: null) onlar da t'den hesaplanır
-    update(t: number, px: number, pz: number, a: number | null) {
-      if (Math.hypot(px - gx, pz - gz) > 25) ayir(px, pz); parcaBak(px, pz); toros.bak(px, pz); let tk = 0; mb.bas();
+    update(t: number, px: number, pz: number, a: number | null, kx = px, kz = pz) {
+      if (Math.hypot(px - gx, pz - gz) > 25) ayir(px, pz); parcaBak(px, pz); toros.bak(px, pz);
       if (a === null) trafik.film(t); else trafik.yerles(a, px, pz);
-      mv.forEach((m, i) => { M.compose(V(m.x, m.y, m.z), Q.setFromEuler(E.set(-m.pitch, m.h, m.roll, 'YXZ')), S1); E.order = 'XYZ'; if (mb.koy(i, M, px, pz)) for (const [u, b] of [[.745, 1.27], [-.745, 1.27], [.745, -1.26], [-.745, -1.26]]) { M3.multiplyMatrices(M, M2.compose(P0.set(u, .31 + m.tk[(b > 0 ? 0 : 2) + (u > 0 ? 0 : 1)], b), Q.setFromEuler(E.set((a === null ? m.s : m.tek) / .31 * (u > 0 ? 1 : -1), u > 0 ? 0 : Math.PI, 0, 'YXZ')), S1)); E.order = 'XYZ'; mw.setMatrixAt(tk++, M3); } }); mb.son(); mw.count = tk; mw.visible = tk > 0; mw.instanceMatrix.needsUpdate = true;
+      mv.forEach((m, i) => { const o = otolar[i] ||= { tur: m.tur, renk: renkSec(m.tur, i * 5 + (i >> 1)), x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, tk: m.tk, tek: 0, steer: 0, fren: 0, no: i }; o.x = m.x; o.y = m.y; o.z = m.z; o.h = m.h; o.pitch = m.pitch; o.roll = m.roll; o.tk = m.tk; o.tek = a === null ? m.s : m.tek; o.steer = m.steer; o.fren = a === null ? 0 : m.fren; }); otolar.length = mv.length; filo.ciz(otolar, t, px, pz, kx, kz);
       // yalnızca yakındaki insanlar çizilir
       const gor: YayaKare[] = []; ppl.forEach((p, no) => { const L = len(p.q), [s0, dir] = gidis(p, t, L), a = along(p.q, s0); if (!a) return; const fx = a[2] * dir, fz = a[3] * dir, x0 = a[0] - a[3] * p.o, z0 = a[1] + a[2] * p.o, dl = dolas(bolge, x0, z0), [x, z] = cekil(p, dl ? dl[0] : x0, dl ? dl[1] : z0), y = dl ? D.surface(x, z) : D.G.at(x, z) + (p.q.w >= 5 ? .16 : .07), far = Math.abs(x - px) + Math.abs(z - pz) > 260; p.x = x; p.z = z; if (far) return; gor.push({ no, x, y, z, h: Math.atan2(fx, fz), boy: p.h, faz: p.v * t / p.tur + p.t }); }); kalabalik.ciz(gor, px, pz, 24);
       for (const g of gl) { const a = t * g.w + g.t; g.g.position.set(g.x + Math.cos(a) * g.R, g.y + Math.sin(a * 2.3) * 1.5, g.z + Math.sin(a) * g.R); g.g.rotation.set(0, -a + (g.w > 0 ? 0 : Math.PI), g.w > 0 ? .35 : -.35); const f = Math.sin(t * 7 + g.t) * .45 * (Math.sin(t * .7 + g.t) > -.2 ? 1 : .1) + .12; g.a.rotation.z = f; g.c.rotation.z = -f; }

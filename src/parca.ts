@@ -4,7 +4,7 @@ import * as T from 'three';
 import { glb } from './yukle';
 const G: Record<string, T.BufferGeometry> = {}; const soz: Record<string, Promise<void>> = {};
 /** model/<ad>.glb içindeki örgüleri adlarıyla kaydeder */
-export const parcaYukle = (...ad: string[]) => Promise.all(ad.map(a => soz[a] ||= glb(a).then(g => { g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o instanceof T.Mesh) { G[o.name] = o.geometry; o.geometry.userData.parca = 1; } }); })));
+export const parcaYukle = (...ad: string[]) => Promise.all(ad.map(a => soz[a] ||= glb(a).then(g => { g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o instanceof T.Mesh) { G[o.name] = o.geometry; o.geometry.userData.parca = 1; o.geometry.userData.yer = o.getWorldPosition(new T.Vector3); } }); })));
 export const orgu = (ad: string) => G[ad] || (() => { throw Error('Model parçası yok: ' + ad); })();
 export const orguVar = (ad: string) => !!G[ad];
 
@@ -52,6 +52,7 @@ export function dizi(ust: T.Object3D, ad: string, l: T.Matrix4[], o: DiziSecenek
 /** Sahnede duran, bu addaki eşyaların yerleri */
 export const diziYerleri = (ad: string) => [...diziler].filter(d => d.ad === ad && d.yakin.parent).flatMap(d => d.l);
 /** Yakın çizim uzaklığının çarpanı: görüntü kalitesine göre */
+export const parcaCarpan = () => kc;
 export const parcaAyrinti = (c: number) => { if (c !== kc) { kc = c; kx = 1e9; } };
 export function parcaBak(px: number, pz: number) { const x = Math.round(px / 8), z = Math.round(pz / 8); if (x === kx && z === kz) return; kx = x; kz = z; for (const d of diziler) if (d.yakin.parent) d.bak(x * 8, z * 8, kc); else diziler.delete(d); }
 /** Tek yerdeki eşya */

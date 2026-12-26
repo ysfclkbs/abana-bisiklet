@@ -5,13 +5,14 @@
 import { dortZemin, tekerPay } from './zemin';
 import type { Dunya, Yol } from './tipler';
 import { SegIndex, clamp, lerp, smooth } from './geo';
+import { OTO, otoTuru } from './oto-tur';
 const ARA = 2 /* şerit örnekleri arası, m */, MEYDAN = [14.5, 3.2], YARI = 2.15, EN = .85, ANA = /^(primary|secondary|tertiary)$/;
 /** Bir yönün şeridi: 2 m arayla yer, yükseklik, yana eğim ve hız sınırı */
 export interface Serit { n: number; L: number; x: Float32Array; z: Float32Array; y: Float32Array; e: Float32Array; hiz: Float32Array; /** şerit ortasından yolun sol kenarına uzaklık */ sol: Float32Array; /** karşı şeride uzaklık */ kar: Float32Array; /** o yere kaç saniyede varılır (engelsiz) */ sure: Float32Array; }
 interface Yer { x: number; z: number; h: number; }
 /** yari, en: boyunun ve eninin yarısı; vx, vz: hızı */
 export interface Engel { x: number; z: number; h: number; yari: number; en: number; vx: number; vz: number; }
-export interface Araba { no: number; yon: number; s: number; v: number; /** şerit ortasından sağa kayma */ o: number; oh: number; s0: number; o0: number; x: number; z: number; y: number; h: number; pitch: number; roll: number; /** tekerlerin gövdeye göre oynaması */ tk: number[]; fx: number; fz: number; tek: number; fren: number; bas: number; /** geçme izni olan geçit (-1: yok) ve çizgide beklediği süre */ izin: number; bek: number; }
+export interface Araba { no: number; yon: number; s: number; v: number; /** şerit ortasından sağa kayma */ o: number; oh: number; s0: number; o0: number; x: number; z: number; y: number; h: number; pitch: number; roll: number; /** tekerlerin gövdeye göre oynaması */ tk: number[]; fx: number; fz: number; tek: number; fren: number; bas: number; /** araç türü (oto-tur.ts) */ tur: number; /** ön tekerlerin gövdeye göre açısı, sola +; hs: şeridin o an istediği */ steer: number; hs: number; /** geçme izni olan geçit (-1: yok) ve çizgide beklediği süre */ izin: number; bek: number; }
 /** Tek araçlık geçit: her yönün bekleme çizgisi ve çıkışı (şerit boyunca, m) */
 export interface Gecit { dur: [number, number]; cik: [number, number]; }
 const ARALIK = 2.1 /* iki arabanın yan yana geçebildiği şerit aralığı */, DT = .25, HIZLAN = .12 /* bekleyen araba arayı bu oranda hızlanarak kapatır */;
@@ -65,17 +66,17 @@ export class Trafik {
   /** Yollar değişince hat yeniden bulunur */
   kur(toros: Yer | null = null) {
     const s = [seritKur(this.D, 1, toros), seritKur(this.D, -1, toros)]; this.serit = s[0] && s[1] ? s as Serit[] : []; this.ix = new SegIndex(24); this.serit.forEach((q, y) => { for (let i = 0; i + 1 < q.n; i++) this.ix.add(q.x[i], q.z[i], q.x[i + 1], q.z[i + 1], y * 1e6 + i); }); if (!this.serit.length) { this.l.length = 0; this.sira = [[], []]; return; }
-    if (!this.l.length) for (let i = 0; i < 2 * this.adet; i++) this.l.push({ no: i, yon: i % 2, s: 0, v: 0, o: 0, oh: 0, s0: 0, o0: 0, x: 0, z: 0, y: 0, h: 0, pitch: 0, roll: 0, fx: 0, fz: 1, tek: 0, fren: 0, bas: 0, tk: [0, 0, 0, 0], izin: -1, bek: 0 });
+    if (!this.l.length) for (let i = 0; i < 2 * this.adet; i++) this.l.push({ no: i, yon: i % 2, s: 0, v: 0, o: 0, oh: 0, s0: 0, o0: 0, x: 0, z: 0, y: 0, h: 0, pitch: 0, roll: 0, fx: 0, fz: 1, tek: 0, fren: 0, bas: 0, tur: otoTuru(i), steer: 0, hs: 0, tk: [0, 0, 0, 0], izin: -1, bek: 0 });
     this.gecitBul(); this.cizelgeKur();
     this.otur(this.saat);
   }
   /** ortak saat, saniye */
   private saat = 0;
   /** Arabaları t anındaki çizelge yerlerine koyar */
-  private otur(t: number) { this.saat = t; this.film(t); for (const m of this.l) { m.v = this.cizelgeHiz(m.no, t); m.oh = m.fren = m.bek = 0; m.izin = this.gecit.findIndex(g => m.s > g.dur[m.yon] + .3 && m.s < g.cik[m.yon]); } for (const y of [0, 1]) this.sira[y] = this.l.filter(m => m.yon === y).sort((a, b) => a.s - b.s); }
+  private otur(t: number) { this.saat = t; this.film(t); for (const m of this.l) { m.v = this.cizelgeHiz(m.no, t); m.oh = m.fren = m.bek = 0; m.steer = m.hs; m.izin = this.gecit.findIndex(g => m.s > g.dur[m.yon] + .3 && m.s < g.cik[m.yon]); } for (const y of [0, 1]) this.sira[y] = this.l.filter(m => m.yon === y).sort((a, b) => a.s - b.s); }
   private al(a: Float32Array, s: number) { const i = clamp(Math.floor(s / ARA), 0, a.length - 2); return lerp(a[i], a[i + 1], clamp(s / ARA - i, 0, 1)); }
   /** Yalnızca t'ye bağlı yer: hepsi aynı hız çizelgesiyle, eşit zaman aralığıyla gider */
-  film(t: number) { this.l.forEach((m, i) => { m.s = m.s0 = this.cizelge(i, t); m.o = m.o0 = 0; }); this.yerles(1); }
+  film(t: number) { this.l.forEach((m, i) => { m.s = m.s0 = this.cizelge(i, t); m.o = m.o0 = 0; }); this.yerles(1); for (const m of this.l) m.steer = m.hs; }
   /** iki şeridin ortak devir süresi, sn; her arabanın 0,25 sn arayla şeritteki yeri ve geçitlere giriş anı */
   private T = 1; private tablo: Float32Array[] = []; private giris: number[][] = [];
   private faz(i: number) { return ((i >> 1) + (i % 2 ? .37 : 0) + (i * .618 % 1) * .45) / this.adet * this.T; }
@@ -146,7 +147,7 @@ export class Trafik {
       }
       l.sort((a, b) => a.s - b.s);
     }
-    this.yerles(1, 1e9, 1e9); // tekerler yalnızca çizerken yere basar
+    this.yerles(1, 1e9, 1e9); /* tekerler yalnızca çizerken yere basar */ for (const m of this.l) m.steer = lerp(m.steer, m.hs, 1 - Math.exp(-dt * 7));
   }
   // sollama bitene dek karşıdan gelen olmamalı
   private karsiBos(m: Araba, y: number, bos: number, v0: number, ve: number) { const sure = (bos + 14) / Math.max(1.5, Math.max(m.v, v0 * .85) - ve) + 1.5; for (const k of this.sira[1 - y]) { const dx = k.x - m.x, dz = k.z - m.z, f = dx * m.fx + dz * m.fz; if (f > -6 && Math.hypot(dx, dz) < sure * (m.v * .5 + v0 * .5 + Math.max(k.v, 6)) + 12) return false; } return this.al(this.serit[y].hiz, m.s + 20) > 5; }
@@ -154,9 +155,11 @@ export class Trafik {
   private A = new Float64Array(4); private B = new Float64Array(4);
   /** a: önceki adımla bu adım arasındaki yer (0–1). Yön, ön ve arka dingilin şeritteki yerinden bulunur */
   yerles(a: number, px?: number, pz?: number) {
-    const { A, B } = this; for (const m of this.l) { const q = this.serit[m.yon], s = lerp(m.s0, m.s, a), o = lerp(m.o0, m.o, a), eg = m.v > .5 ? m.oh / m.v * 1.27 : 0; this.nok(q, s + 1.27, o + eg, A); this.nok(q, s - 1.26, o - eg, B); const dx = A[0] - B[0], dz = A[1] - B[1], L = Math.hypot(dx, dz); if (L > .5) { m.fx = dx / L; m.fz = dz / L; m.h = Math.atan2(dx, dz); } m.x = (A[0] + B[0]) / 2; m.z = (A[1] + B[1]) / 2; m.y = (A[2] + B[2]) / 2; m.pitch = Math.atan2(A[2] - B[2], 2.53); m.roll = -Math.atan((A[3] + B[3]) / 2);
+    const { A, B } = this; for (const m of this.l) { const q = this.serit[m.yon], s = lerp(m.s0, m.s, a), o = lerp(m.o0, m.o, a), tr = OTO[m.tur], D2 = tr.aks, eg = m.v > .5 ? m.oh / m.v * D2 : 0; this.nok(q, s + D2, o + eg, A); this.nok(q, s - D2, o - eg, B); const dx = A[0] - B[0], dz = A[1] - B[1], L = Math.hypot(dx, dz); if (L > .5) { m.fx = dx / L; m.fz = dz / L; m.h = Math.atan2(dx, dz); } m.x = (A[0] + B[0]) / 2; m.z = (A[1] + B[1]) / 2; m.y = (A[2] + B[2]) / 2; m.pitch = Math.atan2(A[2] - B[2], 2 * D2); m.roll = -Math.atan((A[3] + B[3]) / 2);
+      // ön teker, dingilinin şeritte gittiği yöne bakar
+      { const k = eg / D2; this.nok(q, s + D2 + 2.4, o + eg + k * 2.4, A); this.nok(q, s + D2 - 1.6, o + eg - k * 1.6, B); const f = Math.atan2(A[0] - B[0], A[1] - B[1]) - m.h; m.hs = clamp(Math.atan2(Math.sin(f), Math.cos(f)), -.6, .6); }
       // yakındakilerin tekerleri tek tek yere basar; uzaktakilere şeridin yüksekliği yeter
-      if (px === undefined || Math.abs(m.x - px) + Math.abs(m.z - pz!) < 90) { const g = dortZemin(this.D, m.x, m.z, m.h, .745, 1.27, -1.26, .31); const p = tekerPay(g, g.y, g.pitch, g.roll, .745, 1.27, -1.26); m.y = g.y + p.kalk; m.pitch = g.pitch; m.roll = g.roll; m.tk = p.t; } }
+      if (px === undefined || Math.abs(m.x - px) + Math.abs(m.z - pz!) < 90) { const g = dortZemin(this.D, m.x, m.z, m.h, tr.iz, tr.aks, -tr.aks, tr.R); const p = tekerPay(g, g.y, g.pitch, g.roll, tr.iz, tr.aks, -tr.aks); m.y = g.y + p.kalk; m.pitch = g.pitch; m.roll = g.roll; m.tk = p.t; } }
   }
   /** Bir arabanın içindeki nokta en yakın kenardan dışarı itilir: [dx, dz, arabanın hızı] */
   it(x: number, z: number, R: number): [number, number, number] | null { for (const m of this.l) { const dx = x - m.x, dz = z - m.z; if (Math.abs(dx) + Math.abs(dz) > 6) continue; const b = dx * m.fx + dz * m.fz, a = dz * m.fx - dx * m.fz, u = YARI + R - Math.abs(b), k = EN + R - Math.abs(a); if (u <= 0 || k <= 0) continue; return u < k ? [m.fx * Math.sign(b || 1) * u, m.fz * Math.sign(b || 1) * u, m.v] : [-m.fz * Math.sign(a || 1) * k, m.fx * Math.sign(a || 1) * k, m.v]; } return null; }

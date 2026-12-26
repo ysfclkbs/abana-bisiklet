@@ -33,7 +33,7 @@ if(uGece>0.) reflectedLight.directDiffuse+=geceIsik(cameraPosition+(vec4(geometr
 /** Durağan ışık: yer, aydınlatma gücü, erişim, parıltı boyu (0: yalnız aydınlatır) */
 export interface Isik { x: number; y: number; z: number; g: number; R: number; p: number; /** zeminden yüksekliği */ b: number; }
 /** Araç: h yönü, araba mı bisiklet mi, fren 0–1 */
-export interface Farli { x: number; y: number; z: number; h: number; araba: boolean; fren: number; egim?: number; }
+export interface Farli { x: number; y: number; z: number; h: number; araba: boolean; fren: number; egim?: number; /** farının ve stopunun yeri; yoksa Toros'unki */ tur?: { far: number[]; stop: number[] }; }
 
 export class Gece {
   /** yolu aydınlatan en çok far sayısı (kaliteye göre); parıltılar bundan etkilenmez */
@@ -69,7 +69,7 @@ export class Gece {
     for (let i = 0; i < FAR; i++) { const f = yak[i], U = GECE.uFar.value[i], V = GECE.uFarY.value[i]; if (!f || u(f) > 6400) { U.w = 0; continue; } const s = Math.sin(f.h), k = Math.cos(f.h), o = f.araba ? 2.1 : .75, e = (f.egim || 0) - (f.araba ? .075 : .13), c = Math.cos(e); U.set(f.x + s * o, f.y + (f.araba ? .68 : .92), f.z + k * o, f.araba ? 9 : 5); V.set(s * c, Math.sin(e), k * c, f.araba ? 42 : 24); }
     for (const f of l) {
       const s = Math.sin(f.h), k = Math.cos(f.h);
-      if (f.araba) for (const y of [-.6, .6]) { koy(f.x + s * 2.16 + k * y, f.y + .66, f.z + k * 2.16 - s * y, .55, 1, .93, .78, s, k); koy(f.x - s * 2.16 + k * y * 1.05, f.y + .74, f.z - k * 2.16 - s * y * 1.05, .3 + f.fren * .22, .9 + f.fren * .1, .05, .03, -s, -k); }
+      if (f.araba) { const [a, b, c] = f.tur?.far || [.6, .66, 2.16], [d, e, g] = f.tur?.stop || [.63, .74, -2.16]; for (const y of [-1, 1]) { koy(f.x + s * c + k * a * y, f.y + b, f.z + k * c - s * a * y, .55, 1, .93, .78, s, k); koy(f.x + s * g + k * d * y, f.y + e, f.z + k * g - s * d * y, .3 + f.fren * .22, .9 + f.fren * .1, .05, .03, -s, -k); } }
       else { koy(f.x + s * .62, f.y + .98, f.z + k * .62, .3, 1, .95, .85, s, k); koy(f.x - s * .72, f.y + .72, f.z - k * .72, .13, 1, .06, .04, -s, -k); }
     }
     for (const e of ek) if (e.g > .01) koy(e.x, e.y, e.z, e.p, e.g, e.g * .9, e.g * .7);

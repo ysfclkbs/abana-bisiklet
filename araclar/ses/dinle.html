@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="../../">
+  <title>Abana · Ses masası</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0c1920; --card:#122730; --line:#29424a; --muted:#a1b9bf;
+      --foam:#eef8f4; --green:#84e6ce; --sun:#ffb784; font:16px/1.5 system-ui,sans-serif; }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--bg); color:var(--foam) }
+    main { max-width:1080px; margin:auto; padding:32px 24px 48px }
+    header, section h2, .row, footer { display:flex; align-items:center; gap:12px; justify-content:space-between }
+    header { margin-bottom:24px; flex-wrap:wrap }
+    h1, h2, p { margin:0 }
+    h1 { font-size:clamp(1.8rem,4vw,2.6rem); letter-spacing:-.04em; line-height:1.2 }
+    h2 { font-size:1.1rem; letter-spacing:-.015em }
+    .mark { display:flex; align-items:center; gap:10px; color:var(--green); font-size:.72rem; letter-spacing:.17em; font-weight:750; margin-bottom:12px }
+    .muted, p, footer, small { font-size:.85rem; color:var(--muted); font-weight:400 }
+    p { margin-top:8px }
+    button { border:1px solid #36505a; border-radius:10px; color:inherit; background:#1b333e;
+      min-height:44px; cursor:pointer; font:inherit; font-size:.88rem; font-weight:550; padding:9px 13px;
+      text-align:left; display:inline-flex; align-items:center; gap:9px; touch-action:manipulation }
+    button:hover { border-color:var(--green); background:#244450 }
+    button:focus-visible, input:focus-visible { outline:3px solid var(--sun); outline-offset:3px }
+    button::before { content:'▶'; font-size:11px; color:var(--green) }
+    button[aria-pressed]::before { content:'↻'; font:600 20px/1 system-ui; color:var(--sun) }
+    button[aria-pressed=true], button.play { color:var(--bg); background:var(--green); border-color:var(--green) }
+    button[aria-pressed=true]::before, button.play::before { content:'■'; color:inherit; font-size:13px }
+    button:disabled { opacity:.6; cursor:wait }
+    #dur { background:transparent; border-color:#80614f; color:var(--sun) }
+    #dur::before { content:'■'; color:inherit }
+    .motor, section { border:1px solid var(--line); border-radius:17px; padding:20px; background:var(--card) }
+    .motor { display:grid; grid-template-columns:auto 1fr 1fr auto; align-items:center; gap:26px;
+      margin-bottom:16px; background:linear-gradient(115deg,#224249,#122730 70%) }
+    .motor button { min-width:140px; justify-content:center }
+    .motor label { font-size:.9rem; font-weight:600 }
+    input { accent-color:var(--green); cursor:pointer }
+    input[type=range] { width:100%; margin:9px 0 0; display:block }
+    output { color:var(--green); font-variant-numeric:tabular-nums }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start }
+    .col { display:grid; gap:16px }
+    section h2 { margin:0 0 12px }
+    section h2 small { font-variant-numeric:tabular-nums; font-size:.78rem; letter-spacing:.03em }
+    .buttons { display:flex; flex-wrap:wrap; gap:8px }
+    #trafik { display:grid; gap:10px }
+    #trafik label { font-size:.88rem }
+    #trafik .row { flex-wrap:wrap }
+    @media (min-width:980px) {
+      .buttons button { flex:1 1 auto; justify-content:center }
+      #sol section:first-child .buttons { display:grid; grid-template-columns:repeat(3, 1fr) }
+    }
+    footer { flex-wrap:wrap; margin:20px 0 }
+    a { color:var(--green); text-underline-offset:4px }
+    #durum { font-size:.85rem; color:var(--green); max-width:260px }
+    @media (max-width:780px) {
+      main { padding:24px 14px }
+      .grid { grid-template-columns:1fr }
+      .motor { grid-template-columns:1fr 1fr; gap:18px }
+      .motor .ic { grid-area:1/2; text-align:center }
+      .motor, section { padding:16px }
+      .motor button { min-width:0 }
+      .row { gap:6px }
+      .row:has(#dur) { width:100%; justify-content:space-between }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="mark"><svg width="38" height="22" viewBox="0 0 38 22" aria-hidden="true">
+        <path d="M1 11v1m6-6v11m6-15v18m6-12v6m6-10v14m6-11v8m6-5v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg> ABANA &nbsp; / &nbsp; SES MASASI</div>
+      <h1>Oyun seslerini dinle</h1>
+      <p>▶ Tek vuruş &nbsp; · &nbsp; ↻ Döngüyü aç veya kapat. Aynı anda birkaç ses seçebilirsin.</p>
+    </div>
+    <div class="row"><span id="durum" role="status">İlk seçimde yüklenir</span><button id="dur">Tümünü durdur</button></div>
+  </header>
+  <div class="motor">
+    <button id="motor" aria-pressed="false">Motoru aç</button>
+    <label><span class="row">Devir <output id="rpm"></output></span>
+      <input id="devir" type="range" min="850" max="5500" value="850" step="10"></label>
+    <label><span class="row">Gaz <output id="yuk"></output></span>
+      <input id="gaz" type="range" min="0" max="100" value="15"></label>
+    <label class="ic"><input id="ic" type="checkbox"> İç kamera</label>
+  </div>
+  <div class="grid"><div id="sol" class="col"></div><div id="sag" class="col"></div></div>
+  <footer>
+    <span>Motor sürgüleri oyundaki üç devir kaydını birlikte yönetir.</span>
+    <div class="row"><a href="ses/KAYNAKLAR.md" target="_blank">Kaynaklar</a>
+      <a href="araclar/ses/OLCUMLER.md" target="_blank">Ölçümler</a></div>
+  </footer>
+</main>
+<script type="module">
+  import { Ses, SESLER, DONGULER } from '../../src/ses.ts';
+  const ses = new Ses(), el = id => document.getElementById(id);
+  const durum = el('durum'), motor = el('motor');
+  const isim = {
+    zil:'Zil', lastik_asfalt:'Asfalt', lastik_parke:'Parke', lastik_toprak:'Toprak',
+    zincir:'Zincir', disli:'Dişli', yuru:'Yürüme', kos:'Koşma', korna:'Korna', mars:'Marş',
+    kapi_ac:'Kapı aç', kapi_kapa:'Kapı kapat', rolanti:'Rölanti', devir_orta:'Orta devir',
+    devir_yuksek:'Yüksek devir', lastik_yol:'Yol', lastik_kayma:'Kayma', gecis:'Trafik',
+    deniz:'Deniz', ruzgar:'Rüzgâr', kasaba_gunduz:'Kasaba', gece:'Gece', marti:'Martı',
+    guvercin:'Güvercin', alkis:'Alkış', cakmak:'Çakmak', carpma:'Çarpma', durak:'Durak', cay:'Çay siparişi',
+  };
+  let nesil = 0;
+  const acik = b => b.getAttribute('aria-pressed') === 'true';
+  async function baslat(b, is) {
+    const sira = nesil;
+    b.disabled = true;
+    try {
+      ses.start();
+      if (!ses.c) throw new Error('Tarayıcı ses desteği yok');
+      durum.textContent = 'Kayıtlar yükleniyor…';
+      await ses.yuklendi;
+      if (sira !== nesil) return;
+      durum.textContent = ses.yuklenen + ' / ' + SESLER.length + ' kayıt hazır';
+      await is();
+    } catch (e) { durum.textContent = e.message; }
+    finally { b.disabled = false; }
+  }
+  function ayarla() {
+    const devir = Number(el('devir').value), gaz = Number(el('gaz').value);
+    el('rpm').value = devir.toLocaleString('tr-TR');
+    el('yuk').value = '%' + gaz;
+    motor.textContent = acik(motor) ? 'Motoru kapat' : 'Motoru aç';
+    ses.motor(acik(motor), devir, gaz/100, 0, el('ic').checked);
+  }
+  motor.onclick = () => baslat(motor, () => {
+    motor.setAttribute('aria-pressed', String(!acik(motor)));
+    ayarla();
+  });
+  for (const input of document.querySelectorAll('input')) input.oninput = ayarla;
+  ayarla();
+  for (const [grup, baslik, taraf] of [['bisiklet','Bisiklet','sol'], ['araba','Otomobil','sol'],
+      ['olay','Küçük olaylar','sol'], ['cevre','Çevre','sag'], ['adim','Adımlar','sag']]) {
+    const bolum = document.createElement('section'), liste = SESLER.filter(ad => ad.startsWith(grup + '/'));
+    if (grup === 'olay') liste.push('cay');
+    bolum.innerHTML = '<h2>' + baslik + '<small>' + liste.length + ' ses</small></h2><div class="buttons"></div>';
+    el(taraf).append(bolum);
+    for (const ad of liste) {
+      const b = document.createElement('button'), dosya = ad.split('/').pop();
+      const [, kok, no] = dosya.match(/^(.+?)(?:_(\d+))?$/);
+      b.textContent = isim[kok] + (no ? ' ' + no : '');
+      b.dataset.ad = ad;
+      b.title = ad + '.mp3';
+      const dongu = DONGULER[ad];
+      if (dongu) {
+        b.setAttribute('aria-pressed', 'false');
+        b.title += ' · ' + Number(dongu.sure.toFixed(3)) + ' sn' + (dongu.devir ? ' · ' + dongu.devir + ' dev/dk' : '');
+      }
+      b.onclick = () => baslat(b, async () => {
+        const ac = !acik(b);
+        if (ad === 'cay') await ses.caySoyle(() => ({ d:4, yan:0, oturan:true }));
+        else if (!ses.dinle(ad, ac)) throw new Error('Ses yüklenemedi · ' + b.textContent);
+        if (dongu) b.setAttribute('aria-pressed', String(ac));
+        else {
+          b.classList.add('play');
+          window.setTimeout(() => b.classList.remove('play'), 220);
+        }
+      });
+      bolum.querySelector('.buttons').append(b);
+    }
+  }
+  const trafik = document.createElement('section');
+  trafik.id = 'trafik';
+  trafik.innerHTML = `
+    <h2>Yakındaki araç <small>Yön ve uzaklık</small></h2>
+    <div class="row"><button id="arac" aria-pressed="false">Aracı dinle</button>
+      <label><input type="checkbox" id="park"> Rölantide</label></div>
+    <label><span class="row">Soldan sağa <output id="mesafe"></output></span>
+      <input id="konum" type="range" min="-65" max="65" value="-8" step="1"></label>`;
+  el('sag').append(trafik);
+  const arac = el('arac');
+  function yaklastir() {
+    const x = Number(el('konum').value), d = Math.hypot(3, x);
+    el('mesafe').value = Math.round(d) + ' m · ' + (d >= 60 ? 'sessiz' : x < 0 ? 'sol' : x > 0 ? 'sağ' : 'orta');
+    const cal = acik(arac);
+    arac.textContent = cal ? 'Aracı sustur' : 'Aracı dinle';
+    ses.trafik(cal ? [{ no: 1, d, yan: x/d, v: el('park').checked ? 0 : 11 }] : []);
+  }
+  arac.onclick = () => baslat(arac, () => {
+    arac.setAttribute('aria-pressed', String(!acik(arac)));
+    yaklastir();
+  });
+  el('konum').oninput = el('park').oninput = yaklastir;
+  el('ic').oninput = () => { ayarla(); yaklastir(); };
+  yaklastir();
+  el('dur').onclick = () => {
+    nesil++;
+    for (const b of document.querySelectorAll('[aria-pressed]')) b.setAttribute('aria-pressed', 'false');
+    ayarla();
+    yaklastir();
+    ses.dinlemeyiBitir();
+    durum.textContent = 'Durduruldu';
+  };
+</script>
+</body>
+</html>
