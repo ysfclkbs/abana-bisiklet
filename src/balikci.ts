@@ -42,7 +42,7 @@ export function balik(): Vitrin {
   t.oda(11.3, 14.4, 3.4, '#dfe5e4', '#9aa3a4'); i.push(kt(11.6, 14.1, 1.1, 1.9, -3.38, -3.34, '#a9cfe0'), kt(13.3, 14.3, 0, .9, -3.2, -2.6, '#c8ccce'));
   t.levha(5, 11.24, 14.58, 2.13, 2.75, .304, balikTabela(false), 280); t.levha(6, 11.1, 14.54, 1.7, 1.87, .93, duz('#6b2430', '#f1e4dc', .86), 200);
   resim(t, 14.5, 15.06, .02, 2.0, .042, 140, 495, c => { const g = c.createLinearGradient(0, 0, 0, 495); g.addColorStop(0, '#bfe0ea'); g.addColorStop(1, '#e4f1f4'); c.fillStyle = g; c.fillRect(0, 0, 140, 495); for (let k = 0; k < 9; k++) balikCiz(c, 70, 36 + k * 53, 104 + (k * 37) % 22, DENIZ[k % 5], (k % 3 - 1) * .06); });
-  for (const x of [1.6, 4.7]) esyaKoy(t, 'dk_duba', x, 2.35); esyaKoy(t, 'dk_parkyasak', 14.7, 1.75);
+  for (const x of [1.6, 4.7]) esyaKoy(t, 'dk_duba', x, 2.35); esyaKoy(t, 'dk_parkyasak', 14.75, .72);
   return { ...t.bitir(), kutular: [[11.4, 14.35, 0, .4, .6]], x0: 0, x1: OZEL.balik.boy, sag: null, derin: y => Math.max(.9, Math.min(3, y - .1)), yuk: YUK, yaya: 1.5 };
 }
 

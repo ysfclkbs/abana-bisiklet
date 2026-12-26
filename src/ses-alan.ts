@@ -6,7 +6,7 @@ type Cizgi = { addLine(p: number[], ref?: any, kapali?: boolean): void; near(x: 
 type Veri = { coast: number[]; harbor: number[]; river: number[][]; pois: (Nokta & { n: string })[] };
 export const tut = (a: number, min = 0, max = 1) => Math.max(min, Math.min(max,a));
 export function model(o?: { kapi?: unknown; ad?: string }): Model {
-  const a = o?.ad === 'minibus' ? 'doblo' : o?.ad; // minibüs, hafif ticarinin seslerini kullanır
+  const a = o?.ad === 'minibus' || o?.ad === 'kamyonet' ? 'doblo' : o?.ad; // minibüs ve kamyonet, hafif ticarinin seslerini kullanır
   return a === 'golf' || a === 'clio' || a === 'doblo' ? a : 'toros';
 }
 export function zemin(yol?: {k?: string} | null, kenar = Infinity): Zemin {

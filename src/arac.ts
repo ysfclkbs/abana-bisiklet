@@ -18,8 +18,8 @@ export const kapiYeri = (o: Olcu, k: number) => { const [a, b] = o.kapi[k >> 1].
 export const gozYeri = (o: Olcu, k: number): [number, number, number] => [GOZ[k][0], GOZ[k][1] + o.dy, GOZ[k][2] + kayma(o, k)];
 export const BINME = 3.1, INME = 2.7; // saniye
 const GERI = 5, VITES = [8, 14, 21, 32];
-/** Azami hız (km/sa) ve tam gazda kalkış ivmesi (m/sn²): Toros ve minibüs 140, öbürleri 160; Golf ve Clio çevik, hafif ticari ikisinin arası, minibüs ağır */
-const GUC: Record<string, { azami: number; ivme: number }> = { golf: { azami: 160, ivme: 6 }, clio: { azami: 160, ivme: 5.8 }, doblo: { azami: 160, ivme: 4.7 }, minibus: { azami: 140, ivme: 4.2 }, toros: { azami: 140, ivme: 3.9 } };
+/** Azami hız (km/sa) ve tam gazda kalkış ivmesi (m/sn²): Toros, minibüs ve kamyonet 140, öbürleri 160; Golf ve Clio çevik, hafif ticari ikisinin arası, kamyonet ve minibüs daha ağır */
+const GUC: Record<string, { azami: number; ivme: number }> = { golf: { azami: 160, ivme: 6 }, clio: { azami: 160, ivme: 5.8 }, doblo: { azami: 160, ivme: 4.7 }, minibus: { azami: 140, ivme: 4.2 }, kamyonet: { azami: 140, ivme: 4.4 }, toros: { azami: 140, ivme: 3.9 } };
 /** en hızlı aracın azami hızı, m/sn; ağdan gelen hız bununla sınırlanır */
 export const EN_HIZLI = Math.max(...Object.values(GUC).map(g => g.azami)) / 3.6;
 const gucu = (o: Olcu) => { const g = GUC[(o as { ad?: string }).ad || 'toros'] || GUC.toros; return { azami: g.azami / 3.6, ivme: g.ivme }; };

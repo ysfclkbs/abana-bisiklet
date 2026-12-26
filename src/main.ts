@@ -20,6 +20,10 @@ import { parcaYukle, parcaAyrinti } from './parca';
 import { OTO } from './oto-tur';
 import { cubukKur } from './cubuk';
 import { buildMeydancik } from './meydancik';
+import { kavsakla } from './kavsak';
+import { buildCam, camYukle } from './cam';
+import { buildApt, aptYukle } from './apt'; import { aptZemin } from './apt-yer';
+import { buildBenzin } from './benzin';
 import { Arayuz, drawMap } from './arayuz';
 import { Ses, model as sesModeli, zemin as sesZemini } from './ses';
 import { SegIndex } from './geo';
@@ -82,15 +86,15 @@ async function kur() {
   // gölge türü ve doku süzmesi gölgelendiricilerin içine yazılır: sonradan değişip hepsi yeniden derlenmesin diye baştan bilinir
   { const k = KAL[oto && !tah.guclu ? Math.min(q, 1) as Duzey : q]; ren.shadowMap.type = k.gt; setAniso(Math.min(k.ani, ren.capabilities.getMaxAnisotropy())); } saatSec('Öğle');
   // dosyaların hepsi baştan, aynı anda iner; aşağıdaki aşamalar yalnız kendi gereğini bekler
-  const iner = <X>(p: Promise<X>) => { p.catch(() => 0); return p; }, I = { yol: iner(yolYukle()), bina: iner(Promise.all([cepheYukle(), parcaYukle('yapi')])), agac: iner(Promise.all([agacYukle(), citYukle(), parcaYukle('doga')])), esya: iner(Promise.all([torosYukle(), kalabalikYukle(), parcaYukle('esya', 'tekne', 'meydan', 'guvercin', 'dukkan', 'cadde', 'merkez', 'sokak', 'dizi', 'karsisira', 'arkasira', 'giris', 'sigara', 'oto_golf', 'oto_clio', 'oto_doblo', 'oto_minibus', 'oto_ortak')])), bis: iner(bisikletYukle()), yazi: iner(Promise.race([Promise.all([document.fonts?.load?.('600 27px "Barlow Condensed"'), document.fonts?.load?.('700 27px "Barlow Condensed"')]).then(() => 0, () => 0), new Promise(r => setTimeout(r, 1200))])) };
+  const iner = <X>(p: Promise<X>) => { p.catch(() => 0); return p; }, I = { yol: iner(yolYukle()), bina: iner(Promise.all([cepheYukle(), parcaYukle('yapi')])), agac: iner(Promise.all([agacYukle(), citYukle(), parcaYukle('doga')])), esya: iner(Promise.all([torosYukle(), kalabalikYukle(), camYukle(), aptYukle(), parcaYukle('esya', 'tekne', 'meydan', 'guvercin', 'dukkan', 'cadde', 'merkez', 'sokak', 'dizi', 'karsisira', 'arkasira', 'camev', 'arsa', 'benzin', 'apt', 'giris', 'kavsak', 'sigara', 'oto_golf', 'oto_clio', 'oto_doblo', 'oto_minibus', 'oto_kamyonet', 'oto_ortak')])), bis: iner(bisikletYukle()), yazi: iner(Promise.race([Promise.all([document.fonts?.load?.('600 27px "Barlow Condensed"'), document.fonts?.load?.('700 27px "Barlow Condensed"')]).then(() => 0, () => 0), new Promise(r => setTimeout(r, 1200))])) };
   // kurulan parçanın gölgelendiricileri hemen derlenmeye başlar: sonraki aşama kurulurken ekran kartı sürücüsü arka planda çalışır
   const derle = (...o: T.Object3D[]) => { for (const a of o) ren.compile(a, cam, scene); };
-  await adim(4, 'Sokaklar yükleniyor'); const D = await loadData(p => { $('cubuk').firstChild.style.width = 4 + p * 26 + '%'; });
+  await adim(4, 'Sokaklar yükleniyor'); const D = await loadData(p => { $('cubuk').firstChild.style.width = 4 + p * 26 + '%'; }); aptZemin(D);
   await adim(34, 'Arazi kuruluyor'); const arazi = buildTerrain(scene, D), su = buildWater(scene, D, U); derle(arazi.grp, sky, su.sea, su.riv);
   await adim(48, 'Yollar döşeniyor'); await I.yol; const yollar = buildRoads(scene, D); derle(yollar.grp);
   await adim(60, 'Binalar örülüyor'); await I.bina; const bina = await buildBuildings(scene, D); cam.position.set(12, 5, 31); cam.updateMatrixWorld(); gorus.guncelle(cam); bina.yakin.uzaklik = KAL[q].ev; bina.yakin.update(12, 31); derle(bina.grp, bina.yakin.grp);
   await adim(72, 'Ağaçlar dikiliyor'); await I.agac; const agac = buildTrees(scene, D, ren, U), ot = buildGrass(scene, D, U); if (D.degisen) agac.maske(D.degisen.kutu, agacTest(D)); derle(agac.grp, ot.m);
-  await adim(86, 'Sahil hazırlanıyor'); await Promise.all([I.esya, I.yazi]); const meydan = buildMeydan(scene, D, U), esya = buildProps(scene, D, U, bina), citler = buildCitler(scene, D, { uSun: U.uSun, uDir: agac.light.uDir }), meydancik = buildMeydancik(scene, D, U); derle(meydan, esya.grp, esya.toros.kok, citler.grp, meydancik.grp);
+  await adim(86, 'Sahil hazırlanıyor'); await Promise.all([I.esya, I.yazi]); const meydan = buildMeydan(scene, D, U), esya = buildProps(scene, D, U, bina), citler = buildCitler(scene, D, { uSun: U.uSun, uDir: agac.light.uDir }), meydancik = kavsakla(buildMeydancik(scene, D, U), D); buildCam(meydancik, D, { uSun: U.uSun, uDir: agac.light.uDir }, U.uT); buildApt(meydancik, D); buildBenzin(meydancik, D); derle(meydan, esya.grp, esya.toros.kok, citler.grp, meydancik.grp);
   await I.bis;
   const bis = buildBike(scene), sur = new Ride(D, agac), yaya = new Yaya(D, agac), torosA = esya.arac, garaj = esya.garaj; torosA.agac = agac;
   // arac: içinde ya da kapısında olunan araba; yoksa Toros. toros: onun çizimi
@@ -159,7 +163,7 @@ async function kur() {
   // u: binme hareketinin yeni anı; kapı sesleri açılıp kapandığı anda çalar
   function kapiAn(u: number) { const o = ag; ag = clamp(u, 0, 1); arac.kapi[koltuk] = kapiAcik(ag); const gecti = (n: number) => (o < n) !== (ag < n); if (gecti(.1)) ses.kapiSes(ag > o, sesModeli(arac.o), koltuk >= 2); if (gecti(.915)) ses.kapiSes(ag < o, sesModeli(arac.o), koltuk >= 2); }
   // boş koltuk: direksiyon boşsa orası, doluysa en yakın yolcu kapısı; -1: araba dolu
-  function koltukSec() { if (!cev.dolu(0)) return 0; const l = [1, 2, 3].filter(k => !cev.dolu(k)); if (!l.length) return -1; const u = (k: number) => { const q = arac.kapida(k); return Math.hypot(q.x - yaya.x, q.z - yaya.z) + (arac.kapiBos(k) ? 0 : 99); }; return l.reduce((a, b) => u(b) < u(a) ? b : a); }
+  function koltukSec() { if (!cev.dolu(0)) return 0; const l = [1, 2, 3].filter(k => k < (arac.o.yer ?? 4) && !cev.dolu(k)); if (!l.length) return -1; const u = (k: number) => { const q = arac.kapida(k); return Math.hypot(q.x - yaya.x, q.z - yaya.z) + (arac.kapiBos(k) ? 0 : 99); }; return l.reduce((a, b) => u(b) < u(a) ? b : a); }
   const gidiyor = () => Math.abs(arac.v) > .4;
   // zil ve korna: çevredeki oyuncular da duyar
   const cal = () => { if (!arabada() && hal !== 'bin') return; /* zil bisikletin üstündeyken çalar */ arabada() ? ses.korna(undefined, sesModeli(arac.o)) : ses.zil(); if (zilT <= -.25) zilT = .35; };
@@ -172,7 +176,7 @@ async function kur() {
   const emojiTus = (n: number) => { if (acik() || duz.acik || arabada() || emoBek > 0) return; cev.emoji(n); emoN = n; emoBek = 1.2; };
   const fTus = () => {
     if (acik() || duz.acik) return; if (hal === 'bin' || hal === 'toros') { inecek = !inecek; if (inecek && koltuk && gidiyor()) ui.toast(ADI() + ' durunca ineceksin', '', 2000); return; }
-    if (hal === 'tgit') { hal = 'yaya'; return; } if (hal === 'yaya' && torosYakin()) { const k = koltukSec(); if (k < 0) ui.toast(ADI() + ' dolu', 'Dört koltukta da biri var.', 2400); else if (k && gidiyor()) ui.toast(ADI() + ' gidiyor', 'Durunca yanına gelip binebilirsin.', 2400); else { koltuk = k; void ses.hazirla(sesModeli(arac.o)); hal = 'tgit'; yakT = 0; } return; }
+    if (hal === 'tgit') { hal = 'yaya'; return; } if (hal === 'yaya' && torosYakin()) { const k = koltukSec(); if (k < 0) ui.toast(ADI() + ' dolu', (arac.o.yer ? 'İki' : 'Dört') + ' koltukta da biri var.', 2400); else if (k && gidiyor()) ui.toast(ADI() + ' gidiyor', 'Durunca yanına gelip binebilirsin.', 2400); else { koltuk = k; void ses.hazirla(sesModeli(arac.o)); hal = 'tgit'; yakT = 0; } return; }
     if (hal === 'ogit') { hal = 'yaya'; return; } if (hal === 'otur') { if (ou >= 1) { kalkiyor = true; if (sg >= 0 && sg < ATMA) atilacak = true; } return; }
     if (hal === 'yaya' && oturakYakin() >= 0) { sira = oturakYakin(); hal = 'ogit'; yakT = 0; return; }
     if (hal === 'yaya') { const u = uzaklik(); if (u < BIN_UZAK) { hal = 'yak'; yakT = 0; } else ui.toast('Bisikletin ' + Math.round(u) + ' m uzakta', 'Haritada kırmızı bisiklet simgesiyle görünüyor. R ile bisikletinle birlikte yola dönebilirsin.', 3200); } else if (hal === 'yak') hal = 'yaya';
@@ -284,7 +288,7 @@ async function kur() {
     let ev: any = {}; const o = kisiYer(); if (hal === 'yaya') aracSec(garaj.enYakin(yaya.x, yaya.z, TOROS_UZAK, arac) || torosA); else if (hal === 'bin' || hal === 'otur') aracSec(torosA); // yanında durduğu araba
     if (!surucu() && arac.var && !arac.uzakta) arac.dinlen(dt); garaj.adim(dt, arac, a => cev.tutulan(a), [o, ...cev.noktalar], no => cev.ortak(no));
     // aynı koltuğa aynı anda iki kişi bindiyse biri çekilir: yolcu boş koltuğa geçer, yoksa ya da direksiyondaysa kapının yanında kalır
-    if (hal === 'tbin' || hal === 'toros' && koltuk) { const b = cev.onceki(koltuk); if (b) { arac.kapi[koltuk] = 0; const k = koltuk ? [1, 2, 3].find(n => !cev.dolu(n)) : null; if (k) koltuk = k; else { const q = arac.kapida(koltuk); yaya.koy(q.x, q.z, arac.h); hal = 'yaya'; ag = 0; ui.toast('Koltuk kapıldı', b.ad + ' senden önce bindi.', 2400); } } }
+    if (hal === 'tbin' || hal === 'toros' && koltuk) { const b = cev.onceki(koltuk); if (b) { arac.kapi[koltuk] = 0; const k = koltuk ? [1, 2, 3].find(n => n < (arac.o.yer ?? 4) && !cev.dolu(n)) : null; if (k) koltuk = k; else { const q = arac.kapida(koltuk); yaya.koy(q.x, q.z, arac.h); hal = 'yaya'; ag = 0; ui.toast('Koltuk kapıldı', b.ad + ' senden önce bindi.', 2400); } } }
     if (hal === 'bin') {
       // hızlıyken F'ye basılırsa önce frenle durur; pedala basmak vazgeçirir
       if (inecek) { if (K.git && Math.abs(sur.v) > .6 && inp.go && !onceGit) inecek = false; else { inp.go = inp.back = inp.sprint = 0; inp.brake = 1; } } onceGit = !!K.git;

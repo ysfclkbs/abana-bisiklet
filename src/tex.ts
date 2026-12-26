@@ -76,4 +76,6 @@ export function leafTexture(kind) {
   }), { rep: false });
 }
 /** Kilit taşı döşeme: renk karışımı, sıradaki taş sayısı, derz rengi, tohum */
+/** Fotoğraflardaki açık gri kilit taşı kaldırım */
+let acikT: T.Texture | null = null; export const acikTas = () => acikT ||= kilitTasi([[178, 173, 166], [166, 162, 156], [186, 180, 172]], 8, '#87827b', 4);
 export const kilitTasi = (renk: number[][], N: number, derz: string, s: number) => tex(canvas(512, 512, c => { const r = rng(s), w = 512 / N, h = w / 2; c.fillStyle = derz; c.fillRect(0, 0, 512, 512); for (let y = 0; y < N * 2; y++) for (let x = -1; x < N; x++) { const q = renk[Math.floor(r() * renk.length)], k = .86 + r() * .24, X = x * w + (y % 2 ? w / 2 : 0); c.fillStyle = `rgb(${q.map(v => Math.round(v * k)).join()})`; c.fillRect(X + 1.5, y * h + 1.5, w - 3, h - 3); if (X + w > 512) c.fillRect(X - 512 + 1.5, y * h + 1.5, w - 3, h - 3); } }));

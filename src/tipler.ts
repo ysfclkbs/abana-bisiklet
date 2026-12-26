@@ -1,7 +1,7 @@
 // Oyunun ortak veri tipleri
 import type { Grid, SegIndex, PolyIndex } from './geo'; import type { Yuzey } from './zemin';
 export type Cizgi = number[]; // düz dizi: [x0, z0, x1, z1, ...] metre
-export interface Bina { key?: string; p: Cizgi; lo: number; b: number; f: number; k: string; a: number; s: number; n?: string; d?: number; c?: string; m?: string; h?: number; top?: number; taban?: number; ry?: number; ds?: Record<string, DukkanKaydi>; oz?: number; ct?: number; zy?: number; ak?: AltKat; dv?: Record<string, AltKat>; }
+export interface Bina { key?: string; p: Cizgi; lo: number; b: number; f: number; k: string; a: number; s: number; n?: string; d?: number; c?: string; m?: string; h?: number; top?: number; taban?: number; /** önündeki zemin indirilmeden önceki taban */ sabitT?: number; ry?: number; ds?: Record<string, DukkanKaydi>; oz?: number; ct?: number; zy?: number; ak?: AltKat; dv?: Record<string, AltKat>; }
 export type AltKat = 'pencere' | 'kapi' | 'dukkan' | 'tas' | 'duz'; // en alt katın görünümü
 export type CitTur = 'ahsap' | 'demir' | 'tel' | 'duvar' | 'cali';
 export interface CitKaydi { kp: Cizgi; t: CitTur; h?: number; r?: string; }

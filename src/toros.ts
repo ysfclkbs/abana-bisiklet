@@ -12,7 +12,7 @@ const AKS = 1.22, IZ = .675, EN = .84, ONU = 2.12, ARKASI = -2.36, TEKER = .287;
 /** Bir arabanın kapısı (sol yan): menteşesi x, z; r, y: dış kolun menteşeye uzaklığı ve yüksekliği; dis: binecek kişinin durduğu yerin Toros'takine göre kayması [yana, ileri]; kay: açılınca bu kadar geriye kayan sürgülü kapı */
 export interface KapiOlcu { x: number; z: number; r: number; y: number; dis: [number, number]; kay?: number; }
 /** Binilen arabanın ölçüleri. dy, dz: sürücü köşesinin, dzr: arka sıranın Toros'unkine göre kayması */
-export interface Olcu { aks: number; iz: number; R: number; en: number; onu: number; arkasi: number; dy: number; dz: number; dzr: number; kapi: [KapiOlcu, KapiOlcu]; far?: [number, number, number]; stop?: [number, number, number]; /** yüksek aracın boyu; yazılmazsa 1.45 */ boy?: number; }
+export interface Olcu { aks: number; iz: number; R: number; en: number; onu: number; arkasi: number; dy: number; dz: number; dzr: number; kapi: [KapiOlcu, KapiOlcu]; far?: [number, number, number]; stop?: [number, number, number]; /** yüksek aracın boyu; yazılmazsa 1.45 */ boy?: number; /** koltuk sayısı; yazılmazsa 4 */ yer?: number; }
 export const TOROS: Olcu = { aks: AKS, iz: IZ, R: TEKER, en: EN, onu: ONU, arkasi: ARKASI, dy: 0, dz: 0, dzr: 0, kapi: [{ x: .808, z: .785, r: .82, y: .8, dis: [0, 0] }, { x: .808, z: -.145, r: .73, y: .8, dis: [0, 0] }] };
 const UZAK = 45;
 /** Direksiyonun tam dönüşü: teker açısının katı */

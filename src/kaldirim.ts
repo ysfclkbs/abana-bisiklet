@@ -2,7 +2,8 @@
 // Kavşakta karşılıklı uçlar yuvarlak köşeyle birleşir; birleşecek ucu olmayan kaldırım rampayla yola iner.
 import type { Dunya, Yol } from './tipler';
 import { Geo, SegIndex, PolyIndex, clamp, lerp } from './geo';
-import { meydancikta } from './meydancik-yer';
+import { sariKaldirim } from './giris-yer';
+import { dosenmis as meydancikta } from './kavsak-yer';
 // uç, döşenmiş bir alana dayanıyorsa rampa konmaz: ikisi aynı yükseklikte birleşir
 /** Kesit: x,z bordürün yola bakan alt kenarı, nx,nz yoldan dışarı, y yol kenarı, yo dış kenar yüksekliği, s yol boyunca metre, w genişlik, h 0-1 yükseklik payı */
 interface Kesit { x: number; z: number; nx: number; nz: number; y: number; yo: number; s: number; w: number; h: number; }
@@ -71,6 +72,10 @@ export class Kaldirim {
     const e = { l, r, sd, bag: [false, false] as [boolean, boolean] }; this.hat.push(e);
     for (const bas of [true, false]) { const k = bas ? l[0] : l[l.length - 1], o = bas ? l[1] : l[l.length - 2], L = Math.hypot(k.x - o.x, k.z - o.z) || 1, tx = (k.x - o.x) / L, tz = (k.z - o.z) / L; this.uc.push({ k, tx, tz, yon: Math.sign(tx * k.nz - tz * k.nx), r, hat: l, bas }); }
   }
+  /** Yol kenarını değil dükkân duvarını izleyen kaldırım (giris-yer.ts); uçları bagla ile yol boyundakilere eklenir */
+  serit(l: { x: number; z: number; nx: number; nz: number; w: number }[], off: number) {
+    const m = l[l.length >> 1], q = this.D.roadIdx.near(m.x, m.z, 20, a => a.r.k === 'asphalt') || this.D.roadIdx.near(m.x, m.z, 20, a => a.r.w > 2); if (!q) return; let s = 0; const k = l.map((a, i): Kesit => { if (i) s += Math.hypot(a.x - l[i - 1].x, a.z - l[i - 1].z); const y = this.D.G.at(a.x, a.z) + off; return { ...a, y, yo: this.dis(a.x, a.z, a.nx, a.nz, a.w, y), s, h: 1 }; }); this.ekle(k, q.ref.r, 0);
+  }
   /** Uçları köşelerde birleştirir, kalan uçlara rampa koyar */
   bagla() {
     const { D, uc } = this, iz = new Map<string, number[]>(), C = 10; uc.forEach((u, i) => { const k = Math.floor(u.k.x / C) + ',' + Math.floor(u.k.z / C); let l = iz.get(k); if (!l) iz.set(k, l = []); l.push(i); }); const aday: [number, number, number][] = [];
@@ -102,10 +107,10 @@ export class Kaldirim {
   yerler(f: (x: number, y: number, z: number, nx: number, nz: number, yolW: number, r: Yol, no: number) => void) { let no = 0; for (const { l, r, sd } of this.hat) { if (!sd) continue; let son = l[0].s - 14 + (no * 7) % 11; for (const k of l) if (k.h === 1 && k.s - son > 27) { son = k.s; f(k.x, k.y, k.z, k.nx, k.nz, r.w, r, no++); } } }
   /** Bordür ve döşeme örgülerini kare kare biriktirir; yürüme yüksekliği için dizine yazar */
   kur(oluklu: (r: Yol) => boolean) {
-    const { D } = this, M = new Map<string, [Geo, Geo, Geo]>(); for (const { l, r } of this.hat) {
+    const { D } = this, M = new Map<string, [Geo, Geo, Geo]>(), sari = (r: Yol, x: number, z: number) => r.k === 'asphalt' && sariKaldirim(x, z) ? 's' : ''; for (const { l, r } of this.hat) {
       const ters = l.length > 1 && (l[1].x - l[0].x) * l[0].nz - (l[1].z - l[0].z) * l[0].nx > 0, su = oluklu(r); let pv: number[][] | null = null, pk = '';
       l.forEach((k, i) => {
-        const o = l[i + 1], ana = o ? Math.floor((k.x + o.x) / 2 / KARE) + ',' + Math.floor((k.z + o.z) / 2 / KARE) : pk; if (o) D.kaldirim!.add(k.x + k.nx * k.w / 2, k.z + k.nz * k.w / 2, o.x + o.nx * o.w / 2, o.z + o.nz * o.w / 2, { a: k, b: o });
+        const o = l[i + 1], ana = o ? Math.floor((k.x + o.x) / 2 / KARE) + ',' + Math.floor((k.z + o.z) / 2 / KARE) + sari(r, (k.x + o.x) / 2, (k.z + o.z) / 2) : pk; if (o) D.kaldirim!.add(k.x + k.nx * k.w / 2, k.z + k.nz * k.w / 2, o.x + o.nx * o.w / 2, o.z + o.nz * o.w / 2, { a: k, b: o });
         const yaz = (ad: string) => {
           let g = M.get(ad); if (!g) M.set(ad, g = [new Geo, new Geo, new Geo]); const [bo, ta, ol] = g, h = .012 + (H - .012) * k.h, yo = lerp(Math.max(k.y + .03, Math.min(k.yo, D.G.at(k.x + k.nx * k.w, k.z + k.nz * k.w) + .1)), k.yo, k.h), u = k.s / 2, { nx, nz } = k;
           const P = (g: Geo, o: number, y: number, a: number, b: number, U: number, V: number, c: number) => g.v(k.x + nx * o, y, k.z + nz * o, -nx * a, b, -nz * a, U, V, c), T0 = k.y + h, ic = .16, dk = k.w - .09, sr = Math.max(3, Math.round((dk - ic) / .2)) / 10, ey = (o: number) => lerp(T0, yo, (o - ic) / (k.w - ic)), yy = Math.hypot(yo - T0, k.w) || 1, eg = (yo - T0) / yy;

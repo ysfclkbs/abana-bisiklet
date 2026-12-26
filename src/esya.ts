@@ -1,7 +1,8 @@
 // Sokak donanımı, araçlar, tekneler, insanlar, martılar
 import type { Dunya } from './tipler';
 import * as T from 'three';
-import { oturaklar } from './oturma'; import { girisParklari } from './giris-yer';
+import { kavsakta } from './kavsak-yer';
+import { oturaklar } from './oturma'; import { girisParklari } from './giris-yer'; import { benzinde, benzinParklari } from './benzin-yer'; import { agzinda, camParklari } from './cam-yer'; import { aptParklari } from './apt-yer';
 import { Geo } from './dunya';
 import { rng, lerp, clamp, smooth } from './geo';
 import { canvas, tex, woodTexture } from './tex';
@@ -45,13 +46,13 @@ export function buildProps(scene, D: Dunya, U, bld) {
     return { bas() { ny = nu = 0; }, koy(i: number, M: T.Matrix4, px: number, pz: number) { const e = M.elements, k = Math.hypot(e[12] - px, e[14] - pz) < R, m = k ? y : u, j = k ? ny++ : nu++; m.setMatrixAt(j, M); m.setColorAt(j, renk[i]); return k; }, son() { y.count = ny; u.count = nu; for (const m of [y, u]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true; } } };
   };
   // lambalar
-  const lambalar = () => dizi(hedef, 'lamba', D.lamps.filter(l => !onunde(bolge, l[0], l[1], .5)).map(l => at(l[0], G.at(l[0], l[1]), l[1], 0, l[2], 0)), { R: 40, golgeUzak: 200 });
+  const lambalar = () => dizi(hedef, 'lamba', D.lamps.filter(l => !onunde(bolge, l[0], l[1], .5) && !benzinde(D, l[0], l[1]) && !kavsakta(D, l[0], l[1])).map(l => at(l[0], G.at(l[0], l[1]), l[1], 0, l[2], 0)), { R: 40, golgeUzak: 200 });
   // park etmiş araçlar
   // park arabasının tekerleri gövdeye bağlıdır: biri basamağın üstünde kalıyorsa araba yana kaydırılıp düz bastığı yere alınır
   const parkZemin = (c: number[], tur: number) => { const o = OTO[tur]; return dortZemin(D, c[0], c[1], c[2], o.iz, o.aks, -o.aks, o.R); }, burul = (g: DortTeker) => Math.abs(g.t[0] - g.t[1] - g.t[2] + g.t[3]) / 4;
   const duzBas = (c: number[], tur: number) => { let en = c, p = 1e9; for (const s of [0, .15, -.15, .3, -.3, .45, -.45, .6, -.6, .8, -.8, 1, -1]) { const q = [c[0] + Math.cos(c[2]) * s, c[1] - Math.sin(c[2]) * s, ...c.slice(2)]; if (s && (D.bIdx.at(q[0], q[1]) || D.bSeg.near(q[0], q[1], 1))) continue; const g = parkZemin(q, tur), u = burul(g) + Math.max(0, g.kenar - .025) + Math.max(0, Math.abs(g.roll) - .06) * .4 + Math.abs(s) * .008; if (u < p) { p = u; en = q; } if (!s && u < .012) break; } return en; };
   const boya = OTO.map(o => o.renk.map(c => new T.Color(c))), renkSec = (tur: number, k: number) => boya[tur][k % boya[tur].length];
-  const araclar = () => { const sira = new Map(D.cars.map((c, i) => [c, i + 1])), turu = (c: number[], i: number) => c[4] === 2 ? 3 : (c[4] === undefined ? i % 4 === 0 : !!c[4]) ? 2 : c[5] !== undefined ? 0 : (c[3] * 2 + i) % 5 < 2 ? 1 : 0, ham = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)).concat(bolge.flatMap(b => b.park), girisParklari(D)), cars = ham.map((c, i) => duzBas(c, turu(c, i))); let ek = 600;
+  const araclar = () => { const sira = new Map(D.cars.map((c, i) => [c, i + 1])), turu = (c: number[], i: number) => c[4] === 3 ? 4 : c[4] === 2 ? 3 : (c[4] === undefined ? i % 4 === 0 : !!c[4]) ? 2 : c[5] !== undefined ? 0 : (c[3] * 2 + i) % 5 < 2 ? 1 : 0, ham = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && !agzinda(D, c[0], c[1]) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)).concat(bolge.flatMap(b => b.park), girisParklari(D), camParklari(D), benzinParklari(D), aptParklari(D)), cars = ham.map((c, i) => duzBas(c, turu(c, i))); let ek = 600;
   // sürücü kapısı duvara dayanmışsa ve öbür yan açıksa araba ters yöne bakar: hepsine binilebilsin
   const acik = (c: number[], y: number) => [[1.25, .5], [1.6, .2], [1.27, -.4]].every(([a, b]) => { const s = Math.sin(c[2]), k = Math.cos(c[2]), x = c[0] + k * a * y + s * b * y, z = c[1] - s * a * y + k * b * y; return !D.bIdx.at(x, z) && !D.bSeg.near(x, z, .2, (r: any) => (r?.top ?? 99) > D.surface(c[0], c[1]) + .3); }); for (const c of cars) if (!acik(c, 1) && acik(c, -1)) c[2] += Math.PI;
   garaj.kur(cars.map((c, i) => { const tur = turu(ham[i], i); return { no: sira.get(ham[i]) ?? ek++, tur, renk: c[5] !== undefined && tur !== 1 ? new T.Color(c[5]) : renkSec(tur, c[3] + i * 3), x: c[0], z: c[1], h: c[2], tek: i * .7, steer: ((i * 37) % 11 - 5) * .03 }; }).filter(p => !D.bIdx.at(p.x, p.z))); };
@@ -86,7 +87,7 @@ export function buildProps(scene, D: Dunya, U, bld) {
   const toros = torosKur(scene), arac = new Arac(D, toros);
   let gx = 1e9, gz = 1e9, isikNo = 0;
   // gece yanan durağan ışıklar: sokak lambalarının başları ve dükkân önleri. [yer, güç, erişim, parıltı]
-  const LAMBA: Record<string, [number, number, number, number, number, number][]> = { lamba: [[1.62, 7.02, 0, 2.5, 25, .95]], kurelamba: [[0, 3.62, 0, 1.7, 13, .95]], koylamba: [[0, 4.4, 0, 1.9, 15, .85]], uclamba: [[0, 8.5, 0, 2.8, 30, 0], ...[0, 1, 2].map(i => [Math.sin(i * 2.0944) * 1.45, 8.6, Math.cos(i * 2.0944) * 1.45, 0, 0, .75] as [number, number, number, number, number, number])] };
+  const LAMBA: Record<string, [number, number, number, number, number, number][]> = { kv_dortlu: [[0, 11, 0, 4.2, 36, 0], ...[1, 3, 5, 7].map(i => [Math.sin(i * Math.PI / 4) * 2.4, 11.4, Math.cos(i * Math.PI / 4) * 2.4, 0, 0, .8] as [number, number, number, number, number, number])], kv_ciftli: [[1.66, 9, 0, 2.2, 25, .85], [-1.66, 9, 0, 2.2, 25, .85]], lamba: [[1.62, 7.02, 0, 2.5, 25, .95]], kurelamba: [[0, 3.62, 0, 1.7, 13, .95]], koylamba: [[0, 4.4, 0, 1.9, 15, .85]], bz_sundurma: [[-3.6, 4.4, 0, 3.2, 15, .5], [3.6, 4.4, 0, 3.2, 15, .5]], bz_market: [[0, 2.6, 1.2, 1.2, 8, 0]], bz_kule: [[0, 4, 1.6, 1.1, 7, 0]], uclamba: [[0, 8.5, 0, 2.8, 30, 0], ...[0, 1, 2].map(i => [Math.sin(i * 2.0944) * 1.45, 8.6, Math.cos(i * 2.0944) * 1.45, 0, 0, .75] as [number, number, number, number, number, number])] };
   const isiklar = (): Isik[] => {
     const l: Isik[] = [], v = new T.Vector3, var_ = new Set<string>(); for (const ad in LAMBA) for (const m of diziYerleri(ad)) for (const [x, y, z, g, R, p] of LAMBA[ad]) { v.set(x, y, z).applyMatrix4(m); l.push({ x: v.x, y: v.y, z: v.z, g, R, p, b: y }); }
     for (const s of bld.shops) { const k = s.x.toFixed(1) + ',' + s.z.toFixed(1); if (!s.genel && !s.oz || var_.has(k)) continue; var_.add(k); const n = Math.max(1, Math.round(s.L / 5)); for (let i = 0; i < n; i++) { const u = ((i + .5) / n - .5) * s.L; l.push({ x: s.x + s.dx * u + s.nx * 1.1, y: s.taban + 2.9, z: s.z + s.dz * u + s.nz * 1.1, g: 1.15, R: 8.5, p: 0, b: 2.9 }); } }
