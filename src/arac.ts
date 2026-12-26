@@ -17,7 +17,10 @@ const kayma = (o: Olcu, k: number) => k > 1 ? o.dzr : o.dz;
 export const kapiYeri = (o: Olcu, k: number) => { const [a, b] = o.kapi[k >> 1].dis; return { x: KAPI[k].x + (k % 2 ? -a : a), z: KAPI[k].z + kayma(o, k) + b }; };
 export const gozYeri = (o: Olcu, k: number): [number, number, number] => [GOZ[k][0], GOZ[k][1] + o.dy, GOZ[k][2] + kayma(o, k)];
 export const BINME = 3.1, INME = 2.7; // saniye
-const SEHIR = 14, HIZLI = 25, GERI = 5, VITES = [8, 14, 21, 32];
+const GERI = 5, VITES = [8, 14, 21, 32];
+/** Azami hız (km/sa) ve tam gazda kalkış ivmesi (m/sn²): Toros 140, öbürleri 160; Golf ve Clio çevik, hafif ticari ikisinin arası */
+const GUC: Record<string, { azami: number; ivme: number }> = { golf: { azami: 160, ivme: 6 }, clio: { azami: 160, ivme: 5.8 }, doblo: { azami: 160, ivme: 4.7 }, toros: { azami: 140, ivme: 3.9 } };
+const gucu = (o: Olcu) => { const g = GUC[(o as { ad?: string }).ad || 'toros'] || GUC.toros; return { azami: g.azami / 3.6, ivme: g.ivme }; };
 // çarpışma için arabayı örten daireler: [yan, boy, yarıçap]
 const daireler = ({ en, onu, arkasi }: Olcu) => { const r = en - .02; return [[0, onu - r, r], [0, .36, r], [0, -.6, r], [0, arkasi + r, r], [en - .25, onu - .25, .25], [.25 - en, onu - .25, .25], [en - .25, arkasi + .25, .25], [.25 - en, arkasi + .25, .25]]; };
 export interface Tekerlekli { x?: number; z?: number; fx?: number; fz?: number; }
@@ -92,15 +95,18 @@ export class Arac {
   /** Başka bir oyuncu sürerken: konum ağdan gelir */
   uzaktan(dt: number, x: number, z: number, h: number, v: number, steer: number) { const m = Math.hypot(x - this.x, z - this.z), v0 = this.v, h0 = this.h; if (m < 6) { this.teker += m * (v < 0 ? -1 : 1) / this.o.R; } this.oynadi = true; this.x = x; this.z = z; this.h = h; this.v = v; this.steer = steer; const d = Math.max(dt, 1e-3); this.frende = v0 - v > dt * 3 && v > .5; if (dt > 0) this.yay(Math.min(dt, .03), clamp((v - v0) / d, -9, 5), clamp(v * fark(h, h0) / d, -7, 7)); this.dist += m < 6 ? m : 0; this.gaz = lerp(this.gaz, v - v0 > dt * .3 ? 1 : 0, 1 - Math.exp(-dt * 4)); this.disli(dt); }
   /** Vites ve devir (motor sesi ve vites kolu için) */
-  private disli(dt: number) { const n = this.v; this.vitT += dt; if (n > VITES[this.vites] * .9 && this.vites < 3) { this.vites++; this.vitT = 0; } else if (this.vites && n < VITES[this.vites - 1] * .6) { this.vites--; this.vitT = 0; } const dv = 850 + Math.abs(n) / VITES[this.vites] * 4300 * (n < 0 ? 1.4 : 1) + this.gaz * 350; this.devir = lerp(this.devir, this.vitT < .25 && this.gaz > .3 ? dv * .7 : dv, 1 - Math.exp(-dt * 9)); }
-  step(dt: number, inp: Girdi, bis: { x: number; z: number; h: number } | null) {
+  private disli(dt: number) { const n = this.v * 28 / gucu(this.o).azami; /* vitesler azami hıza göre açılır */ this.vitT += dt; if (n > VITES[this.vites] * .9 && this.vites < 3) { this.vites++; this.vitT = 0; } else if (this.vites && n < VITES[this.vites - 1] * .6) { this.vites--; this.vitT = 0; } const dv = 850 + Math.abs(n) / VITES[this.vites] * 4300 * (n < 0 ? 1.4 : 1) + this.gaz * 350; this.devir = lerp(this.devir, this.vitT < .25 && this.gaz > .3 ? dv * .7 : dv, 1 - Math.exp(-dt * 9)); }
+  step(dt: number, inp: Girdi, bis: { x: number; z: number; h: number } | null): any {
+    // hızlıyken adım ikiye bölünür: ince engelin içinden geçmez
+    if (dt > .01 && Math.abs(this.v) > 24) { const a = this.step(dt / 2, inp, bis), b = this.step(dt / 2, inp, bis); return { ...a, ...b, ...(a.hit || b.hit ? { hit: Math.max(a.hit || 0, b.hit || 0) } : {}) }; }
     const D = this.D, { aks: AKS, onu: ONU, arkasi: ARKASI } = this.o, DINGIL = 2 * AKS, ev: any = {}; this.oynadi = true; D.surface(this.x, this.z); const yol = this.onRoad = D.onRoad, dirt = !!yol && yol.k === 'dirt'; this.near = D.lastRoad;
-    const v0 = this.v, git = clamp(inp.git, 0, 1), fr = clamp(inp.fren, 0, 1), top = (inp.hizli ? HIZLI : SEHIR) * (yol ? dirt ? .7 : 1 : .5); let v = this.v, frende = false;
+    const v0 = this.v, git = clamp(inp.git, 0, 1), fr = clamp(inp.fren, 0, 1), { azami, ivme } = gucu(this.o), top = yol ? dirt ? Math.min(azami * .7, 21) : azami : Math.min(azami * .5, 14); let v = this.v, frende = false;
     // gaz, fren, geri vites
-    if (git && v > -.15) v += 4.3 * git * clamp((top - v) / (top * .55), 0, 1) * dt; else if (git) { v = Math.min(0, v + 8 * dt); frende = true; }
+    // azami hıza yaklaştıkça çekiş azalır (hava direnci bunun içinde); hızlan tuşu tam gazdır
+    const ceker = git > 0 && v > -.15 && v < top; if (ceker) v = Math.min(top, v + ivme * git * (inp.hizli ? 1 : .62) * (1 - (v / (top * 1.02)) ** 2) * dt); else if (git && v <= -.15) { v = Math.min(0, v + 8 * dt); frende = true; }
     if (fr) { if (v > .15) { v = Math.max(0, v - 8.5 * fr * dt); frende = true; } else if (!git) v = Math.max(-GERI, v - 2.6 * fr * dt); }
     if (inp.el) { v -= Math.sign(v) * Math.min(Math.abs(v), 6.5 * dt); frende = true; }
-    const s = Math.sign(v), bos = !git && !fr; v -= s * Math.min(Math.abs(v), ((bos ? .9 : .15) + .0016 * v * v + (yol ? dirt ? .4 : 0 : .8)) * dt); if (Math.abs(v) > .25 || git) v -= 9.81 * Math.sin(this.pitch) * (git ? .35 : .6) * dt; if (bos && Math.abs(v) < .25 || inp.el && Math.abs(v) < .1) v = 0; this.v = clamp(v, -GERI, HIZLI + 4);
+    const s = Math.sign(v), bos = !git && !fr; if (!ceker) v -= s * Math.min(Math.abs(v), ((bos ? .9 : .15) + .0016 * v * v + (yol ? dirt ? .4 : 0 : .8)) * dt); if (Math.abs(v) > .25 || git) v -= 9.81 * Math.sin(this.pitch) * (git ? .35 : .6) * dt; if (bos && Math.abs(v) < .25 || inp.el && Math.abs(v) < .1) v = 0; this.v = clamp(v, -GERI, azami);
     // direksiyon: hızlandıkça daralır (yanal ivme sınırı)
     const a = Math.abs(this.v), en = Math.min(.6, Math.atan(DINGIL * 7.2 / Math.max(1, a * a))), hedef = inp.steer * en; this.steer = lerp(this.steer, hedef, 1 - Math.exp(-dt * (Math.abs(hedef) < Math.abs(this.steer) ? 8 : 5.8)));
     // arka dingil gövde doğrultusunda gider; el freninde arka kayar

@@ -8,7 +8,9 @@ export type KareSes = {
 };
 // Yer her okumada dinleyiciye göre güncel uzaklığı (metre) ve yönü verir.
 export type Yer = () => { d: number; yan: number };
-type Yol = 'cevre' | 'arac' | 'oyuncu' | 'olay' | 'trafik';
+type Yol = 'cevre' | 'arac' | 'oyuncu' | 'olay' | 'trafik' | 'adim';
+/** Kullanıcı kararı: çevre (kuş, deniz, rüzgâr) ve adımlar geride kalır */
+const CEVRE = .5, ADIM = .3;
 type Dongu = { sure: number; devir?: number };
 const PAY = .25;
 const sinir = (x: number, alt = 0, ust = 1) => Math.max(alt, Math.min(ust, x));
@@ -143,7 +145,13 @@ export class Ses {
     this.disFiltre.Q.value=-.7;
     this.icGain=c.createGain();
     this.disFiltre.connect(this.icGain).connect(this.m);
-    this.yollar={cevre:c.createGain(),arac:c.createGain(),oyuncu:c.createGain(),olay:c.createGain(),trafik:c.createGain()};
+    this.yollar={cevre:c.createGain(),arac:c.createGain(),oyuncu:c.createGain(),olay:c.createGain(),trafik:c.createGain(),adim:c.createGain()};
+    this.yollar.cevre.gain.value=CEVRE;
+    this.yollar.adim.gain.value=ADIM;
+    // topuk vuruşunun sert tınısı yumuşar
+    const yumusak=c.createBiquadFilter();
+    yumusak.type='lowpass';yumusak.frequency.value=2200;yumusak.Q.value=-3;
+    this.yollar.adim.connect(yumusak).connect(this.dis);
     this.yollar.cevre.connect(this.dis);
     this.yollar.trafik.connect(this.dis);
     this.yollar.oyuncu.connect(this.dis);
@@ -407,8 +415,8 @@ export class Ses {
     const t = this.c.currentTime, g = this.yollar.cevre.gain;
     this.kisikSon = Math.max(this.kisikSon, t + sure);
     g.cancelScheduledValues(t);
-    g.setTargetAtTime(.38, t, .018);
-    g.setTargetAtTime(1, this.kisikSon, .16);
+    g.setTargetAtTime(.38 * CEVRE, t, .018);
+    g.setTargetAtTime(CEVRE, this.kisikSon, .16);
   }
 
   private vur(ad: string, yol: Yol, yer?: Yer, yari = 0, son = 0, carpan = 1, oran = 1) {
@@ -453,10 +461,10 @@ export class Ses {
     const hiz=Math.abs(v);
     const ad='v2/adim/'+mat, kos=hiz>=2.5;
     if(mat!=='asfalt' && this.kayit.has(ad+'_1'))
-      this.cesit(ad,'oyuncu',undefined,0,0,kos?1.16:.85,kos?1.13:.97);
-    else this.cesit(kos?'adim/kos':'adim/yuru','oyuncu');
+      this.cesit(ad,'adim',undefined,0,0,kos?1:.85,kos?1.13:.97);
+    else this.cesit(kos?'adim/kos':'adim/yuru','adim',undefined,0,0,kos?.8:1);
   }
-  kanat(d: number) { this.cesit('cevre/guvercin', 'cevre', undefined, 0, 0, 1 / (1 + .06 * d)); }
+  kanat(d: number) { this.cesit('cevre/guvercin', 'cevre', undefined, 0, 0, .7 / (1 + .06 * d)); }
   mars(m:Model='toros') {
     this.aktifModel=m;
     void this.hazirla(m);
@@ -537,11 +545,11 @@ export class Ses {
     const gece=this.gece;
     const orman=b?.orman??0, pazar=b?.carsi??0;
     this.dongu('cevre/deniz','cevre',kiyi>.003?kiyi*.37:0,1,.44,14900,'cevre/deniz',b?.deniz??0);
-    this.dongu('cevre/kasaba_gunduz','cevre',gece?0:(1-kiyi)*(.17+.07*pazar)*(1-.87*orman),1,.72);
+    this.dongu('cevre/kasaba_gunduz','cevre',gece?0:(1-kiyi)*(.12+.05*pazar)*(1-.87*orman),1,.72);
     this.dongu('cevre/gece','cevre',gece?.047+(1-kiyi)*(.055+.035*orman):0,1,.75);
     if(this.martiT<=0){
       this.martiT=6+Math.random()*12;
-      if(!gece && kiyi>.22)this.cesit('cevre/marti','cevre',undefined,0,0,.45+.55*kiyi);
+      if(!gece && kiyi>.22)this.cesit('cevre/marti','cevre',undefined,0,0,.3+.4*kiyi);
     }
     if(!b)return;
     // Seyrek ve uzaktaki bir sokak sesi. Orman, kıyı ve çarşıda susar.
@@ -555,7 +563,7 @@ export class Ses {
     const liste:[string,number,number,number][]=[
       ['liman',b.iskele*.245,b.iskelePan*.72,10500],
       ['dere',b.akarsu*.255,b.suPan*.69,10600],
-      ['orman',orman*(gece?.044:.275),0,gece?1050:11200],
+      ['orman',orman*(gece?.044:.2),0,gece?1050:11200],
       ['pazar',pazar*(gece?.018:.141)*(1-.81*b.kahve),0,1550],
       ['kahve',b.kahve*(gece?.144:.264),b.kahvePan*.7,1440],
     ];
@@ -688,7 +696,7 @@ export class Ses {
     this.araba=false;this.rejim='yaya';this.alanlar.clear();this.sonZemin=undefined;
     if (this.c) {
       this.yollar.cevre.gain.cancelScheduledValues(this.c.currentTime);
-      this.yollar.cevre.gain.setValueAtTime(1, this.c.currentTime);
+      this.yollar.cevre.gain.setValueAtTime(CEVRE, this.c.currentTime);
     }
   }
 

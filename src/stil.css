@@ -95,7 +95,7 @@ label{display:block;font-weight:600}.onay{font-weight:400;display:flex;gap:10px;
 @media (pointer:fine){body:not(.tamvar) #hareket{bottom:36px;right:356px}}
 /* kısa pencerede yana açılır, Menü düğmesinin üstüne çıkmaz */
 @media (pointer:fine) and (max-height:700px){#hsec{right:52px;bottom:-24px}#sohbet:not(.kapali) #sliste{height:max(60px,calc(100vh - 500px))}}
-@media (pointer:coarse){#hareket,.tamvar #hareket{right:12px;bottom:256px;flex-direction:column}#hareket #bzil{display:inline-flex}#hareket kbd{display:none}#hsec{right:52px;bottom:auto;top:-124px}}
+@media (pointer:coarse){#hareket,.tamvar #hareket{right:12px;bottom:256px;flex-direction:column}#hareket #bzil{display:inline-flex}.yaya #hareket #bzil{display:none}#hareket kbd{display:none}#hsec{right:52px;bottom:auto;top:-124px}}
 @media (pointer:coarse) and (max-height:680px){#hsec{top:0}}
 @media (pointer:coarse) and (orientation:landscape) and (max-height:540px){#hareket,.tamvar #hareket{right:176px;bottom:122px;flex-direction:row-reverse}#hsec{grid-template-columns:repeat(6,40px);gap:6px;padding:6px;right:0;top:auto;bottom:50px}#hsec button:nth-child(4){grid-column-start:auto}#hareket #hsec button{width:40px;height:40px;font-size:25px}}
 @media (pointer:coarse) and (orientation:landscape) and (max-width:720px){#hareket,.tamvar #hareket{gap:4px;right:170px}#hsec{right:98px;bottom:0}}

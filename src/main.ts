@@ -162,7 +162,7 @@ async function kur() {
   function koltukSec() { if (!cev.dolu(0)) return 0; const l = [1, 2, 3].filter(k => !cev.dolu(k)); if (!l.length) return -1; const u = (k: number) => { const q = arac.kapida(k); return Math.hypot(q.x - yaya.x, q.z - yaya.z) + (arac.kapiBos(k) ? 0 : 99); }; return l.reduce((a, b) => u(b) < u(a) ? b : a); }
   const gidiyor = () => Math.abs(arac.v) > .4;
   // zil ve korna: çevredeki oyuncular da duyar
-  const cal = () => { arabada() ? ses.korna(undefined, sesModeli(arac.o)) : ses.zil(); if (zilT <= -.25) zilT = .35; };
+  const cal = () => { if (!arabada() && hal !== 'bin') return; /* zil bisikletin üstündeyken çalar */ arabada() ? ses.korna(undefined, sesModeli(arac.o)) : ses.zil(); if (zilT <= -.25) zilT = .35; };
   const jestTus = (n: number) => {
     if (acik() || duz.acik || jk || arabada()) return; if (hal === 'otur') { ui.toast('Önce ayağa kalk', '', 1800); return; }
     if (hal !== 'bin' && hal !== 'yaya') return; if (n === 2 && hal === 'bin' && Math.abs(sur.v) > .4) { ui.toast('Alkış için dur', 'İki elin gidonda.', 1800); return; }
