@@ -1,6 +1,7 @@
 // Kullanıcı düzenlemeleri: özgün harita verisinin üstüne uygulanan katman (veri/duzen.json).
 // { v:1, b:{ anahtar:{sil|p,f,k,d,c,n,h,ds,oz,ct,zy,ak,dv} }, y:{ anahtar:{sil|kp,n,w,c,t} }, c:{ anahtar:{kp,t,h,r} }, a:{ i_j: metre } }   "n…" ile başlayan anahtarlar yeni eklenenlerdir.
 import type { Bina, Dunya, Duzen, Yol, Cizgi } from './tipler';
+import { giriste } from './giris-yer';
 import { araziUygula, araziDuzlu, type Fark } from './arazi';
 import { SegIndex, PolyIndex, polyArea, clamp, rng } from './geo';
 export const bosDuzen = (): Duzen => ({ v: 1, b: {}, y: {}, c: {}, a: {} });
@@ -97,7 +98,7 @@ function cevre(D: Dunya) {
   D.signs = D.signs.map(s => { if (!yolda(s[0], s[1], .1)) return s; for (let R = .5; R < 13; R += .5) for (let i = 0; i < 24; i++) { const a = s[2] + i * Math.PI / 12, x = s[0] + Math.sin(a) * R, z = s[1] + Math.cos(a) * R; if (!yolda(x, z, .55) && !bi.at(x, z)) return [x, z, s[2], s[3]] as typeof s; } return s; });
 }
 // değişen yol ve binaların üstünde kalan ağaç mı
-export const agacTest = D => { const g = D.degisen; return (x, z) => { if (g.bi.at(x, z) || g.bs.near(x, z, 1.6)) return true; const q = g.yi.near(x, z, 12); return !!q && q.d < q.ref.w / 2 + 1.4; }; };
+export const agacTest = D => { const g = D.degisen; return (x, z) => { if (g.bi.at(x, z) || g.bs.near(x, z, 1.6) || giriste(D, x, z, true)) return true; const q = g.yi.near(x, z, 12); return !!q && q.d < q.ref.w / 2 + 1.4; }; };
 // Arama ızgaraları; meydan gibi sabit engeller korunur, sabitEkle ile geri konur
 export function indeks(D: Dunya) {
   D.sabit = D.bSeg ? D.bSeg.s.filter(s => s[4].solid && !s[4].arac) : [];

@@ -3,6 +3,7 @@
 import type { Dunya, Yol } from './tipler';
 import { Geo, SegIndex, PolyIndex, clamp, lerp } from './geo';
 import { meydancikta } from './meydancik-yer';
+// uç, döşenmiş bir alana dayanıyorsa rampa konmaz: ikisi aynı yükseklikte birleşir
 /** Kesit: x,z bordürün yola bakan alt kenarı, nx,nz yoldan dışarı, y yol kenarı, yo dış kenar yüksekliği, s yol boyunca metre, w genişlik, h 0-1 yükseklik payı */
 interface Kesit { x: number; z: number; nx: number; nz: number; y: number; yo: number; s: number; w: number; h: number; }
 interface Uc { k: Kesit; tx: number; tz: number; yon: number; r: Yol; hat: Kesit[]; bas: boolean; bagli?: boolean; }
@@ -92,7 +93,7 @@ export class Kaldirim {
     }
     for (const u of uc) { const e = this.hat.find(h => h.l === u.hat)!; if (u.bagli) e.bag[u.bas ? 0 : 1] = true; }
     for (const e of this.hat) for (const y of [0, 1]) if (!e.bag[y]) { // rampa
-      const l = e.l, son = y ? l.length - 1 : 0, ad = y ? -1 : 1, s0 = l[son].s; let i = son + ad; const pay = Math.min(RAMPA, Math.abs(l[l.length - 1].s - l[0].s) * .45); while (l[i + ad] && Math.abs(l[i].s - s0) < pay) { l[i].h = Math.min(l[i].h, Math.abs(l[i].s - s0) / pay); i += ad; }
+      const l = e.l, son = y ? l.length - 1 : 0, ad = y ? -1 : 1, s0 = l[son].s; { const k = l[son], o = l[son + ad], L = Math.hypot(k.x - o.x, k.z - o.z) || 1; if (meydancikta(D, k.x + k.nx * .75 + (k.x - o.x) / L * .9, k.z + k.nz * .75 + (k.z - o.z) / L * .9)) continue; } let i = son + ad; const pay = Math.min(RAMPA, Math.abs(l[l.length - 1].s - l[0].s) * .45); while (l[i + ad] && Math.abs(l[i].s - s0) < pay) { l[i].h = Math.min(l[i].h, Math.abs(l[i].s - s0) / pay); i += ad; }
       const A = l[i - ad], B = l[i], t = (pay - Math.abs(A.s - s0)) / (Math.abs(B.s - A.s) || 1); l[son].h = 0; if (t > .02 && t < .98) { const k = {} as any; for (const q in A) k[q] = lerp((A as any)[q], (B as any)[q], t); k.h = 1; l.splice(y ? i + 1 : i, 0, k); }
     }
     this.hat.push(...ek);

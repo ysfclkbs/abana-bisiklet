@@ -1,7 +1,7 @@
 // Sokak donanımı, araçlar, tekneler, insanlar, martılar
 import type { Dunya } from './tipler';
 import * as T from 'three';
-import { oturaklar } from './oturma';
+import { oturaklar } from './oturma'; import { girisParklari } from './giris-yer';
 import { Geo } from './dunya';
 import { rng, lerp, clamp, smooth } from './geo';
 import { canvas, tex, woodTexture } from './tex';
@@ -51,10 +51,10 @@ export function buildProps(scene, D: Dunya, U, bld) {
   const parkZemin = (c: number[], tur: number) => { const o = OTO[tur]; return dortZemin(D, c[0], c[1], c[2], o.iz, o.aks, -o.aks, o.R); }, burul = (g: DortTeker) => Math.abs(g.t[0] - g.t[1] - g.t[2] + g.t[3]) / 4;
   const duzBas = (c: number[], tur: number) => { let en = c, p = 1e9; for (const s of [0, .15, -.15, .3, -.3, .45, -.45, .6, -.6, .8, -.8, 1, -1]) { const q = [c[0] + Math.cos(c[2]) * s, c[1] - Math.sin(c[2]) * s, ...c.slice(2)]; if (s && (D.bIdx.at(q[0], q[1]) || D.bSeg.near(q[0], q[1], 1))) continue; const g = parkZemin(q, tur), u = burul(g) + Math.max(0, g.kenar - .025) + Math.max(0, Math.abs(g.roll) - .06) * .4 + Math.abs(s) * .008; if (u < p) { p = u; en = q; } if (!s && u < .012) break; } return en; };
   const boya = OTO.map(o => o.renk.map(c => new T.Color(c))), renkSec = (tur: number, k: number) => boya[tur][k % boya[tur].length];
-  const araclar = () => { const sira = new Map(D.cars.map((c, i) => [c, i + 1])), turu = (c: number[], i: number) => (c[4] === undefined ? i % 4 === 0 : !!c[4]) ? 2 : (c[3] * 2 + i) % 5 < 2 ? 1 : 0, ham = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)).concat(bolge.flatMap(b => b.park)), cars = ham.map((c, i) => duzBas(c, turu(c, i))); let ek = 600;
+  const araclar = () => { const sira = new Map(D.cars.map((c, i) => [c, i + 1])), turu = (c: number[], i: number) => c[4] === 2 ? 3 : (c[4] === undefined ? i % 4 === 0 : !!c[4]) ? 2 : c[5] !== undefined ? 0 : (c[3] * 2 + i) % 5 < 2 ? 1 : 0, ham = D.cars.filter(c => !onunde(bolge, c[0], c[1], 2.4) && [arac.yer, arac].every(q => !q || Math.hypot(c[0] - q.x, c[1] - q.z) > 5.5)).concat(bolge.flatMap(b => b.park), girisParklari(D)), cars = ham.map((c, i) => duzBas(c, turu(c, i))); let ek = 600;
   // sürücü kapısı duvara dayanmışsa ve öbür yan açıksa araba ters yöne bakar: hepsine binilebilsin
   const acik = (c: number[], y: number) => [[1.25, .5], [1.6, .2], [1.27, -.4]].every(([a, b]) => { const s = Math.sin(c[2]), k = Math.cos(c[2]), x = c[0] + k * a * y + s * b * y, z = c[1] - s * a * y + k * b * y; return !D.bIdx.at(x, z) && !D.bSeg.near(x, z, .2, (r: any) => (r?.top ?? 99) > D.surface(c[0], c[1]) + .3); }); for (const c of cars) if (!acik(c, 1) && acik(c, -1)) c[2] += Math.PI;
-  garaj.kur(cars.map((c, i) => { const tur = turu(ham[i], i); return { no: sira.get(ham[i]) ?? ek++, tur, renk: c[5] !== undefined && tur !== 1 ? new T.Color(c[5]) : renkSec(tur, c[3] + i * 3), x: c[0], z: c[1], h: c[2], tek: i * .7, steer: ((i * 37) % 11 - 5) * .03 }; })); };
+  garaj.kur(cars.map((c, i) => { const tur = turu(ham[i], i); return { no: sira.get(ham[i]) ?? ek++, tur, renk: c[5] !== undefined && tur !== 1 ? new T.Color(c[5]) : renkSec(tur, c[3] + i * 3), x: c[0], z: c[1], h: c[2], tek: i * .7, steer: ((i * 37) % 11 - 5) * .03 }; }).filter(p => !D.bIdx.at(p.x, p.z))); };
   // sokak tabelaları + bina adları (tek atlas)
   const plm = new T.MeshStandardMaterial({ roughness: .45, side: T.DoubleSide }); let atK = null, pos = {};
   const tabelalar = () => {

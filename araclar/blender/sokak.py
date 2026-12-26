@@ -7,7 +7,7 @@ from cephe import *
 import json
 RESIM = (
     ('k1', ['dk_balik'], (5, 1.7, 9), (5, 1.3, 0)), ('k2', ['dk_balik'], (11.5, 1.7, 7), (11.5, 1.3, 0)), ('k3', ['dk_balikkose'], (2.6, 1.7, 5), (1.4, 1.3, 0)), ('k6', ['dk_balikyana'], (3, 1.7, 8), (4.5, 1.3, 0)), ('k7', ['dk_balikyana', 'dk_balikyanb'], (11.5, 1.7, 8), (11.5, 1.3, 0)), ('k8', ['dk_balikyanb'], (19.5, 1.7, 9), (20.5, 1.3, 0)), ('k9', ['dk_pano'], (1, 1.4, 2.4), (0, .5, 0)), ('k0', ['dk_kasalar'], (1, 1.2, 2), (0, .3, 0)), ('kt', ['dk_torbalar'], (.8, 1.2, 2), (0, .3, 0)), ('k4', ['dk_duba'], (.8, 1, 2), (0, .35, 0)), ('k5', ['dk_parkyasak'], (.6, 2, 3), (0, 1.9, 0)),
-    ('m1', ['dk_muze'], (6, 1.7, 11), (6, 1.4, 0)), ('m2', ['dk_muzeust1'], (6, .5, 10), (6, 1.4, 0)), ('m3', ['dk_muzeust2'], (5, .2, 9), (6, 1.4, 0)), ('m4', ['dk_muzecati'], (17, 1, 14), (6, 1, -3)), ('m5', ['dk_muzeyanust2'], (4, 1, 8), (4, 1.4, 0)),
+    ('m1', ['dk_muze'], (8, 1.7, 14), (8, 1.4, 0)), ('m2', ['dk_muzeust1'], (8, .5, 13), (8, 1.4, 0)), ('m3', ['dk_muzeust2'], (7, .2, 13), (8, 1.4, 0)), ('m4', ['dk_muzecati'], (28, 2, 12), (10, 1, -5)), ('m5', ['dk_muzeyanust2'], (8, 1, 14), (8, 1.4, 0)),
     ('e1', ['dk_eski'], (6, 1.7, 11), (6, 1.4, 0)), ('e2', ['dk_eskiust1'], (6, .5, 9), (6, 1.4, 0)), ('e3', ['dk_eskiust2'], (6, .5, 9), (6, 1.4, 0)), ('z1', ['dk_kizil'], (6, 1.7, 11), (6, 1.3, 0)), ('z2', ['dk_kizilust2'], (5, .5, 9), (6, 1.4, 0)), ('c1', ['dk_sadirvan'], (4, 2.2, 7), (0, 1.6, 0)), ('c2', ['dk_revak'], (2.2, 1.9, 10), (3.2, 1.7, 0)), ('c3', ['dk_revak'], (-3.5, 2.6, 6), (2, 1.6, 0)), ('c4', ['dk_revak'], (3, 1.9, 5), (3.2, 1.8, 0)),
     ('a1', ['dk_alcak'], (5.7, 1.7, 11), (5.7, 1.4, 0)), ('a2', ['dk_alcakust2'], (5, .5, 9), (5.7, 1.4, 0)), ('a3', ['dk_kose'], (5.8, 1.7, 11), (5.8, 1.4, 0)), ('a4', ['dk_koseust1'], (5.8, .8, 10), (5.8, 1.4, 0)), ('t1', ['dk_taksi'], (3, 1.8, 6), (.8, 1.2, 0)), ('t2', ['dk_yangin'], (.8, 1, 2), (0, .4, 0)),
 )
@@ -175,35 +175,35 @@ class Ev(Bina):
         R = random.Random(int(b * 7)); n = max(1, round((b - a) / 1.1)) if s.y else 1; [s.kt(a + (b - a) * i / n + .004, a + (b - a) * (i + 1) / n - .004, y0, y0 + .15, z, z + .13, renk(c) * R.uniform(.92, 1.03), 'd.6', .012) for i in range(n)]
 KAH, MOR, BYM = '#3a2219', '#4a2320', '#f1efea'
 def muze(y):  # zemin: iki büyük ahşap vitrin, ortada çift kanatlı kapı
-    s = Ev(y); kt = s.kt; EN, D0 = 11.9, -.14; R = random.Random(51); kt(0, EN, 2.55, U, D0, .02, BYM, 'd.9'); kt(0, EN, -1.4, .02, D0, .035, '#e6e2d9', 'd.92'); u = 0
-    for a, b in ((1.1, 3.8), (4.4, 6.3), (6.9, 10.6)): kt(u, a, 0, 2.55, D0, .02, BYM, 'd.9'); u = b
+    s = Ev(y); kt = s.kt; EN, D0 = 15.95, -.14; R = random.Random(51); kt(0, EN, 2.55, U, D0, .02, BYM, 'd.9'); kt(0, EN, -1.4, .02, D0, .035, '#e6e2d9', 'd.92'); u = 0
+    for a, b in ((1.2, 5.2), (6.0, 7.9), (8.7, 13.5)): kt(u, a, 0, 2.55, D0, .02, BYM, 'd.9'); u = b
     kt(u, EN, 0, 2.55, D0, .02, BYM, 'd.9')
-    for a, b, n in ((1.1, 3.8, 2), (6.9, 10.6, 2)): kt(a, b, .02, .5, D0, -.03, KAH, 'd.6'); [kt(x + .01, x + .16, .06, .46, -.03, -.02, renk(KAH) * R.uniform(1.0, 1.35), 'd.6') for x in np.arange(a + .03, b - .17, .18) if y]; s.pencere(a, b, .5, 2.55, n, KAH, (2.22,)); y and [s.dogra(x - .02, x + .02, 2.24, 2.55, -.1, -.03, KAH) for x in (a + (b - a) * .25, a + (b - a) * .75)]
-    s.pencere(4.4, 6.3, .04, 2.55, 2, KAH, (2.12,)); [kt(a, a + .8, .1, .5, -.1, -.045, '#4a2c20', 'd.55', .012) for a in (4.48, 5.42)]; [s.kol(x, .95, 1.35, -.02, '#c9b27a') for x in (5.27, 5.43)]; kt(4.2, 6.5, -.16, .0, 0, .5, '#b7b1a5', 'd.85', .015); kt(4.0, 6.7, -.34, -.16, 0, .85, '#aaa498', 'd.85', .015)
-    s.tabela(4.35, 6.35, 2.18, 2.94, .1, '#141516', 0, '#8a7443'); kt(10.85, 11.55, 1.25, 1.95, .02, .045, '#8f7a45', 'm.4', .008); kt(10.8, 11.6, 2.05, 2.5, .02, .045, '#1a1b1c', 'd.4', .006); s.boru(.12, -.6, U, .1, .045, '#e6e3da'); s.doku(.2, 1.0, R, BYM, 3); return s
+    for a, b, n in ((1.2, 5.2, 3), (8.7, 13.5, 3)): kt(a, b, .02, .5, D0, -.03, KAH, 'd.6'); [kt(x + .01, x + .16, .06, .46, -.03, -.02, renk(KAH) * R.uniform(1.0, 1.35), 'd.6') for x in np.arange(a + .03, b - .17, .18) if y]; s.pencere(a, b, .5, 2.55, n, KAH, (2.22,)); y and [s.dogra(x - .02, x + .02, 2.24, 2.55, -.1, -.03, KAH) for x in (a + (b - a) * .25, a + (b - a) * .75)]
+    s.pencere(6.0, 7.9, .04, 2.55, 2, KAH, (2.12,)); [kt(a, a + .8, .1, .5, -.1, -.045, '#4a2c20', 'd.55', .012) for a in (6.08, 7.02)]; [s.kol(x, .95, 1.35, -.02, '#c9b27a') for x in (6.87, 7.03)]; kt(5.8, 8.1, -.16, .0, 0, .5, '#b7b1a5', 'd.85', .015); kt(5.6, 8.3, -.34, -.16, 0, .85, '#aaa498', 'd.85', .015)
+    s.tabela(5.95, 7.95, 2.18, 2.94, .1, '#141516', 0, '#8a7443'); kt(14.25, 14.95, 1.25, 1.95, .02, .045, '#8f7a45', 'm.4', .008); kt(14.2, 15.0, 2.05, 2.5, .02, .045, '#1a1b1c', 'd.4', .006); s.boru(.12, -.6, U, .1, .045, '#e6e3da'); s.doku(.2, 1.0, R, BYM, 3); return s
 yaz('dk_muze', muze)
 def muzeust(f):
     def yap(y):
-        s = Ev(y); kt = s.kt; EN = 11.9; R = random.Random(52 + f); G = BOS['muze'][f - 1]
+        s = Ev(y); kt = s.kt; EN = 15.95; R = random.Random(52 + f); G = BOS['muze'][f - 1]
         if f == 1:
-            for k, (a, b, u, v) in enumerate(G): s.pen(a, b, u, v, 4 if k == 1 else 2, 3, BYM, KAH); kt(a - .1, b + .1, u - .07, u, -.05, .07, '#f5f3ee', 'd.8', .01)
+            for k, (a, b, u, v) in enumerate(G): s.pen(a, b, u, v, 4 if k == 2 else 2, 3, BYM, KAH); kt(a - .1, b + .1, u - .07, u, -.05, .07, '#f5f3ee', 'd.8', .01)
             for h, e in ((-.05, .05), (.03, .075), (.1, .045)): kt(0, EN, h, h + .07, 0, e, '#f5f3ee', 'd.85', .008)
-            s.cb((.12, 0, .1), (.12, U, .1), .045, '#e6e3da', 'd.45', 10); s.doku(.4, 11.4, R, BYM, 4)
+            s.cb((.12, 0, .1), (.12, U, .1), .045, '#e6e3da', 'd.45', 10); s.doku(.4, 15.4, R, BYM, 4)
             for h, e in ((2.62, .35), (2.72, .7), (2.82, 1.12)): kt(-.12, EN + .12, h, h + .11, 0, e, '#f4f2ed', 'd.85', .012)
             return s
         # ahşap balkon: arka duvar kaplama, oymalı direkler, ince demir korkuluk
         kt(-.12, EN + .12, -.03, .06, 0, 1.16, '#efece5', 'd.85', .01); s.tahta(0, EN, .06, U, G, '#5a3024', R, .16, .16)
         for k, (a, b, u, v) in enumerate(G): s.pen(a, b, u, v, 2 if b - a < 1.2 else 4, 4 if u > .3 else 5, MOR, KAH, '#24406e' if k != 2 else '#1d2830', '#3f221a', z=.03)
-        for x in (.1, 3.35, 6.6, 11.8):
+        for x in (.1, 4.1, 7.4, 12.3, 15.85):
             kt(x - .09, x + .09, .06, 2.35, .84, 1.02, MOR, 'd.65', .012); kt(x - .14, x + .14, .06, .2, .79, 1.07, '#3f1d1b', 'd.65', .012); kt(x - .15, x + .15, 2.35, 2.48, .78, 1.08, '#3f1d1b', 'd.65', .015)
             for k in (-1, 1):
-                if (x < .2 and k < 0) or (x > 11.7 and k > 0): continue
+                if (x < .2 and k < 0) or (x > 15.7 and k > 0): continue
                 Q = [(x + k * .09, 2.35), (x + k * .2, 2.42), (x + k * .34, 2.46), (x + k * .52, 2.62), (x + k * .52, 2.74), (x + k * .09, 2.74)]; s.o.ekle([(p, h, .99) for p, h in Q] + [(p, h, .87) for p, h in Q], [tuple(range(6)), tuple(range(11, 5, -1))] + [(i, (i + 1) % 6, (i + 1) % 6 + 6, i + 6) for i in range(6)], MOR, 'd.65')
         kt(-.02, EN + .02, 2.72, U, .82, 1.04, '#3f1d1b', 'd.65', .01); kt(0, EN, 2.86, U, .02, .84, '#4b281f', 'd.85'); [kt(x - .03, x + .03, 2.8, 2.86, .03, .84, '#3a1f18', 'd.8') for x in np.arange(.6, EN, 1.1) if y]
-        DM = '#1d1c1e'; [s.cb((a, h, .94), (b, h, .94), .013, DM, 'm.5', 6) for a, b in ((.1, 3.35), (3.35, 6.6), (6.6, 11.8)) for h in (.2, .92)]
-        if y: [(s.o.tup(egri([(x - .1, .2, .94), (x - .1, .72, .94), (x, .86, .94), (x + .1, .72, .94), (x + .1, .2, .94)], 9), .007, DM, 'm.5', 4)) for x in np.arange(.35, 11.7, .27)]
-        [s.cb((x, .92, .0), (x, .92, .94), .013, DM, 'm.5', 6) for x in (.1, 11.8)]; [s.cb((x, .2, z), (x, .92, z), .007, DM, 'm.5', 4) for x in (.1, 11.8) for z in (np.arange(.12, .9, .14) if y else (.4,))]
-        for x in (1.7, 5.0, 9.2): s.o.torna([(.0, .0), (.13, .02), (.15, .08), (.0, .1)][::-1], '#f1ede2', 'd.3', 14 if y else 6, 'y', (x, 2.72, .5))
+        DM = '#1d1c1e'; [s.cb((a, h, .94), (b, h, .94), .013, DM, 'm.5', 6) for a, b in ((.1, 4.1), (4.1, 7.4), (7.4, 12.3), (12.3, 15.85)) for h in (.2, .92)]
+        if y: [(s.o.tup(egri([(x - .1, .2, .94), (x - .1, .72, .94), (x, .86, .94), (x + .1, .72, .94), (x + .1, .2, .94)], 9), .007, DM, 'm.5', 4)) for x in np.arange(.35, 15.75, .27)]
+        [s.cb((x, .92, .0), (x, .92, .94), .013, DM, 'm.5', 6) for x in (.1, 15.85)]; [s.cb((x, .2, z), (x, .92, z), .007, DM, 'm.5', 4) for x in (.1, 15.85) for z in (np.arange(.12, .9, .14) if y else (.4,))]
+        for x in (2.1, 5.7, 9.8, 14.0): s.o.torna([(.0, .0), (.13, .02), (.15, .08), (.0, .1)][::-1], '#f1ede2', 'd.3', 14 if y else 6, 'y', (x, 2.72, .5))
         s.kt(EN - .03, EN, 0, U, 0, .02, MOR, 'd.8'); return s
     return yap
 for f in (1, 2): yaz(f'dk_muzeust{f}', muzeust(f))
@@ -220,20 +220,20 @@ def catili(s, x0, x1, z0, z1, H, y0, R, c='#8f4a38', sac='#3a1f1b'):
     [s.cb(p, q, .07, renk(c) * .9, 'd.9', 8 if s.y else 4) for p, q in (((xm, y0 + H + .02, z0), (xm, y0 + H + .02, z1)), ((x0, y0 + H + .02, zm), (x1, y0 + H + .02, zm)))]
 def dondur(s, o, aci, kay): s.o.birles(o, don('y', aci), A(*kay))
 def muzecati(y):  # y = 0: üst katın tavanı
-    s = Ev(y); R = random.Random(55); H, x0, x1, z0, z1 = 3.0, -.55, 12.55, -8.55, 1.5; kt = s.kt; catili(s, x0, x1, z0, z1, H, .0, R); xm, zm = 6.0, (z0 + z1) / 2; e = H / (xm - x0)
-    on = Ev(y); kes = lambda h: (x0 + h / e + .12, x1 - h / e - .12) if h < H - .2 else (xm - .05, xm + .05); W = [(4.55, 5.25, .75, 1.95), (6.75, 7.45, .75, 1.95), (2.6, 3.2, .45, .95), (8.8, 9.4, .45, .95)]; on.tahta(0, 0, .0, H - .12, W, '#5a2c24', R, .16, .14, 0, kes); [on.pen(*w, 2, 3 if w[3] > 1.5 else 2, MOR, '#1f1714', '#2a4470', '#3a1c18', .1, .0) for w in W]; s.o.birles(on.o, None, A(0, 0, .93))
-    m, w = zm, (z1 - z0) / 2; g = H / w; yan = Ev(y); kes2 = lambda h: (-w + h / g + .12, w - h / g - .12) if h < H - .2 else (-.05, .05); W2 = [(-1.25, -.6, .7, 1.5), (.25, .9, .7, 1.5)]; yan.tahta(0, 0, .0, H - .12, W2, '#5c4a3c', R, .2, .18, 0, kes2); [yan.pen(*q, 2, 3, '#5c4a3c', '#2a1c16', '#1d2830', '#3b2c22', .1, .0) for q in W2]; dondur(s, yan.o, pi / 2, (12.02, 0, m))
-    for o, aci, kay in ((Ev(False), -pi / 2, (-.02, 0, m)), (Ev(False), pi, (12.0, 0, -8.02))): o.tahta(0, 0, .0, H - .12, (), '#5c4a3c', R, .2, .1, 0, kes2 if aci < 0 else (lambda h: (12 - kes(h)[1], 12 - kes(h)[0]))); dondur(s, o.o, aci, kay)
-    kt(-.02, 12.02, -.06, .02, .0, .95, '#4b281f', 'd.85'); s.cb((12.14, -3.0, -4.4), (12.14, 2.9, -4.4), .06, '#2b2c2e', 'd.6', 10); s.o.torna([(.0, .12), (.13, .0), (.13, -.02), (.0, .0)], '#2b2c2e', 'd.6', 10, 'y', (12.14, 3.0, -4.4)); return s
+    s = Ev(y); R = random.Random(55); H, x0, x1, z0, z1 = 3.9, -.55, 16.55, -16.55, 1.5; kt = s.kt; catili(s, x0, x1, z0, z1, H, .0, R); xm, zm = 8.0, (z0 + z1) / 2; e = H / (xm - x0)
+    on = Ev(y); kes = lambda h: (x0 + h / e + .12, x1 - h / e - .12) if h < H - .2 else (xm - .05, xm + .05); W = [(3.5, 4.2, .55, 1.15), (6.3, 7.15, .9, 2.3), (8.85, 9.7, .9, 2.3), (11.8, 12.5, .55, 1.15)]; on.tahta(0, 0, .0, H - .12, W, '#5a2c24', R, .16, .14, 0, kes); [on.pen(*w, 2, 3 if w[3] > 1.5 else 2, MOR, '#1f1714', '#2a4470', '#3a1c18', .1, .0) for w in W]; s.o.birles(on.o, None, A(0, 0, .93))
+    m, w = zm, (z1 - z0) / 2; g = H / w; yan = Ev(y); kes2 = lambda h: (-w + h / g + .12, w - h / g - .12) if h < H - .2 else (-.05, .05); W2 = [(.2, .95, .95, 1.95), (1.95, 2.7, .85, 1.85)]; yan.tahta(0, 0, .0, H - .12, W2, '#5c4a3c', R, .2, .18, 0, kes2); [yan.pen(*q, 2, 3, '#5c4a3c', '#2a1c16', '#1d2830', '#3b2c22', .1, .0) for q in W2]; dondur(s, yan.o, pi / 2, (16.02, 0, m))
+    for o, aci, kay in ((Ev(False), -pi / 2, (-.02, 0, m)), (Ev(False), pi, (16.0, 0, -16.02))): o.tahta(0, 0, .0, H - .12, (), '#5c4a3c', R, .2, .1, 0, kes2 if aci < 0 else (lambda h: (16 - kes(h)[1], 16 - kes(h)[0]))); dondur(s, o.o, aci, kay)
+    kt(-.02, 16.02, -.06, .02, .0, .95, '#4b281f', 'd.85'); s.cb((16.16, -3.0, -11.7), (16.16, 3.0, -11.7), .06, '#2b2c2e', 'd.6', 10); s.o.torna([(.0, .12), (.13, .0), (.13, -.02), (.0, .0)], '#2b2c2e', 'd.6', 10, 'y', (16.16, 3.1, -11.7)); return s
 yaz('dk_muzecati', muzecati)
 def muzeyan(y):  # sokağa dik yan yüz: iki kat düz beyaz duvar
-    s = Ev(y); R = random.Random(57); s.kt(0, 7.9, 0, U, -.14, .02, BYM, 'd.9'); s.kt(0, 7.9, -2.0, .02, -.14, .035, '#dedad0', 'd.92'); s.doku(.3, 7.5, R, BYM, 6); s.boru(.12, -.8, U, .1, .045, '#e6e3da'); s.kt(.35, .75, .9, 1.5, .02, .2, '#a9aeb0', 'm.5', .01); return s
+    s = Ev(y); R = random.Random(57); s.kt(0, 15.95, 0, U, -.14, .02, BYM, 'd.9'); s.kt(0, 15.95, -2.0, .02, -.14, .035, '#dedad0', 'd.92'); s.doku(.3, 15.5, R, BYM, 6); s.boru(.12, -.8, U, .1, .045, '#e6e3da'); s.kt(.35, .75, .9, 1.5, .02, .2, '#a9aeb0', 'm.5', .01); return s
 yaz('dk_muzeyan', muzeyan)
 def muzeyanust(f):
     def yap(y):
-        s = Ev(y); R = random.Random(58 + f); s.cb((.12, 0, .1), (.12, U, .1), .045, '#e6e3da', 'd.45', 10); s.cb((5.15, 1.0 if f == 1 else 0, .14), (5.15, U, .14), .06, '#2b2c2e', 'd.6', 8)
-        if f == 1: s.tabela(.35, 1.75, 1.75, 2.5, .06, '#141516', 0, '#8a7443'); s.doku(.3, 7.5, R, BYM, 6); s.kt(0, 7.9, 2.86, U, 0, .09, '#4a3a30', 'd.8', .01); return s
-        G = BOS['muzeyan'][1]; s.tahta(0, 7.9, 0, U, G, '#5c4a3c', R, .2, .2); [s.pen(a, b, u, v, 2, 4, '#5c4a3c', '#2a1c16', '#1d2830', '#3b2c22', z=.03) for a, b, u, v in G]; s.kt(7.78, 7.92, 0, U, 0, .06, '#46372d', 'd.85', .008); s.kt(-.02, .1, 0, U, 0, .06, '#46372d', 'd.85', .008); return s
+        s = Ev(y); R = random.Random(58 + f); s.cb((.12, 0, .1), (.12, U, .1), .045, '#e6e3da', 'd.45', 10); s.cb((11.7, 1.0 if f == 1 else 0, .16), (11.7, U, .16), .06, '#2b2c2e', 'd.6', 8)
+        if f == 1: s.tabela(.35, 1.75, 1.75, 2.5, .06, '#141516', 0, '#8a7443'); s.doku(.3, 15.5, R, BYM, 6); s.kt(0, 15.95, 2.86, U, 0, .09, '#4a3a30', 'd.8', .01); return s
+        G = BOS['muzeyan'][1]; s.tahta(0, 15.95, 0, U, G, '#5c4a3c', R, .2, .2); [s.pen(a, b, u, v, 2, 4, '#5c4a3c', '#2a1c16', '#1d2830', '#3b2c22', z=.03) for a, b, u, v in G]; s.kt(15.83, 15.97, 0, U, 0, .06, '#46372d', 'd.85', .008); s.kt(-.02, .1, 0, U, 0, .06, '#46372d', 'd.85', .008); return s
     return yap
 for f in (1, 2): yaz(f'dk_muzeyanust{f}', muzeyanust(f))
 # ---- eski ahşap ev: yağmurda kararmış tahtalar, birinci katta kemerli pencereler

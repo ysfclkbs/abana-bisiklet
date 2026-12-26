@@ -6,6 +6,8 @@ import { doku, dokuMat } from './cephe';
 import { YAPRAK, kumeUV, yaprakMat } from './yaprak';
 import type { CitTur, Dunya } from './tipler';
 export const CIT: Record<CitTur, { ad: string; h: number; r: string }> = { ahsap: { ad: 'Ahşap çit', h: 1.1, r: '#a9784a' }, demir: { ad: 'Demir korkuluk', h: 1.4, r: '#2b3033' }, tel: { ad: 'Tel örgü', h: 1.8, r: '#8f999c' }, duvar: { ad: 'Bahçe duvarı', h: 1.2, r: '#cbbfa8' }, cali: { ad: 'Çalı', h: 1.1, r: '#4f7d38' } };
+/** Fotoğrafa göre beton perde duvar olarak çizilen duvarlar (kullanıcı renk seçmediyse) */
+export const PERDE = ['n53'];
 type P3 = [number, number, number];
 let DOKU: Record<string, { map: T.Texture; nr: T.Texture }>;
 export async function citYukle() { const ad = ['tahta', 'tasduvar', 'beton'], d = await Promise.all(ad.map(a => doku(a))); DOKU = Object.fromEntries(ad.map((a, i) => [a, d[i]])); }
@@ -24,9 +26,24 @@ function boru(g: Geo, A: P3, B: P3, r: number, c: number[], n = 7) { const d = n
 /** Dokuyu ortalamasına böler: parçanın kendi rengi aynen görünür, doku yalnız ton katar */
 function boyali(ad: string, s: number, o: T.MeshStandardMaterialParameters = {}) { const d = DOKU[ad], map = d.map.clone(), nr = d.nr.clone(); map.repeat.set(s, s); nr.repeat.set(s, s); const m = dokuMat({ map, nr }, { vertexColors: true, onBeforeCompile: (q: any) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '{ vec3 o=max(textureLod(map,vec2(.5),20.).rgb,vec3(.02)); diffuseColor.rgb*=mix(vec3(1.),texture2D(map,vMapUv).rgb/o,.85); }'); }, ...o } as any); m.customProgramCacheKey = () => 'cit'; return m; }
 
+/** Kalıp izli, akıntı lekeli beton; dokunun bir yinelenmesi 6 m en, 3 m boydur */
+let perde: T.Material | null = null;
+export const perdeMat = () => perde ||= new T.MeshStandardMaterial({ vertexColors: true, roughness: .93, map: tex(canvas(1024, 512, c => {
+  const r = rng(909); c.fillStyle = '#b4b0a5'; c.fillRect(0, 0, 1024, 512); for (let i = 0; i < 5200; i++) { const l = 140 + r() * 70, s = 1 + r() * 7; c.fillStyle = `rgba(${l},${l - 3},${l - 10},.22)`; c.fillRect(r() * 1024, r() * 512, s * 2, s); }
+  for (let i = 0; i < 8; i++) { const l = 166 + r() * 24; c.fillStyle = `rgba(${l},${l - 2},${l - 9},.4)`; c.fillRect(i * 128, 0, 128, 512); c.fillStyle = 'rgba(84,80,72,.5)'; c.fillRect(i * 128, 0, 2, 512); } c.fillStyle = 'rgba(84,80,72,.4)'; c.fillRect(0, 250, 1024, 2);
+  for (let i = 0; i < 90; i++) { const x = r() * 1024, h = 40 + r() * 330, w = 2 + r() * 12, g = c.createLinearGradient(0, 0, 0, h), k = r() < .3 ? '92,74,56' : '74,76,68'; g.addColorStop(0, `rgba(${k},.36)`); g.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g; c.fillRect(x, 0, w, h); } { const g = c.createLinearGradient(0, 512, 0, 400); g.addColorStop(0, 'rgba(66,70,52,.5)'); g.addColorStop(1, 'rgba(66,70,52,0)'); c.fillStyle = g; c.fillRect(0, 400, 1024, 112); }
+  for (let i = 0; i < 8; i++) for (const y of [70, 190, 320, 440]) { c.fillStyle = '#5d5a53'; c.beginPath(); c.arc(i * 128 + 64, y, 4, 0, 7); c.fill(); }
+})) });
+/** A-B arasında, yA/yB tabanından H yüksekliğe beton perde: iki yüz, üst ve uç. s0: duvar boyunca başlangıç metresi */
+export function perdeDuvar(g: Geo, A: P3, B: P3, H: number, s0: number, w = .15, alt = .5) {
+  const dx = B[0] - A[0], dz = B[2] - A[2], L = Math.hypot(dx, dz) || 1, nx = -dz / L * w, nz = dx / L * w, v = (P: P3, k: number, y: number, n: P3, u: number, t: number) => g.v(P[0] + nx * k, P[1] + y, P[2] + nz * k, n[0], n[1], n[2], u / 6, t / 3, 1, 1, 1), N: P3 = [nx / w, 0, nz / w], M: P3 = [-nx / w, 0, -nz / w], s1 = s0 + L;
+  g.q(v(A, 1, -alt, N, s0, -alt), v(B, 1, -alt, N, s1, -alt), v(B, 1, H, N, s1, H), v(A, 1, H, N, s0, H)); g.q(v(B, -1, -alt, M, s1, -alt), v(A, -1, -alt, M, s0, -alt), v(A, -1, H, M, s0, H), v(B, -1, H, M, s1, H)); g.q(v(A, 1, H, [0, 1, 0], s0, 1.2), v(B, 1, H, [0, 1, 0], s1, 1.2), v(B, -1, H, [0, 1, 0], s1, 1.3), v(A, -1, H, [0, 1, 0], s0, 1.3));
+  for (const [P, k] of [[A, -1], [B, 1]] as [P3, number][]) { const n: P3 = [dx / L * k, 0, dz / L * k], a = v(P, -k, -alt, n, 0, -alt), b = v(P, k, -alt, n, .3, -alt), c = v(P, k, H, n, .3, H), d = v(P, -k, H, n, 0, H); g.q(a, d, c, b); }
+}
+
 export function buildCitler(scene: T.Scene, D: Dunya, gun: { uSun: { value: T.Vector3 }; uDir: { value: T.Color } }) {
   const grp = new T.Group(); scene.add(grp); const M: Record<string, T.Material> = {}, MAL: Record<string, () => T.Material> = {
-    tahta: () => boyali('tahta', .9), tas: () => boyali('tasduvar', .55), beton: () => boyali('beton', .5), demir: () => new T.MeshStandardMaterial({ vertexColors: true, roughness: .48, metalness: .35 }), govde: () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), yaprak: () => yaprakMat(gun),
+    tahta: () => boyali('tahta', .9), tas: () => boyali('tasduvar', .55), beton: () => boyali('beton', .5), perde: perdeMat, demir: () => new T.MeshStandardMaterial({ vertexColors: true, roughness: .48, metalness: .35 }), govde: () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), yaprak: () => yaprakMat(gun),
     // baklava örgülü tel: iki yönde bükülen, birbirinin üstünden geçen teller
     ag: () => { const S = 256, m = new T.MeshStandardMaterial({ vertexColors: true, map: tex(canvas(S, S, c => { c.clearRect(0, 0, S, S); c.lineCap = 'round'; for (const [r, w] of [['#6d7678', 9], ['#dfe5e6', 5]] as [string, number][]) { c.strokeStyle = r; c.lineWidth = w; for (let i = -S; i <= S; i += S / 2) for (const s of [0, 1]) { c.beginPath(); c.moveTo(s ? i + S : i, 0); c.lineTo(s ? i : i + S, S); c.stroke(); } } })), alphaTest: .3, side: T.DoubleSide, roughness: .45, metalness: .5 }); m.map!.anisotropy = 8; return m; },
   };
@@ -39,7 +56,8 @@ export function buildCitler(scene: T.Scene, D: Dunya, gun: { uSun: { value: T.Ve
         for (let j = 0; j < n; j++) {
           const s0 = L * j / n, s1 = L * (j + 1) / n, ax = k[i] + ux * s0, az = k[i + 1] + uz * s0, bx = k[i] + ux * s1, bz = k[i + 1] + uz * s1, ay = Y(ax, az), by = Y(bx, bz), W = s1 - s0; tepe = Math.max(tepe, ay + H, by + H); const A = (y: number): P3 => [ax, ay + y, az], B = (y: number): P3 => [bx, by + y, bz], ara = (f: number, y: number, o = 0): P3 => [ax + (bx - ax) * f - uz * o, ay + (by - ay) * f + y, az + (bz - az) * f + ux * o];
           const son = !kapali && i + 5 > k.length && j === n - 1, uclar = son ? [A(0), B(0)] : [A(0)], du = s0 + i * 3.7;
-          if (t === 'duvar') { // taş örgü, iki yana taşan harpuşta ve başlıklı babalar
+          if (t === 'duvar' && !c.r && PERDE.includes(c.key)) perdeDuvar(G.perde, A(0), B(0), H, du);
+          else if (t === 'duvar') { // taş örgü, iki yana taşan harpuşta ve başlıklı babalar
             const y0 = -.4; cubuk(G.tas, A((H - .06 + y0) / 2), B((H - .06 + y0) / 2), .12, (H - .06 - y0) / 2, R, true, du); cubuk(G.beton, A(H - .035), B(H - .035), .175, .03, ton(1.1), true, du); cubuk(G.beton, A(H + .005), B(H + .005), .13, .018, ton(1.15), true, du);
             for (const [x, y, z] of uclar) { dikme(G.tas, x, y + y0, y + H + .1, z, ux, uz, .19, .19, ton(.96), du); dikme(G.beton, x, y + H + .1, y + H + .16, z, ux, uz, .235, .235, ton(1.12), du); sivri(G.beton, x, y + H + .16, z, ux, uz, .22, .22, .09, ton(1.15)); }
           } else if (t === 'cali') { // budanmış çalı: içi koyu dal örgüsü, dışı yaprak kümeleri

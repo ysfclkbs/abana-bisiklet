@@ -18,13 +18,13 @@ export const kapiYeri = (o: Olcu, k: number) => { const [a, b] = o.kapi[k >> 1].
 export const gozYeri = (o: Olcu, k: number): [number, number, number] => [GOZ[k][0], GOZ[k][1] + o.dy, GOZ[k][2] + kayma(o, k)];
 export const BINME = 3.1, INME = 2.7; // saniye
 const GERI = 5, VITES = [8, 14, 21, 32];
-/** Azami hız (km/sa) ve tam gazda kalkış ivmesi (m/sn²): Toros 140, öbürleri 160; Golf ve Clio çevik, hafif ticari ikisinin arası */
-const GUC: Record<string, { azami: number; ivme: number }> = { golf: { azami: 160, ivme: 6 }, clio: { azami: 160, ivme: 5.8 }, doblo: { azami: 160, ivme: 4.7 }, toros: { azami: 140, ivme: 3.9 } };
+/** Azami hız (km/sa) ve tam gazda kalkış ivmesi (m/sn²): Toros ve minibüs 140, öbürleri 160; Golf ve Clio çevik, hafif ticari ikisinin arası, minibüs ağır */
+const GUC: Record<string, { azami: number; ivme: number }> = { golf: { azami: 160, ivme: 6 }, clio: { azami: 160, ivme: 5.8 }, doblo: { azami: 160, ivme: 4.7 }, minibus: { azami: 140, ivme: 4.2 }, toros: { azami: 140, ivme: 3.9 } };
 /** en hızlı aracın azami hızı, m/sn; ağdan gelen hız bununla sınırlanır */
 export const EN_HIZLI = Math.max(...Object.values(GUC).map(g => g.azami)) / 3.6;
 const gucu = (o: Olcu) => { const g = GUC[(o as { ad?: string }).ad || 'toros'] || GUC.toros; return { azami: g.azami / 3.6, ivme: g.ivme }; };
 // çarpışma için arabayı örten daireler: [yan, boy, yarıçap]
-const daireler = ({ en, onu, arkasi }: Olcu) => { const r = en - .02; return [[0, onu - r, r], [0, .36, r], [0, -.6, r], [0, arkasi + r, r], [en - .25, onu - .25, .25], [.25 - en, onu - .25, .25], [en - .25, arkasi + .25, .25], [.25 - en, arkasi + .25, .25]]; };
+const daireler = ({ en, onu, arkasi }: Olcu) => { const r = en - .02, O = [onu - r, .36, -.6, arkasi + r], ara = O.slice(1).map((b, i) => [O[i], b]).filter(([a, b]) => a - b > 1.3).map(([a, b]) => [0, (a + b) / 2, r]); /* uzun arabada araya da daire girer */ return [[0, onu - r, r], [0, .36, r], [0, -.6, r], [0, arkasi + r, r], [en - .25, onu - .25, .25], [.25 - en, onu - .25, .25], [en - .25, arkasi + .25, .25], [.25 - en, arkasi + .25, .25], ...ara]; };
 export interface Tekerlekli { x?: number; z?: number; fx?: number; fz?: number; }
 export interface Girdi { git: number; fren: number; el: number; steer: number; hizli: number; }
 export class Arac {
@@ -44,7 +44,7 @@ export class Arac {
   private bas(g: DortTeker) { const p = tekerPay(g, this.y, this.pitch, this.roll, this.o.iz, this.o.aks, -this.o.aks); this.y += p.kalk; this.tek = p.t; }
   /** Park edince çarpışma çizgileri konur, sürerken kalkar */
   park() { this.kalk(); this.v = 0; this.kullanan = false; this.frende = false; this.izle(); }
-  private izle() { this.iz = { solid: 1, arac: 1, toros: 1, top: this.y + 1.45 }; this.D.bSeg.addLine(koseler(this.x, this.z, this.h, this.o), this.iz, true); }
+  private izle() { this.iz = { solid: 1, arac: 1, toros: 1, top: this.y + (this.o.boy || 1.45) }; this.D.bSeg.addLine(koseler(this.x, this.z, this.h, this.o), this.iz, true); }
   /** Çarpışma çizgilerini dışarıdan alır ya da verir: park hâlindeki arabaya yaklaşınca çizgileri yeniden kurulmaz */
   get cizgi() { return this.iz; } set cizgi(r: any) { this.iz = r; }
   kalk() { if (this.iz) this.D.bSeg.cikar(this.iz); this.iz = null; this.kullanan = true; }
@@ -67,7 +67,7 @@ export class Arac {
   degiyor() { return this.DAIRE.some(([a, b, r]) => { const p = this.nokta(a, b); return !!this.D.bIdx.at(p.x, p.z) || !!this.D.bSeg.near(p.x, p.z, r, this.engel); }); }
   // duvardan, çitten, ağaçtan ve öteki arabalardan dışarı iter; vuruş hızını döndürür
   private coz(bis: { x: number; z: number; h: number } | null) {
-    const { D } = this; let vur = 0; const yakin = !!D.bSeg.near(this.x, this.z, 3.4, this.engel), T2 = this.trafik.filter(m => m.x != null && Math.hypot(m.x - this.x, m.z! - this.z) < 6), agac = this.agac && !this.onRoad;
+    const { D } = this; let vur = 0; const yakin = !!D.bSeg.near(this.x, this.z, Math.max(3.4, .6 - this.o.arkasi), this.engel), T2 = this.trafik.filter(m => m.x != null && Math.hypot(m.x - this.x, m.z! - this.z) < Math.max(6, 3.4 - this.o.arkasi)), agac = this.agac && !this.onRoad;
     if (!yakin && !T2.length && !agac && !bis) return 0;
     for (let tur = 0; tur < 3; tur++) {
       let oynadi = false;

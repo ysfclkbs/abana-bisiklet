@@ -21,8 +21,8 @@ export function tezgah() {
     const q = ek(new T.PlaneGeometry(x1 - x0, y1 - y0), cam, false); q.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); q.renderOrder = 3;
   };
   // dükkânın içi: zemin, tavan, üç duvar ve raflar
-  const oda = (x0: number, x1: number, der: number, duvar: string, zem: string, raf?: string[], s = 7) => {
-    ic.push(kt(x0, x1, -.02, .01, -der, -.1, zem), kt(x0, x1, 2.7, 2.72, -der, -.1, '#cfcac0'), kt(x0, x1, 0, 2.7, -der - .02, -der, duvar), kt(x0 - .02, x0, 0, 2.7, -der, -.1, duvar), kt(x1, x1 + .02, 0, 2.7, -der, -.1, duvar), kt((x0 + x1) / 2 - .6, (x0 + x1) / 2 + .6, 2.65, 2.69, -der / 2 - .1, -der / 2 + .1, '#ffffff'));
+  const oda = (x0: number, x1: number, der: number, duvar: string, zem: string, raf?: string[], s = 7, /** sağ duvar: köşe dükkânında yan vitrine açılır */ sag = true) => {
+    ic.push(kt(x0, x1, -.02, .01, -der, -.1, zem), kt(x0, x1, 2.7, 2.72, -der, -.1, '#cfcac0'), kt(x0, x1, 0, 2.7, -der - .02, -der, duvar), kt(x0 - .02, x0, 0, 2.7, -der, -.1, duvar), ...(sag ? [kt(x1, x1 + .02, 0, 2.7, -der, -.1, duvar)] : []), kt((x0 + x1) / 2 - .6, (x0 + x1) / 2 + .6, 2.65, 2.69, -der / 2 - .1, -der / 2 + .1, '#ffffff'));
     if (!raf) return; const r = rng(s); for (const y of [.35, .8, 1.25, 1.7]) { ic.push(kt(x0 + .15, x1 - .15, y - .03, y, -der, -der + .35, '#e6e2d8')); for (let x = x0 + .2; x < x1 - .3;) { const w = .08 + r() * .16; ic.push(kt(x, x + w, y, y + .14 + r() * .2, -der + .05, -der + .3, raf[Math.floor(r() * raf.length)])); x += w + .03; } }
   };
   // yazısı değişebilen levha

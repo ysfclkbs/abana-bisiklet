@@ -23,7 +23,7 @@ export class Garaj {
   }
   private oto(p: ParkYeri): Oto { const o: Oto = { tur: p.tur, renk: p.renk, x: p.x, y: 0, z: p.z, h: p.h, pitch: 0, roll: 0, tk: [0, 0, 0, 0], tek: p.tek, steer: p.steer, fren: 0, no: -1 }; this.otur(o); return o; }
   private otur(o: Oto) { const t = OTO[o.tur], g = dortZemin(this.D, o.x, o.z, o.h, t.iz, t.aks, -t.aks, t.R), p = tekerPay(g, g.y, g.pitch, g.roll, t.iz, t.aks, -t.aks); o.y = g.y + p.kalk; o.pitch = g.pitch; o.roll = g.roll; o.tk = p.t; }
-  private cizgi(q: Araba) { q.iz = { solid: 1, arac: 1, top: q.o.y + 1.45 }; this.D.bSeg.addLine(koseler(q.o.x, q.o.z, q.o.h, OTO[q.o.tur]), q.iz, true); }
+  private cizgi(q: Araba) { q.iz = { solid: 1, arac: 1, top: q.o.y + (OTO[q.o.tur].boy || 1.45) }; this.D.bSeg.addLine(koseler(q.o.x, q.o.z, q.o.h, OTO[q.o.tur]), q.iz, true); }
   private yay() { this.filo.parkKur([...this.l.values()].filter(q => !q.a).map(q => q.o)); }
   /** Numarası verilen araba; o numarada araba yoksa null */
   al(no: number): Arac | null {
@@ -36,7 +36,7 @@ export class Garaj {
   /** Verilen yere R metreden yakın en yakın araba (Toros dahil). tut: seçili araba; ancak öbürü belirgin yakınsa bırakılır */
   enYakin(x: number, z: number, R: number, tut: Arac): Arac | null {
     let en = -1, u = R; const bak = (no: number, d: number) => { if (no === tut.no) d -= .2; if (d < u) { u = d; en = no; } }; const t = this.toros.uzaklik(x, z); if (t < R) bak(0, t);
-    for (const [no, { o, a }] of this.l) { const X = a ? a.x : o.x, Z = a ? a.z : o.z, dx = x - X, dz = z - Z; if (dx * dx + dz * dz > 16) continue; if (a) { const d = a.uzaklik(x, z); if (d < R) bak(no, d); continue; } const e = OTO[o.tur], s = Math.sin(o.h), c = Math.cos(o.h), b = dx * s + dz * c, d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - e.en), Math.max(0, b - e.onu, e.arkasi - b)); if (d < R) bak(no, d); }
+    for (const [no, { o, a }] of this.l) { const X = a ? a.x : o.x, Z = a ? a.z : o.z, dx = x - X, dz = z - Z, e = OTO[o.tur]; if (dx * dx + dz * dz > Math.max(16, (1.5 - e.arkasi) ** 2)) continue; if (a) { const d = a.uzaklik(x, z); if (d < R) bak(no, d); continue; } const s = Math.sin(o.h), c = Math.cos(o.h), b = dx * s + dz * c, d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - e.en), Math.max(0, b - e.onu, e.arkasi - b)); if (d < R) bak(no, d); }
     return en < 0 ? null : this.al(en);
   }
   /** Ayrı çizilen arabalar (Toros hariç) */
@@ -64,7 +64,7 @@ export class Garaj {
   }
   /** Arabanın park yeri; yerinde bir başkası duruyorsa null */
   evi(no: number): { x: number; z: number; h: number } | null { if (!no) return this.toros.yer as any; const q = this.l.get(no); return !q || this.evDolu(q) ? null : q.p; }
-  private evDolu({ p, iz, a }: Araba) { return [-1.4, 0, 1.4].some(k => this.D.bSeg.near(p.x + Math.sin(p.h) * k, p.z + Math.cos(p.h) * k, .8, r => r.arac && r !== iz && r !== a?.cizgi)); }
+  private evDolu({ p, iz, a }: Araba) { const t = OTO[p.tur]; return [-1.4, 0, 1.4, ...(t.onu > 2.6 ? [t.arkasi + .8, t.onu - .8] : [])].some(k => this.D.bSeg.near(p.x + Math.sin(p.h) * k, p.z + Math.cos(p.h) * k, .8, r => r.arac && r !== iz && r !== a?.cizgi)); }
   /** Boş arabayı park yerine döndürür */
   eve(no: number, tutulan: (a: Arac) => boolean) {
     const q = this.l.get(no), a = no ? q?.a : this.toros; if (no && !q || a && (a.uzakta || a.kapi.some(k => k > .001) || tutulan(a))) return;

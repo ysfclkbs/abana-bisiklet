@@ -4,16 +4,15 @@ import * as T from 'three';
 import type { Dunya } from './tipler';
 import { Geo } from './dunya';
 import { rng, lerp } from './geo';
-import { canvas, tex } from './tex';
 import { at } from './esya';
 import { dizi, ORTAK2 } from './parca';
 import { std } from './kahve';
-import { KOT, Z0, Z1, meydancikYolu, meydancikta, kenar, doguSinir } from './meydancik-yer';
+import { buildGiris } from './giris';
+import { kilitTasi as tas } from './tex';
+import { KOT, Z0, Z1, meydancikYolu, kucukMeydanda, kenar, doguSinir } from './meydancik-yer';
 
-const tas = (renk: number[][], N: number, derz: string, s: number) => tex(canvas(512, 512, c => { const r = rng(s), w = 512 / N, h = w / 2; c.fillStyle = derz; c.fillRect(0, 0, 512, 512); for (let y = 0; y < N * 2; y++) for (let x = -1; x < N; x++) { const q = renk[Math.floor(r() * renk.length)], k = .86 + r() * .24, X = x * w + (y % 2 ? w / 2 : 0); c.fillStyle = `rgb(${q.map(v => Math.round(v * k)).join()})`; c.fillRect(X + 1.5, y * h + 1.5, w - 3, h - 3); if (X + w > 512) c.fillRect(X - 512 + 1.5, y * h + 1.5, w - 3, h - 3); } }));
-
-export function buildMeydancik(scene: T.Scene, D: Dunya) {
-  const grp = new T.Group(); scene.add(grp); let M: Record<string, T.Material> | null = null; const G = D.G;
+export function buildMeydancik(scene: T.Scene, D: Dunya, U: any) {
+  const kok = new T.Group(), grp = new T.Group(); scene.add(kok); kok.add(grp); let M: Record<string, T.Material> | null = null; const G = D.G;
   const mal = () => M ||= {
     mor: std({ vertexColors: true, side: T.DoubleSide, roughness: .9, map: tas([[128, 104, 104], [118, 96, 98], [136, 112, 108], [112, 94, 98]], 8, '#5b4e4e', 3) }), gri: std({ vertexColors: true, side: T.DoubleSide, roughness: .9, map: tas([[150, 146, 142], [140, 137, 134], [158, 153, 147]], 8, '#6f6b67', 4) }),
     v: std({ vertexColors: true, side: T.DoubleSide }), cim: std({ vertexColors: true, roughness: .95 }),
@@ -24,11 +23,11 @@ export function buildMeydancik(scene: T.Scene, D: Dunya) {
     for (let i = 0, n = Math.round((44.2 - Z0) / .8); i <= n; i++) { const z = lerp(Z0, 44.2, i / n), k = kenar(yol, z); if (k && doguSinir(z) - k.x > .4) satir.push({ z, a: k.x, b: doguSinir(z), k }); } if (satir.length < 8) return;
     // kuzeyde döşeme ana caddenin kaldırımına kadar uzanır
     const s0 = satir[0], kuzey = (x: number) => { const q = D.roadIdx.near(x, Z0, 12, (a: any) => a.r.w >= 8.5); return q && q.z < Z0 ? Math.min(Z0, Math.max(Z0 - 1.8, q.z + q.ref.r.w / 2 + 1.56)) : Z0; };
-    D.meydancik = (x, z) => meydancikta(D, x, z) || z <= Z0 && z > Z0 - 1.8 && x > s0.a && x < s0.b && z > kuzey(x) ? KOT : 0;
+    D.meydancik = (x, z) => kucukMeydanda(D, x, z) || z <= Z0 && z > Z0 - 1.8 && x > s0.a && x < s0.b && z > kuzey(x) ? KOT : 0;
     const y = (x: number, z: number) => G.at(x, z) + KOT, ekle = (g: T.BufferGeometry, mt: T.Material, s = true) => { const q = new T.Mesh(g, mt); q.castShadow = s; q.receiveShadow = true; grp.add(q); return q; };
     const kati = (p: number[], top: number) => D.bSeg.addLine(p, { solid: 1, arac: 1, top }, true), dik4 = (x: number, z: number, a: number, b: number, ry: number) => [[-a, -b], [a, -b], [a, b], [-a, b]].flatMap(([u, v]) => [x + u * Math.cos(ry) + v * Math.sin(ry), z - u * Math.sin(ry) + v * Math.cos(ry)]);
     // eşya yalnızca meydanın içine konur
-    const bos = (x: number, z: number, R: number) => { if (!meydancikta(D, x, z)) return false; for (let i = 0; i < 8; i++) if (D.bIdx.at(x + Math.cos(i * .785) * R, z + Math.sin(i * .785) * R)) return false; const q = D.roadIdx.near(x, z, 12); return !q || q.d > q.ref.r.w / 2 + R * .5; };
+    const bos = (x: number, z: number, R: number) => { if (!kucukMeydanda(D, x, z)) return false; for (let i = 0; i < 8; i++) if (D.bIdx.at(x + Math.cos(i * .785) * R, z + Math.sin(i * .785) * R)) return false; const q = D.roadIdx.near(x, z, 12); return !q || q.d > q.ref.r.w / 2 + R * .5; };
 
     /* döşeme: yol boyunca gri şerit, gerisi mor-kahve kilit taşı */
     const orta = satir[satir.length >> 1].k, ux = orta.dx, uz = orta.dz, uv = (x: number, z: number): [number, number] => [(x * ux + z * uz) / 2.2, (x * uz - z * ux) / 2.2], SR = 2.3;
@@ -69,5 +68,5 @@ export function buildMeydancik(scene: T.Scene, D: Dunya) {
     const yes = { mat: ORTAK2, R: 24, golgeUzak: 60 }, SEC: Record<string, any> = { tugla: { renk: tr, R: 20, golgeUzak: 0 }, cimtutam: { ...yes, golge: false, son: 70 }, cicek: { ...yes, renk: cr }, cit: yes, topak: yes, ciplak: { R: 45 } }; for (const ad in E) dizi(grp, ad, E[ad], SEC[ad] || { R: 32 }); if (cim.i.length) ekle(cim.build(), m.cim, false);
     if (D.meydanP) D.meydanP.push([...satir.map(s => [s.a, s.z]), ...[...satir].reverse().map(s => [s.b, s.z])]);
   };
-  yenile(); return { grp, yenile };
+  yenile(); const giris = buildGiris(kok, D, U); return { grp: kok, yenile() { yenile(); giris.yenile(); } };
 }

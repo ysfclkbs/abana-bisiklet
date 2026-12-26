@@ -156,3 +156,94 @@ def dosya(ad, RESIM):
         d = sys.argv[sys.argv.index('--resim') + 1]; g = {o.name: o for o in obs}
         for k, l, goz, bak in RESIM: (not AZ or k in AZ) and goruntu(os.path.join(d, k + '.png'), [g[q] for q in l], goz, bak, en=1200, boy=640, mercek=30)
     return yaz, bitir
+class Yol(Bina):
+    """Uzun sıraların ortak parçaları: bölüm duvarı, vitrin, asılı giysi, saksı, çanak anten, kepenk, köşe taşı"""
+    def boya(s, a, b, y0, y1, delik, c, z=.02, kenar=True):  # gölgesi yumuşak dağılsın diye küçük karelere bölünmüş renkli yüz
+        k = .34 if s.y else 1.4; ara = lambda p, q, l: sorted({p, q, *l, *(p + (q - p) * i / max(1, round((q - p) / k)) for i in range(max(1, round((q - p) / k))))}); sad = lambda X, l: [x for x in X if x in l or min((abs(x - q) for q in l), default=9) > k * .3]
+        kx, ky = {a, b, *(q for g in delik for q in g[:2])}, {y0, y1, *(q for g in delik for q in g[2:])}; X, Y = sad(ara(a, b, kx), kx), sad(ara(y0, y1, ky), ky); nx = len(X)
+        F = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(len(Y) - 1) for i in range(nx - 1) if not any(p < (X[i] + X[i + 1]) / 2 < q and u < (Y[j] + Y[j + 1]) / 2 < v for p, q, u, v in delik)]; s.o.ekle([(x, h, z) for h in Y for x in X], F, c, 'd.88')
+        for x in (a, b) if kenar else (): s.o.ekle([(x, y0, 0), (x, y0, z), (x, y1, z), (x, y1, 0)], [(0, 1, 2, 3)], renk(c) * .92, 'd.88')
+    def bolge(s, x0, x1, ac, c, ust=2.5, m='d.85', alt=.05, ta='#a9a49a'):  # dükkân duvarı; ac: açıklıklar
+        s.kt(x0, x1, ust, U, -.14, 0, c, m); s.kt(x0, x1, -.9, alt, -.14, .03, ta, 'd.88'); u = x0
+        for a, b in ac: a - u > .02 and s.kt(u, a, alt, ust, -.14, 0, c, m); u = b
+        x1 - u > .02 and s.kt(u, x1, alt, ust, -.14, 0, c, m)
+    def cam(s, a, b, n, c, y0=.35, y1=2.5, yat=(), pan=None): s.pencere(a, b, y0, y1, n, c, yat); y0 > .08 and (s.kt(a, b, .04, y0, -.14, -.02, pan or c, 'd.6'), s.denizlik(a, b, y0 - .03, renk(c) * 1.02, .03))
+    def kapi(s, a, b, c, y1=2.5, yat=(2.08,), sag=True): s.pencere(a, b, .04, y1, 1, c, yat); s.dogra(a + .08, b - .08, .1, .24, -.1, -.02, c); s.kol(b - .14 if sag else a + .14, .85, 1.4, -.02); s.esik(a, b)
+    def kepenk(s, a, b, y0, y1, c='#c9cbca', z=-.05, kutu=True):  # inik panjur kepenk
+        s.kt(a, b, y0, y1, -.14, z, c, 'd.5'); kutu and s.kt(a - .03, b + .03, y1 - .17, y1 + .02, z - .06, .09, renk(c) * 1.03, 'd.5', .012)
+        if s.y: [s.kt(a, b, h, h + .008, z, z + .004, renk(c) * .72, 'd.7') for h in np.arange(y0 + .07, y1 - .17, .075)]; [s.kt(x, x + .035, y0, y1, z, z + .03, renk(c) * 1.04, 'd.45', .005) for x in (a, b - .035)]
+    def panjur(s, l, c='#e6e5df', **k): [s.kepenk(a, b, u, v, c, **k) for a, b, u, v in l]
+    def kosetas(s, x0, x1, y0, y1, c='#eae7e0', n=None, e=.05):  # dişli köşe taşları
+        n = n or round((y1 - y0) / .3); h = (y1 - y0) / n; m = (x0 + x1) / 2; w = (x1 - x0) / 2
+        for i in range(n): k = w * (1 if i % 2 else .72); s.kt(m - k, m + k, y0 + h * i + .012, y0 + h * (i + 1) - .012, 0, e, renk(c) * (1 - .03 * (i % 2)), 'd.8', .012)
+    def canak(s, x, y, z, r=.42, c='#e6e4de', yon=(-.35, .45, .8), ayak=(0, -.5, -.3)):  # çanak anten; ayak: bağlandığı yere uzaklık
+        o = Orgu(); n = 18 if s.y else 8; o.torna([(.0, 0), (r * .55, .035), (r * .85, .1), (r, .15)], c, 'd.6', n, 'z'); s.y and o.tup([(0, -r * .8, .1), (0, -r * .35, r * .75), (0, 0, r * .95)], .012, '#9a9c9c', 'm.5', 5); o.cubuk((0, 0, r * .85), (0, 0, r * 1.05), .035, '#d5d2c8', 'd.6', 8 if s.y else 4); s.o.birles(o, yonelt(yon, (0, 1, 0)), A(x, y, z))
+        s.cb((x, y, z), (x + ayak[0], y + ayak[1], z + ayak[2]), .022, '#77716a', 'm.6', 6)
+    def demir(s, a, b, y0, y1, z=.12, c='#1f2023', adim=.12):  # siyah ferforje korkuluk
+        for h in (y0, y1): s.kt(a, b, h - .012, h + .012, z - .012, z + .012, c, 'm.6'); [s.kt(x - .012, x + .012, h - .012, h + .012, 0, z, c, 'm.6') for x in (a, b)]
+        n = max(2, round((b - a) / (adim if s.y else .4)))
+        for i in range(n + 1): x = a + (b - a) * i / n; s.kt(x - .006, x + .006, y0, y1, z - .006, z + .006, c, 'm.6'); s.y and i % 2 and s.o.torna([(.03, 0), (.042, 0)], c, 'm.6', 7, 'z', (x, (y0 + y1) / 2, z + .004))
+    KALIP = {'gomlek': ((0, .42), (.06, .62), (.1, 1.0), (.3, 1.06), (.33, .66), (1, .7)), 'elbise': ((0, .4), (.08, .5), (.35, .46), (1, 1.0)), 'paca': ((0, .98), (.42, 1.04), (.45, .92), (1, .98)), 'bez': ((0, 1), (1, 1)), 'etek': ((0, .5), (1, 1.0)), 'atki': ((0, 1), (1, .96))}
+    def giysi(s, x, y, z, tur, c, w=.45, h=.7, c2=None, R=None, ry=0):
+        """Askıda duran giysi. c2: desen rengi"""
+        c = renk(c); c2 = renk(c2) if c2 is not None else None; R = R or random.Random(int(x * 100)); cs, sn = math.cos(ry), math.sin(ry)
+        if tur == 'sort': [s.giysi(x + k * w * .25 * cs, y, z - k * w * .25 * sn, 'paca', c, w * .5, h, c2, R, ry) for k in (-1, 1)]; return
+        if tur == 'pant': [s.giysi(x + k * w * .24 * cs, y, z - k * w * .24 * sn, 'atki', c, w * .46, h, c2, R, ry) for k in (-1, 1)]; return
+        K = s.KALIP[tur]; T_ = sorted({t for t, _ in K} | set(np.linspace(0, 1, 9 if c2 is not None else 5))) if s.y else [t for t, _ in K]; n = 8 if s.y else 2; f = R.uniform(0, 6); V, C = [], []
+        for t in T_:
+            g = np.interp(t, [q[0] for q in K], [q[1] for q in K]) * w / 2
+            for i in range(n + 1): u = -1 + 2 * i / n; d = (.012 + .028 * t) * math.sin(f + u * 6.5) if s.y else 0; V.append((x + u * g * cs + d * sn, y - h * t, z + d * cs - u * g * sn)); C.append((c2 if c2 is not None and R.random() < .42 else c) * (1 - .16 * max(0, math.sin(f + u * 6.5 + 1.2))) * (1 - .05 * t))
+        m = n + 1; s.o.ekle(V, [(j * m + i, (j + 1) * m + i, (j + 1) * m + i + 1, j * m + i + 1) for j in range(len(T_) - 1) for i in range(n)], np.array(C), 'd.92')
+        if s.y and tur in ('gomlek', 'elbise'): s.cb((x, y - .02, z), (x, y + .09, z), .005, '#8d9092', 'm.4', 4)
+    def aski(s, a, b, y, z, l, tel=True):  # l: (tür, renk, en, boy[, desen]) soldan sağa eşit aralıkla
+        tel and s.cb((a, y + .08, z), (b, y + .08, z), .008, '#6d7072', 'm.5', 4); R = random.Random(int(a * 37))
+        for i, q in enumerate(l): s.giysi(a + (b - a) * (i + .5) / len(l), y - R.uniform(0, .05), z + R.uniform(-.03, .03), q[0], q[1], q[2], q[3], q[4] if len(q) > 4 else None, R, R.uniform(-.25, .25))
+    def saksi(s, x, z, R, c='#a5583a', r=.13, h=.42, y=0, yes=('#3f6b34', '#567f3c', '#6f9247', '#2f5530'), cicek=None):
+        s.o.torna([(.0, 0), (r * .7, 0), (r, r * 1.5), (r * 1.08, r * 1.5), (r * 1.08, r * 1.75), (r * .9, r * 1.7), (.0, r * 1.6)], c, 'd.8', 12 if s.y else 6, 'y', (x, y, z)); y0 = y + r * 1.6
+        for i in range(16 if s.y else 5):  # dışa açılan yapraklar
+            q = R.uniform(0, 6.28); e, b = R.uniform(.5, 1.5) * r, R.uniform(.45, 1) * h; g = R.uniform(.03, .06) * (1 if s.y else 2.2); P = A(x + math.cos(q) * r * .3, y0, z + math.sin(q) * r * .3); O = A(x + math.cos(q) * (r * .4 + e * .6), y0 + b * .8, z + math.sin(q) * (r * .4 + e * .6)); D_ = A(x + math.cos(q) * (r * .4 + e), y0 + b * R.uniform(.7, 1), z + math.sin(q) * (r * .4 + e)); n = A(-math.sin(q), 0, math.cos(q)) * g
+            s.o.ekle([P, O - n, D_, O + n], [(0, 1, 2, 3)], renk(R.choice(yes)) * R.uniform(.8, 1.2), 'd.8'); cicek and s.y and i % 3 == 0 and s.o.kure(tuple(D_), .03, cicek, 'd.7', 6, 4)
+    def duvarbayrak(s, x, y, w=.95, z=.03):  # duvara asılı dalgalı kabartma ay yıldız
+        h = w * .62; n = 10 if s.y else 2; dy = lambda t: .05 * w * math.sin(t * 6.283); V = [(x + w * i / n, y + e * h + dy(i / n), zz) for zz in (z, z + .03) for i in range(n + 1) for e in (0, 1)]; k = 2 * (n + 1)
+        s.o.ekle(V, [(k + i * 2, k + i * 2 + 2, k + i * 2 + 3, k + i * 2 + 1) for i in range(n)] + [f for i in range(n) for f in ((i * 2, i * 2 + 2, k + i * 2 + 2, k + i * 2), (i * 2 + 1, k + i * 2 + 1, k + i * 2 + 3, i * 2 + 3))], '#c81f2c', 'd.7'); m = 20 if s.y else 8
+        cx, cy, r = x + w * .4, y + h * .5 + dy(.4), h * .27; ek = lambda P: s.o.ekle([(p, q, z + .038) for p, q in P[0]], P[1], '#f6f4f0', 'd.6'); d = r * .28; ac = 1.0  # hilal: dış ve iç yay
+        dis = [(cx + r * math.cos(ac + (6.283 - 2 * ac) * i / m), cy + r * math.sin(ac + (6.283 - 2 * ac) * i / m)) for i in range(m + 1)]; r2 = math.hypot(dis[0][0] - cx - d, dis[0][1] - cy); a2 = math.atan2(dis[0][1] - cy, dis[0][0] - cx - d); ic = [(cx + d + r2 * math.cos(a2 + (6.283 - 2 * a2) * i / m), cy + r2 * math.sin(a2 + (6.283 - 2 * a2) * i / m)) for i in range(m + 1)]
+        ek((dis + ic, [(i, i + 1, m + 2 + i, m + 1 + i) for i in range(m)])); sx = cx + r * 1.12; ek(([(sx, cy)] + [(sx - (r * .42 if i % 2 == 0 else r * .165) * math.cos(i * pi / 5), cy + (r * .42 if i % 2 == 0 else r * .165) * math.sin(i * pi / 5)) for i in range(10)], [(0, 1 + i, 1 + (i + 1) % 10) for i in range(10)]))
+    def tugla(s, a, b, y0, y1, R, c='#96452c', derz='#a08a78', z=.03, h=.075, w=.23, oyn=(.8, 1.18), uzak=None):
+        s.kt(a, b, y0, y1, -.14, z, derz if s.y else (uzak or c), 'd.92'); nr = int(round((y1 - y0) / h)); h = (y1 - y0) / max(1, nr)
+        for i in range(nr if s.y else 0):
+            x = a - (w / 2 if i % 2 else 0)
+            while x < b: p, q = max(a, x + .006), min(b, x + w - .006); q - p > .03 and s.o.ekle([(p, y0 + i * h + .006, z + .009), (q, y0 + i * h + .006, z + .009), (q, y0 + (i + 1) * h - .006, z + .009), (p, y0 + (i + 1) * h - .006, z + .009)], [(0, 1, 2, 3)], renk(c) * R.uniform(*oyn), 'd.9'); x += w
+    def karo(s, a, b, y0, y1, c, R, k=.3, z=.0, oyn=(.94, 1.05)):  # parlak karo kaplama
+        nx, ny = max(1, round((b - a) / k)), max(1, round((y1 - y0) / k)); dx, dy = (b - a) / nx, (y1 - y0) / ny
+        if not s.y: s.kt(a, b, y0, y1, -.14, z + .012, c, 'd.4'); return
+        s.kt(a, b, y0, y1, -.14, z + .006, renk(c) * .7, 'd.8'); [s.o.ekle([(a + i * dx + .004, y0 + j * dy + .004, z + .012), (a + (i + 1) * dx - .004, y0 + j * dy + .004, z + .012), (a + (i + 1) * dx - .004, y0 + (j + 1) * dy - .004, z + .012), (a + i * dx + .004, y0 + (j + 1) * dy - .004, z + .012)], [(0, 1, 2, 3)], renk(c) * R.uniform(*oyn), 'd.35') for i in range(nx) for j in range(ny)]
+    def gecit(s, a, b, der, sol, zem='#c9c4b8', serit=None, kapi='#3a2f2a'):  # içeri giren apartman girişi
+        for p, q in ((a - .02, a + .02), (b - .02, b + .02)): s.kt(p, q, 0, 2.5, -der, 0, sol, 'd.5'); serit and s.kt(p - .004, q + .004, .95, 1.12, -der, .004, serit, 'd.4')
+        s.kt(a, b, -.3, .04, -der, .02, zem, 'd.5'); s.kt(a, b, 2.44, 2.5, -der, 0, renk(sol) * .9, 'd.9'); s.kt(a, b, 0, 2.5, -der - .05, -der, kapi, 'd.6'); s.kt(a + .15, b - .15, .1, 2.1, -der, -der + .04, renk(kapi) * 1.25, 'd.5', .01); s.kt((a + b) / 2 - .01, (a + b) / 2 + .01, .1, 2.1, -der + .04, -der + .05, '#1b1715', 'd.6'); [s.kt(p, q, 1.0, 1.95, -der + .04, -der + .046, '#28343c', 'd.1') for p, q in ((a + .25, (a + b) / 2 - .08), ((a + b) / 2 + .08, b - .25))]
+    def sundurma(s, a, b, y, e, dus, c, R, kol='#1c1d20'):  # demir payandalı şıngıl örtülü ince saçak
+        n, m = (max(1, round((b - a) / .33)), 4) if s.y else (1, 1)
+        for i in range(n):
+            for j in range(m): p, q = a + (b - a) * i / n, a + (b - a) * (i + 1) / n; z0, z1 = e * j / m, e * (j + 1) / m; h = lambda z: y - dus * z / e; k = .012 * (1 if s.y else 0); s.o.ekle([(p, h(z0) , z0), (p, h(z1) + k, z1), (q, h(z1) + k, z1), (q, h(z0), z0)], [(0, 1, 2, 3)], renk(c) * R.uniform(.86, 1.14), 'd.92')
+        s.kt(a, b, y - dus - .11, y - dus + .012, e - .03, e, renk(c) * .8, 'd.8'); s.o.ekle([(a, y - .04, 0), (b, y - .04, 0), (b, y - dus - .05, e - .03), (a, y - dus - .05, e - .03)], [(0, 1, 2, 3)], '#cfc8ba', 'd.8')
+        for i in range(max(2, round((b - a) / 2.6)) if kol else 0): x = a + .2 + (b - a - .4) * i / (max(2, round((b - a) / 2.6)) - 1); s.o.tup(egri([(x, y - .75, .02), (x, y - .55, e * .35), (x, y - dus - .06, e * .85)], 7 if s.y else 2), .014, kol, 'm.6', 5); s.y and s.o.torna([(.07, 0), (.085, 0)], kol, 'm.6', 10, 'x', (x, y - .3, .16))
+def gazkutu(s, x, y=1.0, z=.0): s.kt(x - .21, x + .21, y, y + .62, z, z + .22, '#eab82a', 'd.45', .015); s.y and (s.kt(x - .18, x + .18, y + .03, y + .59, z + .22, z + .227, '#e0ad22', 'd.45', .006), s.kt(x - .1, x + .02, y + .38, y + .5, z + .227, z + .23, '#f4ecd4', 'd.5')); s.gaz([(x, y + .6, z + .06), (x, 2.62, z + .06)], .02, '#eab82a')
+def one(f, e, ek=None):  # cepheyi e kadar öne taşır; ek: yerinde kalan parçalar
+    def yap(y): s, d = f(y), Yol(y); d.o.birles(s.o, np.eye(3), A(0, 0, e)); ek and ek(d); return d
+    return yap
+def dolu(s, EN, G, e, c, y1=U, x0=0):  # öne taşan dolu duvar: boşlukların çevresi
+    u = x0
+    for a, b, v, w in G: s.kt(u, a, 0, y1, -e, 0, c); v > 0 and s.kt(a, b, 0, v, -e, 0, c); s.kt(a, b, w, y1, -e, 0, c); u = b
+    s.kt(u, EN, 0, y1, -e, 0, c); s.boya(x0, EN, 0, y1, G, c, .004, False)
+def koseler(P, pay):  # dışbükey dörtgeni her kenarından pay[i] kadar büyütür; P saat yönünün tersine [(x, z)], kenar i: P[i] → P[i + 1]
+    n = len(P); L = []
+    for i in range(n): (a, b), (c, d) = P[i], P[(i + 1) % n]; l = math.hypot(c - a, d - b); u, v = (c - a) / l, (d - b) / l; L.append((a - v * pay[i], b + u * pay[i], u, v))
+    R = []
+    for i in range(n): (a, b, u, v), (c, d, p, q) = L[i - 1], L[i]; t = ((c - a) * q - (d - b) * p) / (u * q - v * p); R.append((a + u * t, b + v * t))
+    return R
+def duzcati(s, P, pay, kat, alt='#d5d3ce', ust='#7d7a75', yu=.5):  # binanın gerçek köşelerine oturan geniş saçaklı düz çatı; kat: alından dışarı [(y0, y1, taşma, renk)]
+    Q = koseler(P, pay); n = len(P); duz = lambda K, y, c, ters: s.o.ekle([(x, y, z) for x, z in K], [tuple(range(n))[::-1] if ters else tuple(range(n))], c, 'd.92'); yon = sum(P[i][0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * P[i][1] for i in range(n)) > 0
+    duz(Q, 0, alt, not yon); duz(Q, yu, ust, yon)
+    for y0, y1, e, c in kat:
+        K, I = koseler(Q, [e] * n), koseler(Q, [-.12] * n)
+        for i in range(n): j = (i + 1) % n; (a, b), (p, q), (g, h), (k, m) = K[i], K[j], I[i], I[j]; s.o.ekle([(a, y0, b), (p, y0, q), (p, y1, q), (a, y1, b), (g, y0, h), (k, y0, m), (k, y1, m), (g, y1, h)], [(0, 1, 2, 3), (3, 2, 6, 7), (1, 0, 4, 5), (5, 4, 7, 6)], c, 'd.7')

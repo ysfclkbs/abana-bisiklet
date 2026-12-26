@@ -1,6 +1,6 @@
-# Trafik ve park araçları: gerçek ölçülü, markasız üç araç (iki hatchback, bir hafif ticari). Ön +z, sol +x, yer y=0, z=0 iki aksın ortası.
-#   blender -b --factory-startup --python araclar/blender/oto.py -- golf|clio|doblo|ortak [--resim <klasör>]
-# Her araç Toros gibi binilmeye hazırdır: govde, kapi_{on,arka}_{sol,sag} (menteşesinden döner; doblo'nun arka kapısı geriye kayar), her birinin camı (_cam) ve uzak eş (u).
+# Trafik ve park araçları: gerçek ölçülü, markasız dört araç (iki hatchback, bir hafif ticari, bir yolcu minibüsü). Ön +z, sol +x, yer y=0, z=0 iki aksın ortası.
+#   blender -b --factory-startup --python araclar/blender/oto.py -- golf|clio|doblo|minibus|ortak [--resim <klasör>]
+# Her araç Toros gibi binilmeye hazırdır: govde, kapi_{on,arka}_{sol,sag} (menteşesinden döner; doblo'nun ve minibüsün arka kapısı geriye kayar), her birinin camı (_cam) ve uzak eş (u).
 # 'ortak': tekerler ve direksiyon. Sürücü köşesi (koltuk, pedal, direksiyon) her araçta Toros'takinin (0, DY, DZ) kaydırılmışıdır: aynı oturuş ve direksiyon çevirme duruşu hepsine uyar.
 # Gövde düz kutu uzayında kurulup kesilir, en sonda bük() ile burun, kuyruk ve tavan kavisleri verilir; normaller kesilmemiş yüzeyden alınır.
 import bpy, bmesh, sys, os, math, numpy as np
@@ -51,7 +51,19 @@ ARAC = dict(
   YAN=[('on', [(.735, 1.085), (.415, 1.635), (-.262, 1.658), (-.262, 1.085)]), ('arka', [(-.4, 1.085), (-.4, 1.658), (-1.15, 1.652), (-1.15, 1.085)]), ('govde', [(-1.3, 1.085), (-1.3, 1.65), (-1.84, 1.625), (-1.89, 1.085)])], DIREK=[(-.25, 1.07), (-.25, 1.672), (-.412, 1.672), (-.412, 1.07)],
   ONCAM=[(-.765, 1.085), (.765, 1.085), (.62, 1.685), (-.62, 1.685)], ARCAM=[(-.68, 1.12), (.68, 1.12), (.6, 1.63), (-.6, 1.63)],
   onk=(.27, 2.6, [(.2, .08), (.34, .01), (.5, 0), (.64, .015), (.8, .07), (.95, .14)]), ark=(.06, 3, [(.26, .04), (.4, 0), (.62, 0), (.7, .035), (2, .035)]), yay=(.03, .015, -.6),
-  far=[(.43, .7), (.43, .79), (.6, .885), (.98, .985), (.98, .83), (.74, .695)], stop=[(.745, .86), (.745, 1.36), (.98, 1.38), (.98, .84)], plaka=(.58, .8), egzoz=(.5,)))
+  far=[(.43, .7), (.43, .79), (.6, .885), (.98, .985), (.98, .83), (.74, .695)], stop=[(.745, .86), (.745, 1.36), (.98, 1.38), (.98, .84)], plaka=(.58, .8), egzoz=(.5,)),
+ # uzun, yüksek tavanlı yolcu minibüsü; oturma yeri (DY, DZ) kadar yukarıda ve önde, ikinci sıra DZR kadar
+ minibus=dict(AKS=1.875, IZ=.865, TR=.35, ON=2.9, ARKA=-3.08, DY=.38, DZ=1.0, DZR=.75, TAV=2.48, KUBBE=.05, SINIR=.5,
+  EN=[(-3.08, .965), (-2.8, .985), (-2, .995), (0, .995), (1.5, .99), (2.1, .968), (2.9, .9)],
+  OMUZ=[(-3.08, 1.25), (0, 1.25), (1.4, 1.245), (1.9, 1.23), (2.3, 1.195), (2.6, 1.14), (2.9, 1.045)],
+  KAPUT=[(-3.08, .0), (1.4, .02), (1.9, .07), (2.4, .075), (2.9, .04)], ALT=[(-3.08, .42), (-2.4, .36), (-1.2, .315), (1.2, .315), (2.3, .315), (2.9, .33)],
+  ZF=[(1.1, 2.38), (1.25, 2.22), (1.4, 2.06), (1.7, 1.76), (2.04, 1.44), (2.22, 1.2), (2.38, .92), (2.5, .62), (2.6, .35)], ZR=[(1.1, -3.075), (1.5, -3.065), (2.0, -3.04), (2.35, -3.0), (2.6, -2.95)], W=[(1.1, .975), (1.4, .958), (1.8, .925), (2.15, .885), (2.4, .84), (2.6, .79)],
+  KAPI=dict(on=[(1.385, .36), (1.405, .5), (1.45, .72), (1.49, .9), (1.49, 1.25), (1.45, 1.36), (1.075, 2.03), (.55, 2.06), (.55, .36)], arka=[(.55, .36), (.55, 2.06), (-.85, 2.06), (-.85, .36)]),
+  YAN=[('on', [(1.375, 1.35), (1.035, 1.975), (.67, 1.99), (.67, 1.35)]), ('arka', [(.42, 1.35), (.42, 1.99), (-.74, 1.99), (-.74, 1.35)]), ('govde', [(-.97, 1.35), (-.97, 1.99), (-1.88, 1.985), (-1.88, 1.35)]), ('govde', [(-2.02, 1.35), (-2.02, 1.985), (-2.79, 1.965), (-2.82, 1.35)])],
+  DIREK=[(.662, 1.337), (.662, 2.003), (.428, 2.003), (.428, 1.337)], DIREK2=[[(-.748, 1.337), (-.748, 2.003), (-.962, 2.003), (-.962, 1.337)], [(-1.888, 1.337), (-1.888, 1.998), (-2.012, 1.998), (-2.012, 1.337)]],
+  ONCAM=[(-.865, 1.36), (.865, 1.36), (.735, 2.04), (-.735, 2.04)], ARCAM=[(-.77, 1.38), (.77, 1.38), (.72, 1.98), (-.72, 1.98)],
+  onk=(.3, 2.7, [(.2, .06), (.36, .0), (.62, 0), (.8, .015), (.92, .05), (1.0, .085)]), ark=(.05, 3, [(.3, .03), (.45, 0), (.7, 0), (.8, .02), (2, .02)]), yay=(.0045, .012, 0.),
+  far=[(.55, .78), (.54, .86), (.66, .965), (1.07, 1.1), (1.07, .92), (.82, .8)], stop=[(.835, 1.0), (.835, 1.52), (1.08, 1.54), (1.08, .98)], plaka=(.47, 1.02), egzoz=(.55,)))
 
 # ================= ortak parçalar: tekerler ve direksiyon
 def don_teker(tur, y=True, R=.316, w=.2):
@@ -89,7 +101,7 @@ if AD == 'ortak':
     sys.exit()
 
 # ================= gövde
-S = ARAC[AD]; globals().update({k: ara(S[k]) for k in ('EN', 'OMUZ', 'KAPUT', 'ALT', 'ZF', 'ZR', 'W')}); AKS, TR, ONZ, ARZ, DY, DZ, TAV, KAPI, SINIR = (S[k] for k in ('AKS', 'TR', 'ON', 'ARKA', 'DY', 'DZ', 'TAV', 'KAPI', 'SINIR')); IZ = S['IZ']; KICI = EN(0) - .14; VAN = AD == 'doblo'
+S = ARAC[AD]; globals().update({k: ara(S[k]) for k in ('EN', 'OMUZ', 'KAPUT', 'ALT', 'ZF', 'ZR', 'W')}); AKS, TR, ONZ, ARZ, DY, DZ, TAV, KAPI, SINIR = (S[k] for k in ('AKS', 'TR', 'ON', 'ARKA', 'DY', 'DZ', 'TAV', 'KAPI', 'SINIR')); IZ = S['IZ']; KICI = EN(0) - .14; VAN = AD in ('doblo', 'minibus'); MINI = AD == 'minibus'; KEMI = .02 if not MINI else .08  # KEMI: tekerlek yuvasının iç yüzü
 mats = {k: malzeme(k, .5) for k in MAL}
 onE, onP, onY = S['onk'][0], S['onk'][1], ara(S['onk'][2]); arE, arP, arY = S['ark'][0], S['ark'][1], ara(S['ark'][2]); yOn, yAr, yMer = S['yay']; ENB = max(q[1] for q in S['EN'])
 def buk(v):  # kutu uzayından gerçek biçime: burnun ve kuyruğun önden bakıştaki kavsi, yandan bakıştaki profili, tavanın yayı
@@ -123,7 +135,7 @@ def govde(d=0., mat='boya'):
     for z, e in Z: k = kesit(z, d + e); H.append([(x, y, z) for x, y in k] + [(-x, y, z) for x, y in k[-2:0:-1]])
     return ag(H, mat, 7)
 ONK, ARK = (.2, .15) if not VAN else (.17, .05)  # camların önden ve arkadan bakıştaki kavsi
-DAR = lambda z: 1 - dict(golf=.035, clio=.05, doblo=0)[AD] * (1 - yumus(ARZ + .1, -.4, z))
+DAR = lambda z: 1 - dict(golf=.035, clio=.05, doblo=0, minibus=0)[AD] * (1 - yumus(ARZ + .1, -.4, z))
 def halka(y, ic, d):
     w, f, r = float(W(y)) - ic - d, float(ZF(y)) - ic * 1.6 - d * 1.6, float(ZR(y)) + ic * 1.3 + d * 1.3; q = []; g = (f - ONK - .02) - (r + ARK + .02)
     xs = [0, .15, .3, .45, .6, .73, .83, .91, .965]; q += [(w * t, f - ONK * t ** 2.4) for t in xs]; q += [tuple(p) for p in yuvarla([(w * .965, f - ONK * .92), (w, f - ONK - .035), (w, f - ONK - .1)], [0, .05, 0], 3)[1:-1]]
@@ -168,17 +180,17 @@ ayna = lambda p, s: [(q[0] * s, q[1]) for q in p]
 
 YON = [('sol', 1), ('sag', -1)]; duz_g, duz_k = govde(), kabin(); G, KB = esle(duz_g), esle(duz_k); kes = []; KEM = TR + .052; KY = TR + .012; cam, kapi_g, kapi_k = [], {}, {}
 for z in (AKS, -AKS):
-    for s in (-1, 1): kes.append(prizma([(z + KEM * math.cos(a), KY + KEM * math.sin(a)) for a in np.linspace(-.6, pi + .6, 30)], 'x', s * .52, s * 1.1, 'siyah', 1, .001))
+    for s in (-1, 1): kes.append(prizma([(z + KEM * math.cos(a), KY + KEM * math.sin(a)) for a in np.linspace(-.6, pi + .6, 30)], 'x', s * (.5 + KEMI), s * 1.1, 'siyah', 1, .001))
 TABAN = .318 + DY; CX = KICI - .035
 oda = prizma([(-CX, ARZ + .2), (CX, ARZ + .2), (CX, .9 + DZ), (-CX, .9 + DZ)], 'y', TABAN - .008, 1.6 if VAN else 1.25, 'ic', 3, .06)
-mantik(oda, [prizma([(-AKS + (KEM + .03) * math.cos(a), KY + (KEM + .03) * math.sin(a)) for a in np.linspace(-.6, pi + .6, 24)], 'x', s * .49, s * 1.1, 'ic', 1, .001) for s in (-1, 1)] + [prizma([(AKS + (KEM + .03) * math.cos(a), KY + (KEM + .03) * math.sin(a)) for a in np.linspace(-.6, pi + .6, 24)], 'x', s * .49, s * 1.1, 'ic', 1, .001) for s in (-1, 1)]); kes.append(oda)
+mantik(oda, [prizma([(-AKS + (KEM + .03) * math.cos(a), KY + (KEM + .03) * math.sin(a)) for a in np.linspace(-.6, pi + .6, 24)], 'x', s * (.47 + KEMI), s * 1.1, 'ic', 1, .001) for s in (-1, 1)] + [prizma([(AKS + (KEM + .03) * math.cos(a), KY + (KEM + .03) * math.sin(a)) for a in np.linspace(-.6, pi + .6, 24)], 'x', s * (.47 + KEMI), s * 1.1, 'ic', 1, .001) for s in (-1, 1)]); kes.append(oda)
 ACIK = {k: [(z, max(y, TABAN + .035)) for z, y in genislet(v, -.05)] for k, v in KAPI.items()}
 KUSAK = [(.735, .258), (.2, .3), (-.27, .372), (-.62, .35), (-.83, .275), (-.82, .25)]
 for k, c in KAPI.items():
     for ad, s in YON:
         x = esle(duz_g); AD == 'clio' and mantik(x, mantik(prizma(KUSAK, 'x', s * KICI, s * 1.1, 'plastik', 3, .02), govde(.004, 'plastik'))); mantik(x, prizma(genislet(c, -.0025), 'x', s * KICI, s * 1.1, 'boya', 2, .006), 'INTERSECT'); kapi_g[k + '_' + ad] = x
-        kes += [prizma(genislet(c, .0025 if k == 'on' else .0018), 'x', s * KICI, s * 1.1, 'siyah', 2, .006), prizma(ACIK[k], 'x', s * .6, s * .8, 'siyah', 3, .05)]
-YAK = dict(golf=.24, clio=.2, doblo=.18)[AD]  # stopun yandan sarma boyu
+        kes += [prizma(genislet(c, .0025 if k == 'on' else .0018), 'x', s * KICI, s * 1.1, 'siyah', 2, .006), prizma(ACIK[k], 'x', s * .6, s * (.8 if not MINI else .9), 'siyah', 3, .05)]
+YAK = dict(golf=.24, clio=.2, doblo=.18, minibus=.18)[AD]  # stopun yandan sarma boyu
 def oyuk(p, d, on=True, mat='siyah', r=.012, hedef=None, seg=3):  # ön ya da arka yüzde, yüzeyi izleyen sığ oyuk
     z = (ONZ - .45, ONZ + .1) if on else (ARZ + YAK, ARZ - .1); f = prizma(p, 'z', *z, mat, seg, r); (hedef if hedef is not None else kes).append(mantik(f, govde(d, mat)))
 def derin(p, d, on=True, mat='siyah', r=.012): kes.append(prizma(p, 'z', ONZ - d if on else ARZ + d, ONZ + .1 if on else ARZ - .1, mat, 3, r))
@@ -198,13 +210,19 @@ elif AD == 'clio':
     derin([(-.44, .69), (-.17, .668), (-.08, .59), (.08, .59), (.17, .668), (.44, .69), (.44, .73), (.15, .728), (.09, .762), (-.09, .762), (-.15, .728), (-.44, .73)], .06, r=.012); derin([(-.6, .265), (.6, .265), (.73, .35), (.66, .455), (-.66, .455), (-.73, .35)], .07, r=.03)
     for s in (-1, 1): hat([(s * .69, .95), (s * .685, 1.45), (s * .655, 1.8), (s * .6, 2.03)], 'y', .6, 1.2); hat([(AKS + .33, .55), (ONZ - .3, .65)], 'x', s * .7, s * 1.); hat([(-AKS - .3, .58), (ARZ + .22, .745)], 'x', s * .7, s * 1.); hat([(s * .63, 1.0), (s * .6, .84), (s * .56, .7), (s * .5, .628)], 'z', ARZ + .4, ARZ - .1)
     hat([(-.605, 2.055), (.605, 2.055)], 'y', .6, 1.2); hat([(-.5, .628), (.5, .628)], 'z', ARZ + .4, ARZ - .1); oyuk([(-.6, .22), (.6, .22), (.74, .3), (.66, .455), (-.66, .455), (-.74, .3)], .012, False, r=.03)
+elif MINI:
+    kes.append(mantik(prizma([(-1.1, .2), (1.1, .2), (1.1, .6), (.62, .63), (-.62, .63), (-1.1, .6)], 'z', AKS + .2, ONZ + .1, 'plastik', 3, .02), govde(.004, 'plastik')))  # siyah alt tampon
+    derin([(-.36, .575), (.36, .575), (.5, .74), (.42, .935), (-.42, .935), (-.5, .74)], .06, r=.03); derin([(-.62, .345), (.62, .345), (.66, .4), (-.66, .4)], .07, r=.015); oyuk([(-.34, .41), (.34, .41), (.34, .53), (-.34, .53)], .01, mat='plastik')
+    for s in (-1, 1): derin(ayna([(.7, .36), (.86, .38), (.86, .5), (.72, .5)], s), .12)
+    for s in (-1, 1): hat([(s * .8, 1.5), (s * .8, 2.1), (s * .75, 2.5), (s * .7, 2.74)], 'y', .8, 1.5); hat([(s * .83, 1.4), (s * .83, .62)], 'z', ARZ + .4, ARZ - .1); hat([(-.88, 1.13), (-2.98, 1.13)], 'x', s * .7, s * 1.1, .012); hat([(-AKS - .4, .62), (ARZ + .1, .62)], 'x', s * .7, s * 1.1)
+    hat([(-.7, 2.74), (.7, 2.74)], 'y', .8, 1.5); hat([(-.99, .62), (.99, .62)], 'z', ARZ + .4, ARZ - .1); hat([(0, 1.4), (0, .62)], 'z', ARZ + .4, ARZ - .1); oyuk([(-.34, .94), (.34, .94), (.34, 1.11), (-.34, 1.11)], .015, False, 'boya', .02)
 else:
     derin([(-.4, .715), (.4, .715), (.4, .79), (-.4, .79)], .06, r=.012); derin([(-.58, .34), (.58, .34), (.52, .51), (-.52, .51)], .07)
     for s in (-1, 1): derin(ayna([(.65, .35), (.8, .38), (.8, .47), (.68, .47)], s), .16)
     for s in (-1, 1): hat([(s * .76, 1.2), (s * .76, 1.6), (s * .72, 1.9), (s * .67, 2.1)], 'y', .7, 1.3); hat([(AKS + .33, .58), (ONZ - .3, .7)], 'x', s * .7, s * 1.); hat([(-AKS - .3, .6), (ARZ + .2, .672)], 'x', s * .7, s * 1.); hat([(s * .735, 1.2), (s * .735, .675)], 'z', ARZ + .4, ARZ - .1)
     hat([(-.67, 2.12), (.67, 2.12)], 'y', .7, 1.3); hat([(-.9, .675), (.9, .675)], 'z', ARZ + .4, ARZ - .1); oyuk([(-.34, .72), (.34, .72), (.34, .89), (-.34, .89)], .015, False, 'boya', .02)
     for s in (-1, 1): hat([(-1.26, .955), (-2.02, .955)], 'x', s * .7, s * 1.)  # sürgülü kapının rayı
-D0, D1, D2, D3 = (-1.42, -1.56, .785, .91) if AD == 'clio' else (-1.5, -1.66, .77, .9); kes.append(mantik(yol([(D0, D2), (D0, D3), (D1, D3), (D1, D2)], 'x', -.7, -1.05, kapali=True), govde(.009, 'siyah')))  # yakıt kapağı
+D0, D1, D2, D3 = (-1.42, -1.56, .785, .91) if AD == 'clio' else (-1.5, -1.66, .77, .9) if not MINI else (-2.5, -2.68, .8, .96); kes.append(mantik(yol([(D0, D2), (D0, D3), (D1, D3), (D1, D2)], 'x', -.7, -1.05, kapali=True), govde(.009, 'siyah')))  # yakıt kapağı
 mantik(G, kes)
 
 # ================= kabin: içi boşaltılır, camlar kesilir
@@ -216,12 +234,12 @@ for s in (-1, 1):
     for k, p in S['YAN']: pencere(p, 'x', s * .3, s * 1.05, k if k == 'govde' else f"kapi_{k}_{'sol' if s > 0 else 'sag'}")
     kes.append(mantik(prizma(S['DIREK'], 'x', s * .3, s * 1.05, 'parlak', 2, .004), kabin(.003, 'parlak', KALT - .12)))  # orta direk parlak siyah
     if AD == 'clio': kes.append(mantik(prizma([(-.944, 1.022), (-.944, 1.215), (-1.02, 1.18), (-1.215, 1.115), (-1.2, 1.08)], 'x', s * .3, s * 1.05, 'parlak', 2, .01), kabin(.003, 'parlak', KALT - .12)))
-    if VAN: kes.append(mantik(prizma([(-1.16, 1.07), (-1.16, 1.665), (-1.295, 1.665), (-1.295, 1.07)], 'x', s * .3, s * 1.05, 'parlak', 2, .004), kabin(.003, 'parlak', KALT - .12)))
-pencere(S['ONCAM'], 'z', .1, 1.5, cer=.02, r=.06); pencere(S['ARCAM'], 'z', ARZ + .6, -2.5, cer=.022, r=.05)
+    for q in S.get('DIREK2', [[(-1.16, 1.07), (-1.16, 1.665), (-1.295, 1.665), (-1.295, 1.07)]]) if VAN else (): kes.append(mantik(prizma(q, 'x', s * .3, s * 1.05, 'parlak', 2, .004), kabin(.003, 'parlak', KALT - .12)))
+pencere(S['ONCAM'], 'z', .1 if not MINI else 1., 1.5 if not MINI else 2.6, cer=.02, r=.06); pencere(S['ARCAM'], 'z', ARZ + .6, -2.5 if not MINI else -3.4, cer=.022, r=.05)
 def hatk(p, eksen, a, b): kes.append(mantik(yol(p, eksen, a, b), kabin(.008, 'siyah', KALT - .12)))
-ust = TAV - .035; wx = float(W(TAV - .06)) - .09
-for s in (-1, 1): hatk([(s * (float(W(KALT)) - (.17 if not VAN else .125)), KALT), (s * (float(W(1.05)) - (.13 if not VAN else .118)), 1.05), (s * wx, ust)], 'z', -1.5, -2.5)
-hatk([(-wx, ust), (wx, ust)], 'z', -1.5, -2.5)
+AR_ = (-1.5, -2.5) if not MINI else (-2.4, -3.4); ust = TAV - .035; wx = float(W(TAV - .06)) - .09
+for s in (-1, 1): hatk([(s * (float(W(KALT)) - (.17 if not VAN else .125)), KALT), (s * (float(W(1.05 if not MINI else 1.5)) - (.13 if not VAN else .118)), 1.05 if not MINI else 1.5), (s * wx, ust)], 'z', *AR_)
+hatk([(-wx, ust), (wx, ust)], 'z', *AR_); MINI and hatk([(0, KALT), (0, ust)], 'z', *AR_)
 if VAN:
     for s in (-1, 1): T_ = ayna(S['stop'], s); kes.append(mantik(prizma(T_, 'z', ARZ + .18, ARZ - .1, 'kirmizi', 3, .012), kabin(.016, 'kirmizi', KALT - .12))); kabuk(T_, .0005, .006, 'kmercek', False, f=lambda d, m: kabin(d, m, KALT - .12))
 mantik(KB, kes)
@@ -246,7 +264,7 @@ def yuzde(z, y):  # gövdenin yan yüzünün x'i
     k = kesit(z); return float(np.interp(y, k[3:YT + 1, 1], k[3:YT + 1, 0]))
 Z0 = ONZ - .004
 for s in (-1, 1):  # far içi: mercekli ana ışık, uzun far çanağı, gündüz ışığı şeridi, sinyal
-    F_ = S['far']; yo = 1 if not VAN else 1.35; (x0, y0), (x1, y1) = F_[0], F_[3]; ax = lambda t: x0 + .02 + (min(x1, float(EN(ONZ - .1))) - x0 - .06) * t; ay = lambda t: float(np.interp(ax(t), [q[0] for q in (F_[0], F_[5], F_[4])], [q[1] for q in (F_[0], F_[5], F_[4])])); uy = lambda t: float(np.interp(ax(t), [F_[1][0], F_[2][0], F_[3][0]], [F_[1][1], F_[2][1], F_[3][1]]))
+    F_ = S['far']; yo = 1 if not VAN else 1.35 if not MINI else 1.6; (x0, y0), (x1, y1) = F_[0], F_[3]; ax = lambda t: x0 + .02 + (min(x1, float(EN(ONZ - .1))) - x0 - .06) * t; ay = lambda t: float(np.interp(ax(t), [q[0] for q in (F_[0], F_[5], F_[4])], [q[1] for q in (F_[0], F_[5], F_[4])])); uy = lambda t: float(np.interp(ax(t), [F_[1][0], F_[2][0], F_[3][0]], [F_[1][1], F_[2][1], F_[3][1]]))
     for t, r in ((.3, .031 * yo), (.62, .036 * yo)):
         o = (s * ax(t), (ay(t) + uy(t)) / 2, Z0 - .03); r = min(r, (uy(t) - ay(t)) * .44); P.torna([(r * .55, -.012), (r * .95, .004), (r * 1.04, .013), (r * 1.08, .008)], n=22, eksen='z', kay=o, **ek('krom')); P.torna([(r * .7, -.004), (r * .62, .008), (r * .35, .015), (0, .018)], n=18, eksen='z', kay=o, **ek('far'))
     q = [(s * ax(t), ay(t) + .009, Z0 - .012) for t in np.linspace(.0, .97, 14)]; cizgi(q, .0042, 'far'); cizgi([(s * ax(t), uy(t) - .008, Z0 - .014) for t in np.linspace(.05, .97, 12)], .003, 'krom'); cizgi([(s * ax(t), (ay(t) + uy(t)) / 2, Z0 - .02) for t in np.linspace(.82, .97, 5)], .011 * yo, 'turuncu')
@@ -257,9 +275,10 @@ for s in (-1, 1):  # far içi: mercekli ana ışık, uzun far çanağı, gündü
         for u in (.12, .88): cizgi([g(t, u) for t in np.linspace(.0, .98, 14)], .0045, 'kirmizi', renk_='#ff4a3c')
         cizgi([g(0, u) for u in np.linspace(.12, .88, 5)], .0045, 'kirmizi', renk_='#ff4a3c'); cizgi([g(t, .5) for t in np.linspace(.1, .34, 5)], .017, 'far', yassi=(1, .3), yukari=(0, 1, 0)); cizgi([g(t, .5) for t in np.linspace(.44, .72, 6)], .017, 'turuncu', yassi=(1, .3), yukari=(0, 1, 0))
     else:
-        for a, b, m in ((.875, .97, 'kirmizi'), (.985, 1.02, 'far')): cizgi([(s * x, (a + b) / 2, A0) for x in (.77, .8, .83, .855)], (b - a) / 2, m, yassi=(1, .2), yukari=(0, 1, 0), renk_='#ff4a3c' if m == 'kirmizi' else None)
+        SX, SY = (0, 0) if not MINI else (.095, .16)
+        for a, b, m in ((.875, .97, 'kirmizi'), (.985, 1.02, 'far')): cizgi([(s * (x + SX), (a + b) / 2 + SY, A0) for x in (.77, .8, .83, .855)], (b - a) / 2, m, yassi=(1, .2), yukari=(0, 1, 0), renk_='#ff4a3c' if m == 'kirmizi' else None)
         A1 = lambda y: float(ZR(y)) + ARK * .8 + .012
-        for a, b, m in ((1.06, 1.15, 'turuncu'), (1.18, 1.34, 'kirmizi')): cizgi([(s * .8, y, A1(y)) for y in np.linspace(a, b, 4)], .024, m, yassi=(.25, 1), yukari=(0, 0, 1), renk_='#ff4a3c' if m == 'kirmizi' else None)
+        for a, b, m in ((1.06, 1.15, 'turuncu'), (1.18, 1.34, 'kirmizi')): cizgi([(s * (.8 + SX), y, A1(y)) for y in np.linspace(a + SY, b + SY, 4)], .024, m, yassi=(.25, 1), yukari=(0, 0, 1), renk_='#ff4a3c' if m == 'kirmizi' else None)
 # ızgaralar
 if AD == 'golf':
     for y in (.636, .653, .67): yatay(-.4, .4, y, ONZ - .022, .0055, .02, 'siyah', renk_='#232527')
@@ -268,11 +287,15 @@ elif AD == 'clio':
     for y in (.702, .717): yatay(-.42, .42, y, ONZ - .03, .005, .018, 'siyah', renk_='#2a2c2e')
     for s in (-1, 1): cizgi([(s * .425, .686, ONZ - .004), (s * .17, .664, ONZ - .003), (s * .085, .588, ONZ - .003), (0, .584, ONZ - .003)], .0045, 'krom', yassi=(1, .8), yukari=(0, 0, 1)); cizgi([(s * (.18 + .24 * t), .709 + .004 * t, ONZ - .012) for t in np.linspace(0, 1, 5)], .008, 'krom', yassi=(.8, .5), yukari=(0, 1, 0))
     P.kutu((0, .672, ONZ - .03), (.12, .13, .05), **ek('parlak'), r=.02); [yatay(-.6, .6, y, ONZ - .03, .007, .024, 'plastik') for y in (.29, .32, .35, .38, .41, .44)]
+elif MINI:
+    IZ_ = lambda y: float(np.interp(y, [.575, .74, .935], [.36, .5, .42])) - .012
+    for y in (.62, .665, .71, .755, .8, .845, .89): yatay(-IZ_(y), IZ_(y), y, ONZ - .026, .013, .022, 'siyah', renk_='#2a2c2f')
+    q = [(-.36, .575), (.36, .575), (.5, .74), (.42, .935), (-.42, .935), (-.5, .74)]; P.tup([(x * (1 - t) + X * t, y * (1 - t) + Y * t, ONZ - .001) for (x, y), (X, Y) in zip(q, q[1:] + q[:1]) for t in np.linspace(0, 1, 9)[:-1]], .013, C('parlak'), 'parlak', 6, kapali=True); [yatay(-.6, .6, y, ONZ - .03, .009, .024, 'plastik') for y in (.36, .385)]
 else:
     for y in (.737, .767): yatay(-.4, .4, y, ONZ - .02, .012, .02, 'siyah', renk_='#25272a')
     yatay(-.41, .41, .796, ONZ - .012, .01, .014, 'krom'); [yatay(-.56, .56, y, ONZ - .03, .009, .024, 'plastik') for y in (.375, .415, .455)]
 for s in (-1, 1):  # sis farları
-    x, y = dict(golf=(.7, .318), clio=(.655, .362), doblo=(.735, .415))[AD]; P.torna([(.02, -.01), (.03, .0), (.033, .006), (.035, 0)], n=20, eksen='z', kay=(s * x, y, ONZ - .045), **ek('krom')); P.torna([(.029, .002), (.02, .006), (0, .008)], n=18, eksen='z', kay=(s * x, y, ONZ - .045), **ek('far'))
+    x, y = dict(golf=(.7, .318), clio=(.655, .362), doblo=(.735, .415), minibus=(.79, .435))[AD]; P.torna([(.02, -.01), (.03, .0), (.033, .006), (.035, 0)], n=20, eksen='z', kay=(s * x, y, ONZ - .045), **ek('krom')); P.torna([(.029, .002), (.02, .006), (0, .008)], n=18, eksen='z', kay=(s * x, y, ONZ - .045), **ek('far'))
     if AD == 'clio': P.torna([(.045, -.006), (.054, .0), (.056, .012), (.05, .014), (.044, .006)], n=26, eksen='z', kay=(s * x, y, ONZ - .035), **ek('krom'))
 # plakalar
 def yazi(y, z, s):
@@ -281,12 +304,12 @@ for y, z, s in ((S['plaka'][0], ONZ, 1), (S['plaka'][1], ARZ, -1)): P.kutu((0, y
 for s in (-1, 1): P.cubuk((s * .27, S['plaka'][1] + .072, ARZ + .004), (s * .2, S['plaka'][1] + .072, ARZ + .004), .006, **ek('far'), n=6)
 yatay(-.24, .24, S['plaka'][1] + .078, ARZ + .004, .02, .02, 'siyah', 5)
 if AD == 'clio': yatay(-.5, .5, .642, ARZ - .002, .014, .012, 'krom'); [yatay(s * .33, s * .6, y, ARZ + .004, .008, .012, 'siyah', 5) for s in (-1, 1) for y in (.33, .36, .39, .42)]
-if VAN: yatay(-.42, .42, .925, ARZ - .002, .035, .022, 'parlak')
+if VAN: yatay(-.42, .42, .925 if not MINI else 1.15, ARZ - .002, .035, .022, 'parlak')
 if AD == 'golf': P.torna([(.045, .0), (.045, .01), (.036, .014), (0, .015)], n=24, eksen='z', kay=(0, .845, ARZ - .02 + .0), **ek('krom')) if False else P.kutu((0, .79, ARZ + .002), (.16, .026, .012), **ek('siyah'), r=.004)
 for q in S['egzoz']: P.cubuk((-q, float(ALT(ARZ)) + .015, ARZ + .28), (-q, float(ALT(ARZ)) + .005, ARZ - .005), .026, '#8b8d8e', 'krom', 14); P.cubuk((-q, float(ALT(ARZ)) + .005, ARZ - .004), (-q, float(ALT(ARZ)) + .005, ARZ - .0065), .021, **ek('siyah'), n=14)
 # yanlar: kapı kolları, aynalar, marşpiyel, kemer ağızları, cam altı fitili
 for yn, s in YON:
-    for k, z, y in (('on', KAPI['on'][-2][0] + .15, float(OMUZ(-.1)) - .115), ('arka', (-.99 if not VAN else -.47), float(OMUZ(-.9)) - .11)):
+    for k, z, y in (('on', KAPI['on'][-2][0] + .15, float(OMUZ(-.1)) - .115), ('arka', (-.99 if not VAN else KAPI['arka'][0][0] - .14), float(OMUZ(-.9)) - .11)):
         bolum(f'kapi_{k}_{yn}'); x = yuzde(z, y)
         if AD == 'clio' and k == 'arka': P.kutu((s * (float(W(1.12)) * float(DAR(-.985)) - .004), 1.12, -.985), (.014, .11, .03), **ek('siyah'), r=.006, M=don('z', s * .4))  # gizli kol
         else: P.kutu((s * (x + .003), y, z), (.012, .042, .17), **ek('siyah'), r=.005); P.tup([(s * (x + .004), y + .002, z + .1), (s * (x + .028), y + .006, z + .075), (s * (x + .032), y + .007, z), (s * (x + .028), y + .006, z - .075), (s * (x + .004), y + .002, z - .1)], .011, C('boya'), 'boya', 8, yassi=(1.25, .75), yukari=(0, 1, 0))
@@ -300,17 +323,21 @@ for yn, s in YON:
     if AD == 'golf': bolum(f'kapi_arka_{yn}'); P.tup([(s * (float(W(q)) * float(DAR(-.95)) - .003), q, -.985 + .05 * (q - .98) / .34) for q in np.linspace(.96, 1.332, 7)], .016, **ek('parlak'), n=6, yassi=(.4, 1), yukari=(1, 0, 0))
     bolum(f'kapi_on_{yn}'); ky = S['YAN'][0][1]; by = ky[0][1]; bz = ky[0][0]; wx = float(W(by + .02)); my = by + .055; mz = bz - .015  # ayna: üçgen ayağı, boyalı kabuk, sinyal, ayna camı
     P.ekle([(s * (wx + .002), by - .01, bz + .11), (s * (wx - .004), by - .01, bz - .02), (s * (float(W(by + .085)) + .0), by + .085, bz - .045), (s * (wx - .03), by - .01, bz + .11), (s * (wx - .03), by - .01, bz - .02), (s * (float(W(by + .085)) - .03), by + .085, bz - .045)], [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)] if s < 0 else [(2, 1, 0), (3, 4, 5), (1, 4, 3, 0), (2, 5, 4, 1), (0, 3, 5, 2)], C('parlak'), 'parlak')
-    P.tup([(s * (wx - .01), by + .02, mz), (s * (wx + .06), by + .03, mz + .005), (s * (wx + .1), my - .02, mz + .01)], .016, **ek('siyah'), n=8, yassi=(.7, 1.5), yukari=(0, 1, 0)); o = (s * (wx + .145), my + (.03 if VAN else .01), mz + .012); hb = (.112, .098 if VAN else .07, .066)
-    P.kure(o, hb, C('boya'), 'boya', 20, 12); Vm = P.v[-1]; h_ = (Vm - A(*o)) / A(*hb); h_ = np.sign(h_) * np.abs(h_) ** A(.72, .72, .9); Vm[:] = A(*o) + h_ * A(*hb) * A(.93, .93, 1); Vm[:, 2] = np.maximum(Vm[:, 2], o[2] - .028); P.torna([(1, 0), (0, .0)][::-1], '#c4ced2', 'krom', 20, 'z', (0, 0, 0)); Vm = P.v[-1]; Vm[:, 0] = Vm[:, 0] * hb[0] * .82 + o[0]; Vm[:, 1] = Vm[:, 1] * hb[1] * .82 + o[1]; Vm[:, 2] = o[2] - .0295; P.f[-20:] = [q[::-1] for q in P.f[-20:]] if False else P.f[-20:]
+    P.tup([(s * (wx - .01), by + .02, mz), (s * (wx + .06), by + .03, mz + .005), (s * (wx + .1), my - .02, mz + .01)], .016, **ek('siyah'), n=8, yassi=(.7, 1.5), yukari=(0, 1, 0)); o = (s * (wx + .145), my + (.03 if VAN else .01), mz + .012); hb = (.112, .098 if VAN else .07, .066); AY = 'boya'
+    if MINI: P.tup([(s * (wx - .01), by + .3, mz - .14), (s * (wx + .1), by + .27, mz - .05), (s * (wx + .15), by + .2, mz)], .014, **ek('siyah'), n=8, yassi=(.8, 1.5), yukari=(0, 1, 0)); o = (s * (wx + .19), my + .1, mz + .012); hb = (.12, .19, .075); AY = 'plastik'  # iki kollu, siyah, iri ayna
+    P.kure(o, hb, C(AY), AY, 20, 12); Vm = P.v[-1]; h_ = (Vm - A(*o)) / A(*hb); h_ = np.sign(h_) * np.abs(h_) ** A(.72, .72, .9); Vm[:] = A(*o) + h_ * A(*hb) * A(.93, .93, 1); Vm[:, 2] = np.maximum(Vm[:, 2], o[2] - .028); P.torna([(1, 0), (0, .0)][::-1], '#c4ced2', 'krom', 20, 'z', (0, 0, 0)); Vm = P.v[-1]; Vm[:, 0] = Vm[:, 0] * hb[0] * .82 + o[0]; Vm[:, 1] = Vm[:, 1] * hb[1] * .82 + o[1]; Vm[:, 2] = o[2] - .0295; P.f[-20:] = [q[::-1] for q in P.f[-20:]] if False else P.f[-20:]
     cizgi([(o[0] + s * .0, o[1] - .014, o[2] + .0645), (o[0] + s * .05, o[1] - .012, o[2] + .059), (o[0] + s * .085, o[1] - .01, o[2] + .043), (o[0] + s * .103, o[1] - .008, o[2] + .016)], .006, 'turuncu')
     bolum('govde')
     for z in (AKS, -AKS):  # kemer ağzı
-        a = np.linspace(-.2, pi + .2, 34); zz = z + (KEM + .002) * np.cos(a); yy = KY + (KEM + .002) * np.sin(a); a_ = yy > np.array([float(ALT(q)) + .05 for q in zz]); zz, yy = zz[a_], yy[a_]; xx = [min(yuzde(q, y), float(EN(q)) + .02) for q, y in zip(zz, yy)]; P.tup([(s * (x - .003), y, q) for x, y, q in zip(xx, yy, zz)], .0095 if not VAN else .012, C('boya' if not VAN else 'plastik'), 'boya' if not VAN else 'plastik', 6)
+        a = np.linspace(-.2, pi + .2, 34); zz = z + (KEM + .002) * np.cos(a); yy = KY + (KEM + .002) * np.sin(a); a_ = yy > np.array([float(ALT(q)) + .05 for q in zz]); zz, yy = zz[a_], yy[a_]; xx = [min(yuzde(q, y), float(EN(q)) + .02) for q, y in zip(zz, yy)]; P.tup([(s * (x - .003), y, q) for x, y, q in zip(xx, yy, zz)], .0095 if not VAN else .012 if not MINI else .026, C('boya' if not VAN else 'plastik'), 'boya' if not VAN else 'plastik', 6)
         P.torna([(KEM - .004, .5), (KEM - .004, .86)] if s < 0 else [(KEM - .004, .5), (KEM - .004, .86)], C('siyah'), 'siyah', 28, 'x', (0, KY, z)) if False else None
     if AD == 'clio':
         for k, a, c in (('on', .6, -.262), ('arka', -.278, -.7)): bolum(f'kapi_{k}_{yn}'); q = np.linspace(a, c, 7); P.tup([(s * (yuzde(z, h) + .001), h, z) for z, h in zip(q, np.interp(-q, [-.6, .27, .7], [.272, .305, .285]))], .011, **ek('krom'), n=6, yassi=(1, .4), yukari=(0, 1, 0))
         bolum('govde')
-    if VAN: P.tup([(s * (yuzde(z, .62) + .004), .62, z) for z in np.linspace(.78, -.94, 14)], .03, **ek('plastik'), n=8, yassi=(1, .4), yukari=(0, 1, 0))
+    if MINI:  # yan çıta: kapılarla birlikte hareket etsin diye parça parça
+        for k, a, c in ((f'kapi_on_{yn}', 1.4, .56), (f'kapi_arka_{yn}', .54, -.84), ('govde', -.86, -1.42)): bolum(k); P.tup([(s * (yuzde(z, .7) + .003), .7, z) for z in np.linspace(a, c, 9)], .034, **ek('plastik'), n=8, yassi=(1, .4), yukari=(0, 1, 0))
+        bolum('govde')
+    elif VAN: P.tup([(s * (yuzde(z, .62) + .004), .62, z) for z in np.linspace(.78, -.94, 14)], .03, **ek('plastik'), n=8, yassi=(1, .4), yukari=(0, 1, 0))
     # kapı ağzı fitili ve orta direk
     XF = lambda y: KICI - .014 if y < float(OMUZ(0)) - .02 else float(W(y)) - .05
     for k, c in KAPI.items(): q = genislet(c, -.022); q = [(z, max(y, TABAN + .01)) for z, y in q]; q = [A(*a) * (1 - t) + A(*b) * t for a, b in zip(q, q[1:] + q[:1]) for t in np.linspace(0, 1, 5)[:-1]]; P.tup([(s * XF(y), y, z) for z, y in q], .011, C('siyah'), 'siyah', 6, kapali=True)
@@ -320,7 +347,7 @@ P.kure((0, TAV + S['KUBBE'] * .55, ARZ + .62), (.018, .034, .075), C('boya' if n
 y = TAV - (.018 if not VAN else .012); w = float(W(TAV - .06)) - .06; z = float(ZR(TAV)) + .02; xs = np.linspace(-1, 1, 15); pr = [(.12, .012), (.0, .018), (-.075, .006), (-.09, -.004), (-.07, -.016), (.03, -.02)] if not VAN else [(.1, .03), (.0, .03), (-.05, .02), (-.06, .008), (-.04, -.004), (.03, -.01)]
 V_ = [(x * w, y + b - .012 * abs(x)**3, z + a + ARK * abs(x * .9)**2.4) for x in xs for a, b in pr]; n = len(pr); F_ = [(i * n + k, i * n + (k + 1) % n, i * n + n + (k + 1) % n, i * n + n + k) for i in range(len(xs) - 1) for k in range(n)] + [tuple(range(n))[::-1], tuple(range((len(xs) - 1) * n, len(xs) * n))]; hac = sum(np.dot(np.array(V_[q[0]]) - V_[0], np.cross(np.array(V_[q[1]]) - V_[0], np.array(V_[q[2]]) - V_[0])) for q in F_); P.ekle(V_, F_ if hac > 0 else [q[::-1] for q in F_], C('boya'), 'boya')
 P.tup([(x, y + (-.004 if not VAN else .012), z - (.086 if not VAN else .058) + ARK * abs(x / w * .9)**2.4) for x in np.linspace(-.16, .16, 5)], .0065, '#7d0c0e', 'kirmizi', 6)
-if VAN:
+if VAN and not MINI:
     for s in (-1, 1): P.tup([(s * .62, TAV + .02, .3), (s * .625, TAV + .07, .2), (s * .63, TAV + .08, -.5), (s * .63, TAV + .078, -1.4), (s * .62, TAV + .065, -1.85), (s * .615, TAV + .01, -1.95)], .015, '#33363a', 'plastik', 8, yassi=(1.1, .8), yukari=(0, 1, 0))
 # silecekler ve ön cam altı ızgarası
 yb = S['ONCAM'][0][1]
@@ -335,7 +362,7 @@ gen = 2 * CX
 P.kutu((0, TABAN, (.8 + DZ + ARZ + .22) / 2), (gen, .018, .8 + DZ - ARZ - .22), **ek('ic'), r=0)
 P.levha([(-1.0 + DZ, TABAN), (-1.0 + DZ, TABAN + .1), (.42 + DZ, TABAN + .17), (.6 + DZ, TABAN + .34), (.75 + DZ, TABAN + .34), (.75 + DZ, TABAN)], -.115, .115, C('ic'), 'ic')  # orta tünel
 # ön panel: x boyunca sürülen kesit; sürücü önünde gösterge siperi yükselir
-cz1 = float(ZF(yb - .03)) - .1 - DZ; pan = [(.74, .62), (.585, .66), (.535, .74), (.525, .8), (.545, .845), (.6, .9), (.68, .925), (cz1 - .1, yb - .045 - DY), (cz1, yb - .06 - DY), (cz1, .62)]
+cz1 = float(ZF(yb - .03)) - (.1 if not MINI else .06) - DZ; YP = .045 if not MINI else -.004; pan = [(.74, .62), (.585, .66), (.535, .74), (.525, .8), (.545, .845), (.6, .9), (.68, .925), (cz1 - .1, yb - YP - DY), (cz1, yb - YP - .015 - DY), (cz1, .62)]
 xs = np.linspace(-1, 1, 25) * (CX - .005); V_ = []
 for x in xs:
     si = math.exp(-((x - .36) / .15)**4); ge = ONK * .9 * abs(x / CX)**2.4
@@ -362,15 +389,17 @@ def koltuk(x, y, z, w, arka=False):  # oturak, yan destekler, sırt, başlık; (
     for q in (.11, .22): P.tup([(x + dx, y + .05 + .006, z + .0 + .25 - q * 1.6) for dx in np.linspace(-w / 2 + .1, w / 2 - .1, 5)], .004, '#1f2023', 'ic', 4)
 for x in (-.36, .36): koltuk(x, .375 + DY, -.03 + DZ, .5)
 for x, s in ((-.36, -1), (.36, 1)): P.tup([(s * (KICI - .06), 1.12 + DY * .8, zb + .02), (s * .57, .95 + DY, -.42 + DZ), (s * .585, .6 + DY, -.35 + DZ), (s * .59, .4 + DY, -.28 + DZ)], .022, '#121314', 'siyah', 6, yassi=(.12, 1), yukari=(1, 0, 0)); P.kutu((x - s * .23, .44 + DY, -.2 + DZ), (.03, .06, .05), '#7d1214', 'siyah', .008)
-# arka sıra (üç başlıklı), arka raf ya da bagaj
+# arka sıra (üç başlıklı), arka raf ya da bagaj; minibüste arka arkaya ikişer koltuk
+if MINI: [koltuk(x, .375 + DY, z, .54) for z in (S['DZR'] - .77, S['DZR'] - 1.6, S['DZR'] - 2.43, S['DZR'] - 3.2) for x in (-.36, .36)]
 az = -.83 + DZ * .5 - (.03 if not VAN else .1); gb = CX * 2 - .1
-P.kutu((0, .375 + DY, az + .06), (gb, .15, .5), **ek('doseme'), r=.055, seg=2); P.kutu((0, .72 + DY, az - .27), (gb, .62, .14), **ek('doseme'), r=.055, seg=2, M=don('x', -.26)); [P.kutu((x, .74 + DY, az - .2), (.012, .5, .02), '#1f2023', 'ic', .004, don('x', -.26)) for x in (-.22, .22)]
-for x in (-.42, 0, .42): P.kutu((x, 1.085 + DY, az - .37), (.24, .13, .08), '#2c2e31', 'ic2', .038, don('x', -.2), 2)
-zr = (az - .42 + ARZ + .2) / 2; u = az - .42 - ARZ - .3; P.kutu((0, .55 if not VAN else .62, ARZ + .28 + .2), (1.02, .02, .62), **ek('ic'), r=0); P.kutu((0, .93 if not VAN else 1.03, zr), (1.26, .022, u), **ek('ic'), r=.006) if u > .1 else None
+if not MINI:
+    P.kutu((0, .375 + DY, az + .06), (gb, .15, .5), **ek('doseme'), r=.055, seg=2); P.kutu((0, .72 + DY, az - .27), (gb, .62, .14), **ek('doseme'), r=.055, seg=2, M=don('x', -.26)); [P.kutu((x, .74 + DY, az - .2), (.012, .5, .02), '#1f2023', 'ic', .004, don('x', -.26)) for x in (-.22, .22)]
+    for x in (-.42, 0, .42): P.kutu((x, 1.085 + DY, az - .37), (.24, .13, .08), '#2c2e31', 'ic2', .038, don('x', -.2), 2)
+    zr = (az - .42 + ARZ + .2) / 2; u = az - .42 - ARZ - .3; P.kutu((0, .55 if not VAN else .62, ARZ + .28 + .2), (1.02, .02, .62), **ek('ic'), r=0); P.kutu((0, .93 if not VAN else 1.03, zr), (1.26, .022, u), **ek('ic'), r=.006) if u > .1 else None
 # güneşlikler, iç ayna, tavan lambası, tutamaklar
 yt = S['ONCAM'][2][1]
 for x in (-.33, .33): P.kutu((x, yt + .008, float(ZF(yt)) - .27), (.36, .014, .17), C('tavan'), 'tavan', .006, don('x', .18), 2)
-P.cubuk((0, yt - .02, float(ZF(yt)) - .05), (0, yt - .055, float(ZF(yt)) - .09), .008, **ek('siyah'), n=6); P.kutu((0, yt - .07, float(ZF(yt)) - .1), (.23, .065, .024), **ek('siyah'), r=.011, seg=2); P.kutu((0, yt - .07, float(ZF(yt)) - .1128), (.21, .05, .002), '#cfd8dc', 'krom', 0); P.kutu((0, TAV - .032 if not VAN else TAV - .03, .02 + DZ), (.16, .02, .1), **ek('tavan'), r=.008)
+P.cubuk((0, yt - .02, float(ZF(yt)) - .05), (0, yt - .055, float(ZF(yt)) - .09), .008, **ek('siyah'), n=6); P.kutu((0, yt - .07, float(ZF(yt)) - .1), (.23, .065, .024), **ek('siyah'), r=.011, seg=2); P.kutu((0, yt - .07, float(ZF(yt)) - .1128), (.21, .05, .002), '#cfd8dc', 'krom', 0); P.kutu((0, TAV - .032 if not VAN else TAV - .03, .02 + DZ if not MINI else .2), (.16, .02, .1), **ek('tavan'), r=.008)
 P.cubuk(D(.36, .83, .56), D(.36, .74, .72), .03, **ek('siyah'), n=10); [P.cubuk(D(.36 + s * .04, .84, .455), D(.36 + s * .175, .862, .42), .0075, **ek('siyah'), n=6) for s in (-1, 1)]
 # altı: taban, aks, süspansiyon karaltısı
 P.kutu((0, float(ALT(0)) + .015, 0), (1.25, .05, AKS * 2 - .8), **ek('siyah'), r=0); P.kutu((0, float(ALT(ONZ)) + .05, AKS + .1), (.98, .08, .9), **ek('siyah'), r=0); P.kutu((0, float(ALT(ARZ)) + .05, -AKS - .1), (.98, .08, .9), **ek('siyah'), r=0); [P.cubuk((-.66, TR, z), (.66, TR, z), .035, **ek('siyah'), n=6) for z in (AKS, -AKS)]
@@ -447,7 +476,12 @@ def topla(l, sec, ek_=None):
             e = c[p.vertices[0]].color[:]
             if sec(e, o, p): F.append(tuple(i + h for i in p.vertices)); CC.append(ek_(e) if ek_ else e)
     return V, F, CC
-bpy.context.view_layer.update(); IC = [KOD[k] for k in ('ic', 'ic2', 'doseme', 'tavan')]; V1, F1, C1 = topla(obs, lambda e, o, p: min(abs(e[3] - q) for q in IC) > .004); V2, F2, C2 = topla(camlar, lambda e, o, p: True, lambda e: (*(renk('#10181a') if abs(e[3] - .46) < .02 else renk('#c9d2d6') if e[3] < .15 else renk('#8c0b0d')), KOD['parlak'] if e[3] != .42 else KOD['kirmizi'])); h = len(V1); V1 += V2; F1 += [tuple(i + h for i in f) for f in F2]; C1 += C2
+if MINI:  # yolcu bölümünün yan ve arka camları koyu
+    for o in camlar:
+        if 'kapi_on' in o.name: continue
+        for v, q in zip(o.data.vertices, o.data.color_attributes['Renk'].data):
+            if abs(q.color[3] - KOD['cam']) < .02 and -v.co.y + o.location.y * -1 < .6: q.color = (*q.color[:3], .72)
+bpy.context.view_layer.update(); IC = [KOD[k] for k in ('ic', 'ic2', 'doseme', 'tavan')]; V1, F1, C1 = topla(obs, lambda e, o, p: min(abs(e[3] - q) for q in IC) > .004); V2, F2, C2 = topla(camlar, lambda e, o, p: True, lambda e: (*(renk('#10181a') if abs(e[3] - .46) < .02 or abs(e[3] - .72) < .02 else renk('#c9d2d6') if e[3] < .15 else renk('#8c0b0d')), KOD['parlak'] if e[3] != .42 else KOD['kirmizi'])); h = len(V1); V1 += V2; F1 += [tuple(i + h for i in f) for f in F2]; C1 += C2
 agac = BVHTree.FromPolygons([Vector(v) for v in V1], F1)
 def gorunur(f):  # dışarıdan hiç görünmeyen yüzler atılır
     m = sum((Vector(V1[i]) for i in f), Vector()) / len(f); e = [Vector(V1[i]) for i in f[:3]]; n = (e[1] - e[0]).cross(e[2] - e[0]); n = n.normalized() if n.length > 1e-12 else Vector((0, 0, 1))
@@ -460,18 +494,18 @@ def sade(ad, V, F, C_, n):  # köşeleri kaynatıp n üçgene indirir; renk ve t
     at = me.color_attributes.new('Renk', 'FLOAT_COLOR', 'CORNER'); out = np.ones((len(me.loops), 4), np.float32); kb = BVHTree.FromPolygons([Vector(v) for v in V], F)
     for p in me.polygons: out[p.loop_start:p.loop_start + p.loop_total] = C_[kb.find_nearest(p.center)[2]]
     at.data.foreach_set('color', out.ravel()); return u
-kal = [i for i, f in enumerate(F1) if gorunur(f)]; u = sade('u', V1, [F1[i] for i in kal], [C1[i] for i in kal], 2600); PL = lambda e: abs(e[3] - KOD['plaka']) < .001; orta = sade('o', *topla(obs, lambda e, o, p: not PL(e)), 12200); pk = topla(obs, lambda e, o, p: PL(e))
+kal = [i for i, f in enumerate(F1) if gorunur(f)]; u = sade('u', V1, [F1[i] for i in kal], [C1[i] for i in kal], 2600 if not MINI else 5000); PL = lambda e: abs(e[3] - KOD['plaka']) < .001; orta = sade('o', *topla(obs, lambda e, o, p: not PL(e)), 12200 if not MINI else 15500); pk = topla(obs, lambda e, o, p: PL(e))
 pl = sade('pl', *pk, 1e9); bpy.ops.object.select_all(action='DESELECT'); pl.select_set(True); orta.select_set(True); bpy.context.view_layer.objects.active = orta; bpy.ops.object.join()  # plaka ve gösterge çizgileri sadeleşmez
 print('sure', round(time.time() - T0_, 1)); SAY = {o.name: ucgen([o]) for o in obs + camlar + [orta, u]}; print(AD, SAY, 'yakın toplam', sum(v for k, v in SAY.items() if k not in 'uo')); [setattr(o, 'name', AD + '_' + o.name) for o in obs + camlar + [orta, u]]; disa('oto_' + AD, obs + camlar + [orta, u], True)
 if '--resim' in ARG:
-    d = ARG[ARG.index('--resim') + 1]; bpy.data.objects.remove(bpy.data.objects.get('_')) if bpy.data.objects.get('_') else None; rb = dict(golf='#8f9aa3', clio='#b9a582', doblo='#e9e9e4')[AD]; tur = 'kapak' if VAN else 'alasim'; ekl = []
+    d = ARG[ARG.index('--resim') + 1]; bpy.data.objects.remove(bpy.data.objects.get('_')) if bpy.data.objects.get('_') else None; rb = dict(golf='#8f9aa3', clio='#b9a582', doblo='#e9e9e4', minibus='#f1f1ee')[AD]; BK = 1 if not MINI else 1.42; tur = 'kapak' if VAN else 'alasim'; ekl = []
     for z in (AKS, -AKS):
         for s in (-1, 1): q = Orgu(); q.birles(don_teker(tur), np.diag([s, 1, 1]).astype(float), A(s * IZ, TR, z)); ekl.append(parca('t', q, 0))
     q = Orgu(); q.birles(direksiyon(), don('x', EGIM), A(.36, .895 + DY, .36 + DZ)); ekl.append(parca('dir', q, 0))
     for o in obs + [orta, u]:
         a = o.data.color_attributes['Renk']; dd = np.empty(len(a.data) * 4, np.float32); a.data.foreach_get('color', dd); dd = dd.reshape(-1, 4); j = np.abs(dd[:, 3] - KOD['boya']) < .003; dd[j, :3] *= renk(rb); a.data.foreach_set('color', dd.ravel())
-    hep = obs + camlar + ekl; H = .72 if not VAN else .9; gor = lambda ad, l, g, bk, e=1500, by=860, m=58: goruntu(f'{d}/{AD}_{ad}.png', l, g, bk, en=e, boy=by, mercek=m)
-    bpy.data.materials['ortak'].node_tree.nodes; gor('1', hep, (4.4, 1.5, 5.2), (0, H - .08, .05)); gor('2', hep, (-4.4, 1.6, -5.4), (0, H - .05, -.1)); gor('3', hep, (8.6, .95, -.05), (0, H, -.05), 1500, 620, 62); gor('4', hep, (0, .95, 7.5), (0, H, 0), 1100, 800, 62); gor('5', hep, (0, .95, -7.5), (0, H, 0), 1100, 800, 62); gor('6', hep, (.36, 1.19 + DY, -.3 + DZ), (.15, .86 + DY, .8), 1300, 860, 20)
+    hep = obs + camlar + ekl; H = .72 if not VAN else .9 if not MINI else 1.25; gor = lambda ad, l, g, bk, e=1500, by=860, m=58: goruntu(f'{d}/{AD}_{ad}.png', l, tuple(q * BK for q in g) if ad != '6' else g, bk, en=e, boy=by, mercek=m)
+    bpy.data.materials['ortak'].node_tree.nodes; gor('1', hep, (4.4, 1.5, 5.2), (0, H - .08, .05)); gor('2', hep, (-4.4, 1.6, -5.4), (0, H - .05, -.1)); gor('3', hep, (8.6, .95, -.05), (0, H, -.05), 1500, 620, 62); gor('4', hep, (0, .95, 7.5), (0, H, 0), 1100, 800, 62); gor('5', hep, (0, .95, -7.5), (0, H, 0), 1100, 800, 62); gor('6', hep, (.36, 1.19 + DY, -.3 + DZ), (.15, .86 + DY, .8 + (0 if not MINI else DZ)), 1300, 860, 20)
     for o in obs + camlar:
         if 'kapi' in o.name: o.rotation_euler[2] = (-1 if 'sol' in o.name else 1) * 1.1
     gor('7', hep, (4.2, 1.7, -1.4), (.2, H, .0), 1500, 860, 50); gor('8', [u], (4.4, 1.5, 5.2), (0, H, 0), 1000, 580, 58); [o.rotation_euler.__setitem__(2, 0) for o in camlar]; gor('9', [orta] + camlar + ekl, (4.4, 1.5, 5.2), (0, H, 0), 1000, 580, 58)
