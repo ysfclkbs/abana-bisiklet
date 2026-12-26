@@ -39,8 +39,10 @@ const _m = new T.Matrix4, _x = V(), _z = V();
 const taban = (d: T.Vector3, n: T.Vector3, q = new T.Quaternion) => { const y = d.clone().normalize(); _x.copy(n).addScaledVector(y, -n.dot(y)).normalize(); _z.crossVectors(_x, y); return q.setFromRotationMatrix(_m.makeBasis(_x, y, _z)); };
 const ters = (q: T.Quaternion) => q.clone().invert(), carp = (...l: T.Quaternion[]) => l.reduce((a, b) => a.multiply(b), new T.Quaternion), eks = (e: T.Vector3, a: number) => new T.Quaternion().setFromAxisAngle(e, a);
 
+/** Parmak ekleminin bükülmesi: tek açı ya da (başparmak için) üç eksende */
+export type Buk = number | [number, number, number];
 /** Bisiklet üstünde duruşun bir karelik girdisi (bisiklet eksenlerinde). El: [bilek yeri, parmak yönü, avuç içi yönü]. */
-export interface Surus { kalca: T.Vector3; egim: number; sag: number; bakis: number; bas: number; kalcaDon?: { don: number; yat: number; one: number }; savur?: { w: number; bilek: T.Vector3; diz: T.Vector3 }; el: [T.Vector3, T.Vector3, T.Vector3][]; taban: { p: T.Vector3; egim: number; acik: number; /** dizin yukarı bakışı */ diz?: number }[]; /** parmakların bükülmesi (el başına 5x3 açı); verilmezse gidonu kavrar */ parmak?: number[][][]; }
+export interface Surus { kalca: T.Vector3; egim: number; sag: number; bakis: number; bas: number; kalcaDon?: { don: number; yat: number; one: number }; savur?: { w: number; bilek: T.Vector3; diz: T.Vector3 }; el: [T.Vector3, T.Vector3, T.Vector3][]; taban: { p: T.Vector3; egim: number; acik: number; /** dizin yukarı bakışı */ diz?: number }[]; /** parmakların bükülmesi (el başına 5x3 açı); verilmezse gidonu kavrar */ parmak?: Buk[][][]; }
 
 export function insanKur() {
   if (!hazir) throw Error('insanYukle beklenmeden insanKur çağrıldı'); const H = hazir, kok = iskeletliKopya(H.sahne), al = (ad: string) => kok.getObjectByName(ad)!;
@@ -97,13 +99,13 @@ export function insanKur() {
     });
   }
   // el: [bilek, parmak yönü, avuç içi]; dirsek: dirseğin baktığı yön
-  function kolKur(i: number, [w, d, a]: [T.Vector3, T.Vector3, T.Vector3], dirsek: T.Vector3, parmak?: number[][]) {
+  function kolKur(i: number, [w, d, a]: [T.Vector3, T.Vector3, T.Vector3], dirsek: T.Vector3, parmak?: Buk[][]) {
     const om = P['ustkol_' + i], C = kol[i], dir = ik(om, w, C.l1, C.l2, dirsek), n = dir.clone().sub(om).cross(w.clone().sub(dir)).normalize();
     koy('ustkol_' + i, taban(dir.clone().sub(om), n).multiply(C.qa)); const qo = taban(w.clone().sub(dir), n).multiply(C.qb), qe = taban(d, a).multiply(el0[i]);
     // bileğin burulmasının yarısını önkol üstlenir
     const eksen = w.clone().sub(dir).normalize(), f = qe.clone().multiply(ters(carp(qo, don0['el_' + i]))); if (f.w < 0) f.set(-f.x, -f.y, -f.z, -f.w); const b = 2 * Math.atan2(f.x * eksen.x + f.y * eksen.y + f.z * eksen.z, f.w);
     koy('onkol_' + i, eks(eksen, b * .5).multiply(qo)); koy('el_' + i, qe);
-    for (let p = 0; p < 5; p++) for (let k = 0; k < 3; k++) yerel(`p${p}${k}_${i}`, parmak ? eks(BZ, parmak[p][k]) : PARMAK[p][k]);
+    for (let p = 0; p < 5; p++) for (let k = 0; k < 3; k++) yerel(`p${p}${k}_${i}`, parmak ? buk(parmak[p][k], i) : PARMAK[p][k]);
   }
   /** El hareketi: kurulmuş duruşun (yürüme, ayakta, bisiklet) üstüne yalnız kolları bindirir. kod: 1 el sallama, 2 alkış, 3 parmakla gösterme; s: başlangıcından bu yana saniye */
   function jest(kod: number, s: number) {
@@ -129,4 +131,5 @@ export const JEST: Record<number, { ad: string; sure: number; iki?: boolean; el:
   3: { ad: 'Göster', sure: 3.2, el: (y, s) => ({ el: [V(y * .13, 1.455 + Math.sin(s * 5) * .004, .53), V(-y * .05, .04, 1), V(-y * .35, -1, 0)], dirsek: V(y * .5, -1, 0), parmak: GOSTEREN }) },
 };
 // gidonu kavrayan parmakların bükülmesi (kemiğin kendi ekseninde)
-const BZ = V(0, 0, 1), PARMAK = [[.1, .25, .35], [.75, .95, .6], [.85, 1, .65], [.9, 1.05, .65], [.95, 1.05, .65]].map(l => l.map(a => eks(BZ, a)));
+export const GIDON = [[.1, .25, .35], [.75, .95, .6], [.85, 1, .65], [.9, 1.05, .65], [.95, 1.05, .65]];
+const BZ = V(0, 0, 1), buk = (a: Buk, i: number) => typeof a === 'number' ? eks(BZ, a) : carp(eks(V(1, 0, 0), i ? -a[0] : a[0]), eks(V(0, 1, 0), i ? -a[1] : a[1]), eks(BZ, a[2])), PARMAK = GIDON.map(l => l.map(a => eks(BZ, a)));

@@ -282,7 +282,7 @@ async function kur() {
     zilT = Math.max(-1, zilT - dt); if (jk) { const s0 = js; js += dt; if (jk === 2 && alkisAni(s0, js)) ses.alkis(); if (js >= JEST[jk].sure || hal !== 'bin' && hal !== 'yaya' || jk === 2 && hal === 'bin' && Math.abs(sur.v) > 1) { if (jk === 3) fareDon = false; jk = 0; } }
     cayBek = Math.max(0, cayBek - dt); inp.go = K.git ? 1 : 0; inp.brake = K.fren || K.el ? 1 : 0; inp.back = K.fren && !K.git ? 1 : 0; inp.sprint = K.hiz ? 1 : 0; inp.steer = lerp(inp.steer, (K.sol ? 1 : 0) - (K.sag ? 1 : 0), 1 - Math.exp(-dt * 10));
     let ev: any = {}; const o = kisiYer(); if (hal === 'yaya') aracSec(garaj.enYakin(yaya.x, yaya.z, TOROS_UZAK, arac) || torosA); else if (hal === 'bin' || hal === 'otur') aracSec(torosA); // yanında durduğu araba
-    if (!surucu() && arac.var && !arac.uzakta) arac.dinlen(dt); garaj.adim(dt, arac, a => cev.tutulan(a), [o, ...cev.noktalar]);
+    if (!surucu() && arac.var && !arac.uzakta) arac.dinlen(dt); garaj.adim(dt, arac, a => cev.tutulan(a), [o, ...cev.noktalar], no => cev.ortak(no));
     // aynı koltuğa aynı anda iki kişi bindiyse biri çekilir: yolcu boş koltuğa geçer, yoksa ya da direksiyondaysa kapının yanında kalır
     if (hal === 'tbin' || hal === 'toros' && koltuk) { const b = cev.onceki(koltuk); if (b) { arac.kapi[koltuk] = 0; const k = koltuk ? [1, 2, 3].find(n => !cev.dolu(n)) : null; if (k) koltuk = k; else { const q = arac.kapida(koltuk); yaya.koy(q.x, q.z, arac.h); hal = 'yaya'; ag = 0; ui.toast('Koltuk kapıldı', b.ad + ' senden önce bindi.', 2400); } } }
     if (hal === 'bin') {
@@ -360,9 +360,9 @@ async function kur() {
   let agirKare = 0;
   // sağ üstte kare hızı (yarım saniyelik ortalama) ve ping; menüden kapatılır
   let gosN = 0, gosT = 0, pingT = 0, fpsAcik = kal('fps') !== '0'; const [fpsY, pingY] = $('fps').children; $('fps').hidden = !fpsAcik; $('fpsac').checked = fpsAcik; $('fpsac').onchange = () => { fpsAcik = $('fpsac').checked; kal('fps', fpsAcik ? '1' : '0'); $('fps').hidden = !fpsAcik; gosN = gosT = 0; };
-  const fpsSay = (ms: number) => { gosN++; const d = ms - gosT; if (d < 500) return; if (gosT && d < 2000) { fpsY.textContent = Math.round(gosN * 1000 / d) + ' fps'; pingY.textContent = (cev.ping ?? '–') + ' ms'; } gosN = 0; gosT = ms; if (ms - pingT > 2000) { pingT = ms; cev.pingOlc(); } };
+  const fpsSay = (ms: number) => { gosN++; const d = ms - gosT; if (d < 500) return; if (gosT && d < 2000) { fpsY.textContent = Math.round(gosN * 1000 / d) + ' fps'; pingY.textContent = (cev.ping ?? '–') + ' ms'; } gosN = 0; gosT = ms; };
   function kare(ms: number) {
-    if (oyun && fpsAcik) fpsSay(ms);
+    if (oyun && fpsAcik) fpsSay(ms); if (oyun && ms - pingT > 2000) { pingT = ms; cev.pingOlc(); } // ping, öteki oyuncuların yerini hesaplamakta da kullanılır
     if (boyBekle) { boyBekle = false; if (oto && otk.duzey !== q) { kaliteSec(otk.duzey, true); kal('otoduzey2', otk.duzey); } else boyut(); }
     const ham = Math.max(0, ms - son) / 1000; son = ms; birikim += Math.min(.1, ham); while (birikim >= ADIM) { adimAt(); birikim -= ADIM; } oyunKaresi();
     // kare hızı düşükse çözünürlüğü kademeli ayarla; takılma ve arka plan sayılmaz
@@ -388,6 +388,7 @@ async function kur() {
   // gerçek Abana fotoğrafı gönderme: yalnız telefon ve tablette, çevrimiçiyken
   if (cev.acik && !cev.yerel && matchMedia('(pointer:coarse)').matches) { new FotoGonder(cev.fotoYolla); $('fotom').hidden = false; $('bfoto').onclick = () => { kapat(); for (const k in K) K[k] = 0; $('foto').hidden = false; fareAyar(); }; }
   // Toros park yerine döner; içindeki oyuncu olduğu yerde bisikletine geçer
+  cev.trafik = esya.trafik;
   cev.torosGeldi = () => {
     if (!torosA.yer) return; const icinde = arac === torosA && (hal === 'toros' || hal === 'tbin' || hal === 'tin'), o = kisiYer(), x = o.x, z = o.z; if (icinde) { bindir(); sur.toRoad(x, z); } else if (hal === 'tgit' && arac === torosA) hal = 'yaya';
     cev.torosBosalt(); torosA.oynadi = false; torosA.kapi.fill(0); torosA.uzakta = ''; torosA.v = torosA.steer = 0; torosA.yerles(torosA.yer as any); if (icinde) kamera(1, true); ui.toast('Toros yerine döndü', icinde ? 'Yönetici arabayı park yerine aldı, bisikletindesin.' : 'Çelikbaş\'ın önünde seni bekliyor.', 3200);

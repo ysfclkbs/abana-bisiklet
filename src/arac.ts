@@ -4,7 +4,7 @@ import * as T from 'three';
 import { ACIKLIK, DUMEN, koseler, zemin, type Durus, type KapiOlcu, type Olcu, type Toros } from './toros';
 import { tekerPay, type DortTeker } from './zemin';
 import { izle, type Yol } from './iz';
-import type { Insan, Surus } from './insan';
+import { GIDON, type Buk, type Insan, type Surus } from './insan';
 import { clamp, lerp, smooth } from './geo';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), fark = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
@@ -20,6 +20,8 @@ export const BINME = 3.1, INME = 2.7; // saniye
 const GERI = 5, VITES = [8, 14, 21, 32];
 /** Azami hız (km/sa) ve tam gazda kalkış ivmesi (m/sn²): Toros 140, öbürleri 160; Golf ve Clio çevik, hafif ticari ikisinin arası */
 const GUC: Record<string, { azami: number; ivme: number }> = { golf: { azami: 160, ivme: 6 }, clio: { azami: 160, ivme: 5.8 }, doblo: { azami: 160, ivme: 4.7 }, toros: { azami: 140, ivme: 3.9 } };
+/** en hızlı aracın azami hızı, m/sn; ağdan gelen hız bununla sınırlanır */
+export const EN_HIZLI = Math.max(...Object.values(GUC).map(g => g.azami)) / 3.6;
 const gucu = (o: Olcu) => { const g = GUC[(o as { ad?: string }).ad || 'toros'] || GUC.toros; return { azami: g.azami / 3.6, ivme: g.ivme }; };
 // çarpışma için arabayı örten daireler: [yan, boy, yarıçap]
 const daireler = ({ en, onu, arkasi }: Olcu) => { const r = en - .02; return [[0, onu - r, r], [0, .36, r], [0, -.6, r], [0, arkasi + r, r], [en - .25, onu - .25, .25], [.25 - en, onu - .25, .25], [en - .25, arkasi + .25, .25], [.25 - en, arkasi + .25, .25]]; };
@@ -143,15 +145,18 @@ const A_SOL: Yol = [[0, 1.334, .004, -1.106], [.08, 1.334, .004, -1.106], [.13, 
 export const kapiAcik = (u: number) => smooth(.1, .27, u) * (1 - smooth(.77, .92, u));
 /** Kapının çizimdeki hareketi: menteşede dönme ve sürgülü kapının kayması (dışa, geriye) */
 export const kapiHareketi = (K: KapiOlcu, k: number) => K.kay ? { don: 0, yan: .075 * smooth(0, .22, k), geri: K.kay * smooth(.12, 1, k) } : { don: k * ACIKLIK, yan: 0, geri: 0 };
-const GOBEK = V(.36, .895, .36), EGIM = .5, HALKA = .19, WX = new T.Vector3(1, 0, 0);
+const GOBEK = V(.36, .895, .36), EGIM = .5, HALKA = .19, WX = new T.Vector3(1, 0, 0), WZ = new T.Vector3(0, 0, 1);
 // kapının üstündeki nokta: r menteşeden uzaklık, d dışa doğru
 const kapida = (K: KapiOlcu, k: number, r: number, y: number, d: number) => { const m = kapiHareketi(K, k), s = Math.sin(m.don), c = Math.cos(m.don); return V(K.x + s * r + c * d + m.yan, y, K.z - c * r + s * d - m.geri); };
 type El = [T.Vector3, T.Vector3, T.Vector3]; const elKar = (a: El, b: El, k: number): El => [a[0].clone().lerp(b[0], k), a[1].clone().lerp(b[1], k).normalize(), a[2].clone().lerp(b[2], k).normalize()];
 // tutulan noktadan bileği bulur: d parmak yönü, a avuç içi
 const tut = (p: T.Vector3, d: T.Vector3, a: T.Vector3): El => { d.normalize(); a.addScaledVector(d, -a.dot(d)).normalize(); return [p.clone().addScaledVector(d, -.085).addScaledVector(a, -.03), d, a]; };
+// Simidi kavrama: açılar elin yüzey noktalarından hesaplandı, her boğum simide değer. Bilek simitten KAV_BOY geride, avuç KAV_AVUC uzakta
+const KAV_BOY = 0.078, KAV_AVUC = 0.0365, KAVRA: Buk[][] = [[[0.563, -0.022, -0.037], 0.041, 0.081], [0.75, 0.925, 0.5], [1.025, 0.775, 0.95], [1.025, 0.45, 0.85], [0.725, 0.45, 0.25]];
+const parmakKar = (w: number): Buk[][] => KAVRA.map((p, i) => p.map((b, j) => { const a = GIDON[i][j]; return typeof b === 'number' ? lerp(a, b, w) : [b[0] * w, b[1] * w, lerp(a, b[2], w)] as Buk; }));
 function dumende(y: number, dumen: number): El {
-  const f = clamp(dumen, -1.15, 1.15), a = (y > 0 ? .3 : Math.PI - .3) + f, r = V(Math.cos(a), Math.sin(a), 0), cev = (v: T.Vector3) => v.applyAxisAngle(WX, EGIM);
-  return tut(cev(r.clone().multiplyScalar(HALKA)).add(GOBEK), cev(r.clone().multiplyScalar(-.35).add(V(0, .35, .85))), cev(r.clone().multiplyScalar(-.75).add(V(0, 0, .6))));
+  const a0 = y > 0 ? .3 : Math.PI - .3, r = V(Math.cos(a0), Math.sin(a0), 0), d = V(-y * 0.05, 0.3, 0.95).normalize(), a = r.clone().multiplyScalar(-.9).add(V(0, 0, 0.1)); a.addScaledVector(d, -a.dot(d)).normalize();
+  const w = r.clone().multiplyScalar(HALKA).addScaledVector(d, -KAV_BOY).addScaledVector(a, -KAV_AVUC), f = clamp(dumen, -1.15, 1.15); for (const v of [w, d, a]) v.applyAxisAngle(WZ, f).applyAxisAngle(WX, EGIM); return [w.add(GOBEK), d, a];
 }
 export interface Sofor { dumen: number; fren: boolean; vit: number; gaz: number; }
 // dizin üstünde duran el
@@ -174,7 +179,7 @@ export function aractaCiz(kisi: Insan, toros: Toros, u: number, t: number, s: So
   let r = elKar(tut(kapida(K, k, K.r, K.y, .045), V(-.35, -.35, .85), V(-.85, .2, -.3)), ic_(yolcu ? dizde(.27, arka) : dumende(-1, s.dumen)), smooth(.26, .5, u)); if (s.vit > 0) r = elKar(r, ic_(tut(V(0, .72, .2), V(.1, -.35, .9), V(.1, -1, -.1))), s.vit * oturan);
   // sol el: kapının üst kenarı → iç kolu → direksiyon
   const ust = tut(kapida(K, k, KR, K.y + .155 - (K.y > 1 ? .12 : 0), .0), V(.5, -.35, .75), V(.2, -.95, -.2)), ic = tut(kapida(K, k, KI, Math.min(K.y, .92), -.09), V(.45, .1, .9), V(.95, -.1, -.2)), l = elKar(elKar(ust, ic, smooth(.6, .74, u)), ic_(yolcu ? dizde(.45, arka) : dumende(1, s.dumen)), smooth(.9, 1, u));
-  q.el.push(r, l);
+  q.el.push(r, l); if (!yolcu) q.parmak = [parmakKar(smooth(.42, .5, u) * (1 - s.vit * oturan)), parmakKar(smooth(.95, 1, u))];
   if (sagda) { // sağ kapıdan binen: bütün duruş aynalanır, eller ve ayaklar yer değiştirir
     q.sag *= -1; q.bakis *= -1; q.kalcaDon!.don *= -1; q.el.reverse(); q.taban.reverse(); for (const p of [q.kalca, ...q.el.flat(), ...q.taban.map(x => x.p)]) p.x *= -1;
   }
