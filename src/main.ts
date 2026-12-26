@@ -9,7 +9,7 @@ import { buildTrees, buildGrass } from './doga';
 import { buildProps, at, merge, Cy } from './esya';
 import { bisikletYukle, buildBike, Ride } from './bisiklet';
 import { torosYukle } from './toros';
-import { atildiBak, Yonetim } from './yonetim';
+import { atildiBak, Yonetim } from './yonetim'; import { FotoGonder } from './foto';
 import { Yaya } from './yaya';
 import { alkisAni, JEST } from './insan';
 import { gorus } from './gorus';
@@ -124,7 +124,7 @@ async function kur() {
   const duz = new Duzenleyici({ D, cam, cv: $('sahne'), scene, bina, yollar, esya, citler, arazi, su, meydan, meydancik, agac, sonra: () => { sur.near = null; }, bitti: git => { $('hud').hidden = false; if (surucu()) { if (git) arac.toRoad(git[0], git[1]); else if (arac.degiyor()) arac.toRoad(arac.x, arac.z); git = null; } else if (git || hal !== 'toros' && !yaya.uygun(yaya.x, yaya.z)) bindir(); for (const s of stops) { s.m.visible = !s.ok; s.m.position.y = D.surface(s.x, s.z); } ot.update(kisiYer().x, 0, kisiYer().z, true); ui.map = drawMap(D); if (git) sur.toRoad(git[0], git[1]); else if (sur.blocked(sur.x, sur.z)) sur.toRoad(sur.x, sur.z); else sur.place(sur.x, sur.z, sur.h); kamera(1, true); fareAyar(); } });
   const duzAc = () => { if (!yerel) return; if (acik()) kapat(); if (goog.tiles) { goog.close(); gorun(); } for (const k in K) K[k] = 0; $('hud').hidden = true; $('bildirim').classList.remove('ac'); for (const s of stops) s.m.visible = false; duz.ac(kisiYer().x, kisiYer().z, kisiYer().h); fareAyar(); };
   let oyun = false, km = 0, oy = 0, op = 0, ot0 = 9, mesaj = 0; const KAM = ['Arkadan', 'Yandan', 'Gözünden', 'Kuşbakışı'];
-  const acik = () => !$('harita').hidden || !$('menu').hidden || !$('yonetim').hidden, kapat = () => { $('harita').hidden = $('menu').hidden = $('yonetim').hidden = true; fareAyar(); }, haritaAc = () => { if (!$('harita').hidden) return kapat(); kapat(); $('harita').hidden = false; fareAyar(); ui.ac(kisiYer()); }, menuAc = () => { if (acik()) return kapat(); $('menu').hidden = false; fareAyar(); ui.liste(); };
+  const acik = () => !$('harita').hidden || !$('menu').hidden || !$('yonetim').hidden || !$('foto').hidden, kapat = () => { $('harita').hidden = $('menu').hidden = $('yonetim').hidden = $('foto').hidden = true; fareAyar(); }, haritaAc = () => { if (!$('harita').hidden) return kapat(); kapat(); $('harita').hidden = false; fareAyar(); ui.ac(kisiYer()); }, menuAc = () => { if (acik()) return kapat(); $('menu').hidden = false; fareAyar(); ui.liste(); };
   const kam = () => { km = (km + 1) % KAM.length; oy = op = 0; ui.toast(KAM[km], '', 900); }, sesD = () => { ses.set(!ses.on); $('bses').textContent = ses.on ? 'Ses açık' : 'Ses kapalı'; }, saatD = () => { const k = Object.keys(SAAT); saatSec(k[(k.indexOf(saat) + 1) % k.length]); };
   $('gk').hidden = !yerel;
   const g3dAc = async () => {
@@ -363,6 +363,8 @@ async function kur() {
   $('basla').onclick = () => { const ad = adTemizle($('ad').value).slice(0, 16) || 'Bisikletli'; kal('ad', ad); cev.baglan(ad, ben()); oyun = true; $('giris').hidden = true; $('hud').hidden = false; $('basla').blur(); fareIste = true; fareAyar(); ses.start(); kamera(1, true); ui.toast(stops.length + ' durak seni bekliyor', 'Üstteki oku izle ya da canının istediği sokağa sap.', 5000); };
   if (+kal('atildi')) { atildiBak(+kal('atildi')); kal('atildi', null); }
   const yonetim = new Yonetim(cev.yonetimAg); cev.yonetimAc = parola => { kapat(); for (const k in K) K[k] = 0; $('yonetim').hidden = false; fareAyar(); yonetim.acildi(parola); }; setInterval(() => yonetim.ciz(), 1000);
+  // gerçek Abana fotoğrafı gönderme: yalnız telefon ve tablette, çevrimiçiyken
+  if (cev.acik && !cev.yerel && matchMedia('(pointer:coarse)').matches) { new FotoGonder(cev.fotoYolla); $('fotom').hidden = false; $('bfoto').onclick = () => { kapat(); for (const k in K) K[k] = 0; $('foto').hidden = false; fareAyar(); }; }
   // Toros park yerine döner; içindeki oyuncu olduğu yerde bisikletine geçer
   cev.torosGeldi = () => {
     if (!arac.yer) return; const icinde = hal === 'toros' || hal === 'tbin' || hal === 'tin', o = kisiYer(), x = o.x, z = o.z; if (icinde) { bindir(); sur.toRoad(x, z); } else if (hal === 'tgit') hal = 'yaya';

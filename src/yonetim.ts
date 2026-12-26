@@ -2,7 +2,7 @@
 const $ = (i: string): any => document.getElementById(i);
 /** Yasak değil: çıkarma haberinin oyuncuya ulaşması için gereken süre */
 export const ATMA_SURE = 8e3;
-export interface YonetimAg { /** kendisi dışındaki oyuncular */ kisiler(): { uid: string; ad: string }[]; gir(parola: string): Promise<void>; at(uid: string, sure: number): Promise<void>; sohbetSil(): Promise<void>; torosGetir(): Promise<void>; }
+export interface YonetimAg { /** indirilmeyi bekleyen fotoğraf sayısı */ foto(): number; /** kendisi dışındaki oyuncular */ kisiler(): { uid: string; ad: string }[]; gir(parola: string): Promise<void>; at(uid: string, sure: number): Promise<void>; sohbetSil(): Promise<void>; torosGetir(): Promise<void>; }
 
 export class Yonetim {
   private girdi = false; private imza = ''; private emin = ''; private eminT = 0;
@@ -25,7 +25,7 @@ export class Yonetim {
   private yaz(m: string) { $('ydurum').textContent = m; }
   /** Panel açılınca ve açıkken oyuncular değiştikçe */
   ciz(zorla = false) {
-    if ($('yonetim').hidden) return; $('yform').hidden = this.girdi; $('yliste').hidden = $('yisler').hidden = !this.girdi; if (!this.girdi) return;
+    if ($('yonetim').hidden) return; $('yform').hidden = this.girdi; $('yliste').hidden = $('yisler').hidden = $('yfoto').hidden = !this.girdi; if (!this.girdi) return; { const n = this.ag.foto(), m = n ? `${n} yeni fotoğraf var. Bilgisayarında Fotograflar.bat ile indir.` : 'Yeni fotoğraf yok.'; if ($('yfoto').textContent !== m) $('yfoto').textContent = m; }
     const l = this.ag.kisiler().sort((a, b) => a.ad.localeCompare(b.ad, 'tr')), im = this.emin + '|' + l.map(k => k.uid + k.ad).join('|'); if (!zorla && im === this.imza) return; this.imza = im;
     const L = $('yliste'); L.replaceChildren(); if (!l.length) { const e = document.createElement('li'); e.textContent = 'Senden başka oyuncu yok.'; L.append(e); }
     for (const k of l) { const e = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button'), em = this.emin === k.uid; s.textContent = k.ad; b.textContent = em ? 'Eminim, çıkar' : 'Oyundan çıkar'; b.dataset.at = k.uid; b.dataset.ad = k.ad; b.classList.toggle('emin', em); b.setAttribute('aria-label', `${k.ad}: ${b.textContent}`); e.append(s, b); L.append(e); }

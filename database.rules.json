@@ -53,6 +53,43 @@
         "$baska": { ".validate": false }
       }
     },
+    "foto": {
+      "sayi": {
+        ".read": "auth != null",
+        ".write": "auth != null && newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1 && newData.val() <= 500 && newData.parent().child('kisi').child(auth.uid).child('t').val() === now"
+      },
+      "kisi": {
+        "$u": {
+          ".read": "auth != null && auth.uid === $u",
+          ".write": "auth != null && auth.uid === $u && newData.exists() && newData.child('n').val() === (data.child('g').val() === newData.child('g').val() ? data.child('n').val() : 0) + 1",
+          ".validate": "newData.hasChildren(['g', 'n', 't'])",
+          "g": { ".validate": "newData.isNumber() && newData.val() * 86400000 <= now && newData.val() * 86400000 > now - 86400000" },
+          "n": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10" },
+          "t": { ".validate": "newData.val() === now" },
+          "$baska": { ".validate": false }
+        }
+      },
+      "k": {
+        "$id": {
+          ".write": "auth != null && !data.exists() && newData.exists() && root.child('oyuncular').child(auth.uid).exists() && newData.parent().parent().child('kisi').child(auth.uid).child('t').val() === now && $id === auth.uid + '_' + newData.parent().parent().child('kisi').child(auth.uid).child('g').val() + '_' + newData.parent().parent().child('kisi').child(auth.uid).child('n').val() && newData.parent().parent().child('sayi').val() === (root.child('foto/sayi').exists() ? root.child('foto/sayi').val() : 0) + 1 && newData.parent().parent().child('v').child($id).exists()",
+          ".validate": "newData.hasChildren(['uid', 'ad', 'n', 't'])",
+          "uid": { ".validate": "newData.val() === auth.uid" },
+          "ad": { ".validate": "newData.val() === root.child('oyuncular').child(auth.uid).child('ad').val()" },
+          "n": { ".validate": "newData.isString() && newData.val().length <= 140" },
+          "t": { ".validate": "newData.val() === now" },
+          "la": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+          "lo": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+          "m": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999" },
+          "$baska": { ".validate": false }
+        }
+      },
+      "v": {
+        "$id": {
+          ".write": "auth != null && !data.exists() && newData.exists() && root.child('oyuncular').child(auth.uid).exists() && newData.parent().parent().child('kisi').child(auth.uid).child('t').val() === now && $id === auth.uid + '_' + newData.parent().parent().child('kisi').child(auth.uid).child('g').val() + '_' + newData.parent().parent().child('kisi').child(auth.uid).child('n').val() && newData.parent().parent().child('sayi').val() === (root.child('foto/sayi').exists() ? root.child('foto/sayi').val() : 0) + 1 && newData.parent().parent().child('k').child($id).exists()",
+          ".validate": "newData.isString() && newData.val().length <= 900000 && newData.val().beginsWith('/9j/')"
+        }
+      }
+    },
     "toros": {
       ".read": "auth != null",
       ".write": "auth != null && newData.val() === now && (root.child('gizli/yonetici').exists() && root.child('yonetici').child(auth.uid).val() === root.child('gizli/yonetici').val())"

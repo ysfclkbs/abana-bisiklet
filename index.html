@@ -88,14 +88,27 @@
   <header><h2>Yönetici</h2><p>Çıkardığın oyuncu isterse yeniden girebilir.</p><button data-kapat>Kapat</button></header>
   <div class="govde">
     <form id="yform"><label for="yparola">Yönetici parolası</label><input id="yparola" type="password" autocomplete="off" spellcheck="false" maxlength="64"><button id="ygir">Gir</button></form>
-    <div><div class="sec" id="yisler" hidden><button id="ytoros">Toros'u yerine getir</button><button id="ysohbet">Sohbeti temizle</button></div><ul id="yliste" hidden></ul><p id="ydurum" role="status"></p></div>
+    <div><div class="sec" id="yisler" hidden><button id="ytoros">Toros'u yerine getir</button><button id="ysohbet">Sohbeti temizle</button></div><p id="yfoto" hidden></p><ul id="yliste" hidden></ul><p id="ydurum" role="status"></p></div>
+  </div>
+</section>
+
+<section id="foto" class="pano" hidden>
+  <header><h2>Abana fotoğrafı gönder</h2><p>Fotoğrafı yalnızca oyunun yapımcısı görür.</p><button data-kapat>Kapat</button></header>
+  <div id="fust"><p id="fdurum" role="status"></p><progress id="fcubuk" max="1" value="0" aria-label="Gönderme" hidden></progress></div>
+  <div class="govde">
+    <div><div class="sec"><button id="fcekb" type="button">Fotoğraf çek</button><button id="fgalb" type="button">Galeriden seç</button></div><input id="fcek" type="file" accept="image/*" capture="environment" hidden><input id="fgal" type="file" accept="image/*" hidden>
+      <img id="fresim" alt="Seçtiğin fotoğraf" hidden>
+      <p id="fipucu">Çekince oyun yeniden açılırsa fotoğrafı telefonun kamerasıyla çek, sonra galeriden seç.</p></div>
+    <form id="fform" hidden><label for="fnot">Burası neresi?</label><input id="fnot" type="text" maxlength="140" autocomplete="off" placeholder="Örnek: çarşı, fırının karşısı" enterkeyhint="done">
+      <label class="onay"><input type="checkbox" id="fkonum"> <span id="fkonumy">Konumumu da ekle</span></label>
+      <label class="onay"><input type="checkbox" id="fonay"> Fotoğrafı ben çektim, oyunda modelleme için kullanılabilir.</label><button id="fgon">Gönder</button></form>
   </div>
 </section>
 
 <section id="menu" class="pano" hidden>
   <header><h2>Duraklar ve ayarlar</h2><button data-kapat>Kapat</button></header>
   <div class="govde">
-    <div><h3>Duraklar</h3><p>Bir durağa dokun, üstteki ok seni oraya götürsün.</p><ol id="duraklar"></ol></div>
+    <div><div id="fotom" hidden><h3>Gerçek Abana</h3><p>Abana'daysan bir sokağın, binanın fotoğrafını gönder, oyuna ekleyelim.</p><button id="bfoto">Abana fotoğrafı gönder</button></div><h3>Duraklar</h3><p>Bir durağa dokun, üstteki ok seni oraya götürsün.</p><ol id="duraklar"></ol></div>
     <div>
       <div id="eskid" hidden><h3>Eski düzenlemelerin</h3><p>Sitede düzenleme kapandı. Bu tarayıcıda daha önce yaptığın değişiklikleri dosya olarak alabilirsin.</p><button id="eskib">Dosya olarak indir</button></div>
       <h3>Görüntü kalitesi</h3>

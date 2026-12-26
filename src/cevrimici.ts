@@ -6,7 +6,7 @@ import { torosKur, type Toros } from './toros'; import { bisZemin } from './zemi
 import { Arac, aractaCiz, kapiAcik, sofor, BINME, GOZ, INME, KAPI, YOLCU } from './arac';
 import { clamp, lerp } from './geo';
 import { AYAR } from './firebase-ayar';
-import { firebaseAc, sekmeAc, type Tasima } from './tasima';
+import { firebaseAc, sekmeAc, type Tasima } from './tasima'; import type { FotoYolla } from './foto';
 import type { Dunya } from './tipler';
 import type { Engel } from './trafik';
 import type { Farli } from './gece';
@@ -40,7 +40,7 @@ export class Cevrimici {
     if (!this.acik || this.tas) return; this.adim = ad; const p = this.paket(ben), d = {
       oyuncu: (u: string, o: any) => this.oyuncu(u, o), ileti: (i: any, yeni: boolean) => this.ileti(i, yeni), iletiSil: (id: string) => { for (const q of $('sliste').children) if (q.dataset.id === id) { q.remove(); break; } },
       rekor: (n: number) => { this.rekor = n; this.rekorBak(); },
-      saat: (f: number) => { this.saatFark = f; }, atildi: (kalan: number) => this.atildi(kalan), torosGeldi: () => this.torosGeldi(),
+      saat: (f: number) => { this.saatFark = f; }, atildi: (kalan: number) => this.atildi(kalan), torosGeldi: () => this.torosGeldi(), fotoSayi: (n: number) => { this.fotoSayi = n; },
       durum: (s: string) => { if (s === 'bagli') this.sayi(); else { this.ping = null; this.yok = 0; this.sayi('Bağlantı koptu, yeniden deneniyor'); for (const u of [...this.l.keys()]) this.oyuncu(u, null); } },
     };
     try { this.tas = this.yerel ? sekmeAc(ad, p, d) : await firebaseAc(!this.emulator && AYAR || { apiKey: 'yerel', projectId: 'demo-abana', appId: 'yerel', databaseURL: 'http://127.0.0.1:9000/?ns=demo-abana-default-rtdb' }, this.emulator, ad, p, d); this.sonP = p; } catch (e) { console.warn('Çevrimiçi olunamadı', e); this.sayi('Çevrimiçi olunamadı'); }
@@ -96,7 +96,11 @@ export class Cevrimici {
   /** Yönetici bu oyuncuyu çıkardı */
   atildi: (kalan: number) => void = () => 0;
   /** Yönetici panelinin kullandığı işler */
-  readonly yonetimAg = { kisiler: () => [...this.l].map(([uid, o]) => ({ uid, ad: adTemizle(o.ad) || 'Bisikletli' })), gir: (p: string) => this.tas?.yonetici?.(p) ?? Promise.reject(), at: (u: string, sure: number) => this.tas?.at?.(u, sure) ?? Promise.reject(), sohbetSil: () => this.tas?.sohbetSil?.() ?? Promise.reject(), torosGetir: () => this.tas?.torosGetir?.() ?? Promise.reject() };
+  readonly yonetimAg = { foto: () => this.fotoSayi, kisiler: () => [...this.l].map(([uid, o]) => ({ uid, ad: adTemizle(o.ad) || 'Bisikletli' })), gir: (p: string) => this.tas?.yonetici?.(p) ?? Promise.reject(), at: (u: string, sure: number) => this.tas?.at?.(u, sure) ?? Promise.reject(), sohbetSil: () => this.tas?.sohbetSil?.() ?? Promise.reject(), torosGetir: () => this.tas?.torosGetir?.() ?? Promise.reject() };
+  /** İndirilmeyi bekleyen fotoğraflar, yalnız yönetici girince dolar */
+  fotoSayi = 0;
+  /** Gerçek Abana fotoğrafı gönderir (foto.ts) */
+  readonly fotoYolla: FotoYolla = (f, i) => this.tas?.fotoYolla?.(f, i) ?? Promise.reject(new Error('bağlantı yok'));
   /** Yönetici Toros'u park yerine getirtti (main.ts) */
   torosGeldi: () => void = () => 0; private getirT = -1;
   /** Toros'un içindeki herkes iner; gelmekte olan eski paketler arabayı geri götürmesin diye birkaç saniye dikkate alınmaz */
